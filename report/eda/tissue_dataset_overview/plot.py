@@ -6,7 +6,7 @@ Inspects the labeled tissue dataset produced by
 gate the supervised_52 training plan:
 
   1. Per-tissue retained-row counts and per-cell counts.
-  2. The tissue x cell crosstab — the load-bearing signal for whether
+  2. The tissue x cell crosstab, the load-bearing signal for whether
      held-out-cell validation is feasible. A tissue that lives in only
      one cell can't have its cell held out without losing it entirely.
   3. Per-tissue read-length distribution from the manifest's

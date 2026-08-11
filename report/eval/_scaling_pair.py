@@ -4,7 +4,7 @@ per-train_size trajectory facets. Given two CSVs (a supervised baseline
 and a finetuned run), produces all three plots into an output directory.
 
 Plot directories in report/eval/ use this module via a thin plot.py stub
-and a minimal config.yaml — see report/eval/data_scaling_pair/ for the
+and a minimal config.yaml. See report/eval/data_scaling_pair/ for the
 reference layout.
 """
 

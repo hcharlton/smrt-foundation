@@ -3,7 +3,7 @@ UMAP of learned encoder representations for CpG methylation.
 
 Loads the SSL-pretrained encoder from experiment 21, runs inference on
 labeled CpG data to extract 128-dim hidden states, then projects with
-UMAP. Compares to the raw-kinetics UMAP in cpg_umap/ — if the encoder
+UMAP. Compares to the raw-kinetics UMAP in cpg_umap/. If the encoder
 has learned the conditional kinetics-given-sequence signal, these
 representations should show better class separation.
 """
