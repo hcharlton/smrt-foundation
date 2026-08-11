@@ -1,81 +1,100 @@
 # Research Status
 
-*Last updated: 2026-05-08*
+*Last updated: 2026-07-07*
 
-## Active objectives
+## Active objective
 
-Two parallel threads are running:
+**CpG methylation foundation model.** Current focus: a clean, modifiable fine-tune
+harness to continue transfer experiments from the ssl_58 autoencoder encoders,
+now that fine-tuning has been consolidated and the F-series has been analysed.
 
-1. **Tissue provenance**: paused after the sklearn probe sweep falsified the premise on 50k labelled reads.
-2. **CpG methylation foundation model**: scaling autoencoder pretraining and revamping fine-tuning to close the LP→FT gap.
+Tissue provenance remains **paused** (sklearn probe sweep falsified the premise on
+50k labelled yoran reads; kinetics carry no generalisable tissue signal at that
+size -- see `docs/negative_results.md` 2026-05-07).
 
-The Gefion grant expires in ~144 hours (2026-05-14). 7,500 H100-hours remaining; this is the last weekend window of unconstrained compute. After expiry, capacity drops sharply.
+## Compute
+
+Gefion grant expired ~2026-05-14 (the 64x H100 window is gone). Work is now on
+**GenomeDK: 2 nodes x 4 H200** (`gpu-h200` partition; single-node = 4 GPUs). gwf is
+native here and now orchestrates the data pipeline, fine-tuning, and SSL reruns from
+one `workflow.py` (scope with `gwf status -g <group>` / `gwf run -g <group>`).
+**Adding experiments: `docs/adding_experiments.md`.** GenomeDK reclaims
+poorly-utilized GPU jobs, so SSL runs must stage data to `$TMPDIR`.
 
 ## Established CpG results
 
 | Result | Experiment | Notes |
 |--------|-----------|-------|
-| Supervised baseline ~82% top-1 | supervised_20 | DirectClassifier d=128/L=4, 20ep, full ds |
-| Supervised v40 still climbing at ep20: 0.808 → 0.818 | supervised_40_baseline_v2 | Scheduler-fix preserved (no AcceleratedScheduler wrap) |
-| Autoencoder probe 66% top-1 | ssl_25 | First SSL variant with positive transfer |
-| Fine-tune ssl_25 encoder → 79% (+13pp over LP) | supervised_27 | 3pp below supervised, schedule-confounded |
-| Every contrastive variant ssl_50–57 fails to beat random init or collapses | — | See `docs/negative_results.md` |
+| Supervised baseline ~82% top-1 | supervised_20 | DirectClassifier d=128/L=4, full ds |
+| Autoencoder is the only SSL family with positive transfer | ssl_24/25/29/30/58 | 62-71% probe; every contrastive variant (ssl_50-57) failed or collapsed |
+| ssl_58 autoencoder grid, best probe ~0.71 at d768 | ssl_58_*_long | small-RF (r0=27) masked autoencoder; `auto_best` picks best-probe milestone |
+| Best fine-tune ~0.80-0.81 acc / 0.89 AUROC at n=8M | supervised_53/54 | ssl_58 init ~= random at full data; = from-scratch baseline |
 
-## Current state of CpG work
+## Fine-tuning: consolidated (2026-07-07)
 
-### Why the new wave of experiments
+### The rewrite
 
-`supervised_51_finetune_ssl58_grid` showed a much smaller LP→FT lift on the ssl_58 checkpoints than ssl_25 saw: at d=512/d=768, fine-tuning barely beats the linear probe, where ssl_25 had +13pp. This is structurally suspicious. Three candidate explanations the new experiments target:
+Fine-tuning is now `scripts/finetune.py` (clean single-combo trainer) + a gwf sweep
+(`scripts/finetune_workflow.py`, per-experiment `workflow.py`). This replaces the
+`ds_grid_v3.py` treatment registry + `mp.spawn` dispatch (left as legacy; old
+supervised_47-55 wrappers still work). Template experiment:
+`scripts/experiments/finetune_example/`.
 
-1. **Top-layer reconstruction-saturation**: at scale, the autoencoder loss may pressure the top transformer layer to be reconstruction-specialised, displacing classification-relevant features into middle layers. Fine-tune always reads the top layer, so the read-out is wrong, not the representation.
-2. **Recipe mismatch**: uniform-LR unfreeze shocks the encoder; layer-wise LR decay and an LP-FT warmup are standard MAE/BERT fine-tune practice and ssl_58 fine-tunes use neither.
-3. **Cosine never finished at scale**: d=768's 1M-step schedule needs ~320h of d=768 throughput; the 96h base/long variants never reach min-lr. So the d=768 plateau may be a schedule artefact, not a capacity limit.
+- One path: resolve SSL checkpoint -> `DirectClassifierSmallRF` -> fine-tune ->
+  save best-val `best_ckpt.pt`. `readout_layer` / `label_smoothing` /
+  `freeze_encoder` / decoupled `head_lr`/`encoder_lr` / `select_metric` are config
+  knobs, not treatments.
+- gwf expands `arch x init x train_size` into one single-GPU target per combo;
+  `auto_best` resolves at graph-build (resolved `step_*.pt` = target input).
+- Verified: CPU smoke test green; gwf renders correct `--gpus 1 -p gpu-h200`
+  sbatch; `auto_best` resolves (d768 -> step_3520000).
 
-### What's queued for the weekend
+### What the F-series CSVs actually showed (log was `[pending]`; now filled)
 
-**Pretraining (3 new SSL jobs, each 1 node × 8 H100, 120h walltime)**
+Analysis: `report/finetune_analysis/` (run `analyze.py`; result CSVs in `results/`).
 
-- `ssl_58_autoencoder_grid/size_d1024_L8` (A1) — one tier wider than the existing grid. bs=32/rank to preserve activation memory at d=1024.
-- `ssl_58_autoencoder_grid/size_d768_L8_finished_cosine` (A3) — total_steps=350k so the cosine actually bottoms inside walltime at d=768 throughput.
-- `ssl_59_mae/size_d512_L8` (B1) — true MAE sparse encoder (`SmrtAutoencoderMAE`): encoder transformer sees only the kept ~25% post-CNN latents, decoder fills in [mask] tokens and reconstructs kinetics. mask_ratio=0.75, decoder_n_layers=2, bs=192/rank.
+- **`lpft_lldr`'s 0.50-everywhere was a bug, not a result.** ds_grid_v3 built the
+  optimizer AFTER `torch.compile`, whose `named_parameters()` prefixes `_orig_mod.`,
+  so name-based param groups matched 0 params -> nothing trained. Same bug made
+  supervised_54's "decoupled LR" a no-op (ran at a single uniform LR).
+  `finetune.py` builds the optimizer before compile. See negative_results 2026-07-07.
+- **Recipe finding (valid):** uniform LR 3e-4 + short schedule (bs=512, 20ep) beats
+  3e-3 at d768 -- lower LR = less late-run overfitting. The genuinely-decoupled
+  recipe (head 3e-3 / enc 3e-4) is now first testable and is the example default.
+- **Methods don't differentiate:** midlayer ~= decoder_init ~= big_head; all
+  converge ~0.80 acc / 0.89 AUROC at n=8M. Top-layer-saturation (F1) and
+  decoder-reuse (F3) unsupported.
+- **SSL lift is low-n only:** +7pp AUROC at n=10k (d512/d768), +3-4pp at 100k,
+  ~0 at 8M.
+- **Best-val-checkpoint selection is load-bearing:** acc collapses toward 0.50 late
+  while AUROC holds (threshold miscalibration) -- the ArgMax salvages the model.
+- **supervised_55 never ran** (scaffolded, no CSVs; compute window closed).
 
-**Fine-tune revamp (4 new supervised jobs, 24 combos each, 1 node × 8 H100, 24h walltime)**
+## Diagram status (report/finetuning.jpg)
 
-All under `supervised_53_finetune_revamp/`, driven by new `scripts/ds_grid_v3.py` (treatment-aware extension of v2). All four read ssl_58 checkpoints via `scripts/utils/select_best_ssl_checkpoint.py` — picks the best-probe step per size, not `final_model.pt`, since smaller ssl_58 sizes peak before the end of training.
+- SSL probe -> ArgMax over top1: `select_best_ssl_checkpoint.py`, fed by a
+  `reprobe` gwf target now wired UPSTREAM of finetune (`ft_eval reprobe` regenerates
+  `probe_history_val1.csv` on val1). Already done for the ssl_58 `*_long` dirs, so
+  gwf skips it there; it auto-runs for any new/un-reprobed SSL dir. finetune resolves
+  the winner at run time (`auto_best:<dir>`).
+- Finetune exp_i + best-ckpt ArgMax: `scripts/finetune.py` (done, this session).
+- Inter-SSL eval on Val3: `scripts/ft_eval.py evaluate` (exists; output layout kept
+  compatible). val1 confirmed present on the cluster (reprobe ran -> the val1 CSVs
+  exist); val2 confirmed (s53/s54 used it). **Remaining:** confirm val3 memmaps on
+  GenomeDK before running the eval half. (This faststorage snapshot has only
+  train/val locally; the cluster carries the four-way split.)
 
-| Treatment | What it tests | New class |
-|---|---|---|
-| `midlayer/` (F1) | Top-layer-saturation hypothesis; reads from configurable `layer_idx` | `DirectClassifierMidLayer` + `SmrtEncoder.forward_to_layer` |
-| `lpft_lldr/` (F2) | Recipe-mismatch hypothesis; LP-FT + layer-wise LR decay (decay=0.7) | (uses `DirectClassifier(SmallRF)` + new optimizer wiring) |
-| `decoder_init/` (F3) | "Don't throw the projection head away"; reuses SSL `SmrtDecoder.upsample` | `DirectClassifierWithDecoder` |
-| `recipe_match/` (F4) | Head / recipe control for F1; supervised_20 recipe + 3-layer MLP head | `DirectClassifierBigHead` |
+## Next steps
 
-### Free harness improvements (apply to all new runs)
+1. Run `finetune_example` on GenomeDK as the first real gwf GPU sweep. It is registered on the main workflow (`FINETUNE_EXPERIMENTS` in `workflow.py`), so: `gwf status -g finetune` to inspect, then `gwf run ft_finetune_example_ssl_58_best_d768_L8_n100000` (one target first to validate the h200 spec), then `gwf run -g finetune` for the sweep. reprobe is skipped for the already-reprobed `*_long` dirs.
+2. Test the genuinely-decoupled LR recipe (head 3e-3 / enc 3e-4) now that it works -- does it beat the uniform-3e-4 result at d768?
+3. Confirm val3 memmaps on GenomeDK, then run `ft_eval evaluate` for the inter-SSL "Best" artifact (SSL selection on val1 and FT selection on val2 are already wired).
+4. Optional: re-run the LP-FT + LLDR method now that its optimizer isn't empty, if the method axis is still of interest.
 
-- `train_history.csv` (per-LOG_EVERY): step, train_loss, lr, grad_norm, embed_z_std/norm, step_time_ms, iters_per_sec, nonfinite_skip_count.
-- `pair_val_history.csv` (long format): one row per (step, split, gap) for clean post-hoc plotting.
-- ssl_58 milestones now bundle `decoder_state_dict` (`SmrtDecoder.upsample` + Linear(d, 2)) and `mask_config` so F3 can warm-start the supervised classifier from them. ssl_59 milestones bundle the full non-encoder portion of the model under `decoder_state_dict` (decoder_blocks/decoder_pe/decoder_upsample/mask_token) for symmetric reusability.
-
-## Tissue provenance — paused
-
-Sklearn probe sweep (2026-05-07) confirmed: at 50k labelled yoran reads, kinetics features at every granularity (per-window summary, per-bin summary, per-position) carry no extractable tissue signal that generalises across reads or cells. Per-tissue 1-vs-rest AUROCs lie in [0.50, 0.57]. Cell s1-vs-s2 LogReg val 0.55 — small but real batch effect. The deep model trains to memorisation; an sklearn probe with the same features does the same. No further iteration on supervised_52 at this dataset size.
-
-## Open questions
-
-1. **MAE vs BERT-style autoencoder**: does the asymmetric encoder/decoder produce a cleaner LP→FT lift than ssl_58's in-place input masking?
-2. **Top-layer saturation**: does F1 (middle-layer read-out) close the LP→FT gap?
-3. **Recipe vs representation**: does F2 (LP-FT + LLDR) close the gap on its own? If so, F1's middle-layer story is weakened.
-4. **Decoder reuse**: does F3 beat the random-init upsample baseline?
-5. **Capacity ceiling**: does d=1024 (A1) keep paying past d=768?
-6. **Cosine artefact**: does A3 (d=768 with finished cosine) beat the existing d=768 plateau?
-
-## Pending experiments
+## Pending / in-flight (SSL side)
 
 | Experiment | Status |
 |-----------|--------|
-| ssl_58_autoencoder_grid/{d128_L4, d256_L8, d512_L8, d768_L8, *_long, *_ctx4096} | In flight on Gefion |
-| ssl_58_autoencoder_grid/size_d1024_L8 (A1) | Built, ready to submit |
-| ssl_58_autoencoder_grid/size_d768_L8_finished_cosine (A3) | Built, ready to submit |
-| ssl_59_mae/size_d512_L8 (B1) | Built, tests pass, ready to submit |
-| supervised_53_finetune_revamp/{midlayer, lpft_lldr, decoder_init, recipe_match} (F1-F4) | Built, tests pass, midlayer probe sweep pending before submit |
-| supervised_52_tissue (4 sizes) | Paused — sklearn probe sweep falsified premise |
+| ssl_58_autoencoder_grid/{d128_L4, d256_L8, d512_L8, d768_L8, d1024_L8}_long | Long runs; `auto_best` reads their probe histories |
+| ssl_59_mae, ssl_60_ctx1024, ssl_61_dual_sample | Built pre-expiry; status unverified on GenomeDK |
+| supervised_55_d768_ft | Not run (superseded by finetune.py) |

@@ -50,7 +50,7 @@ case "$ENV" in
     genomedk)
         sbatch --job-name="plot_$(basename "$PLOT_DIR")" \
                --account=mutationalscanning \
-               --cpus-per-task=4 --mem=32gb --time=00:30:00 \
+               --cpus-per-task=4 --mem=128gb --time=00:30:00 \
                --output="${PLOT_DIR}/slurm_%j.log" \
                "$@" \
                --wrap="source ${PROJECT_ROOT}/.venv/bin/activate && cd ${PROJECT_ROOT} && python ${SCRIPT} --output_path ${OUTPUT}"

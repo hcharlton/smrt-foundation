@@ -1,0 +1,74 @@
+experiment_type: 'supervised'
+experiment_name: 'finetune_example'
+run_message: >-
+  Clean fine-tune sweep template for scripts/finetune.py, orchestrated by gwf
+  (scripts/finetune_workflow.py). Fine-tunes ssl_58 encoders (and a random-init
+  control) on CpG methylation classification across a data-scaling grid. Edit
+  this config, then `gwf -f .../workflow.py run`.
+
+# gwf reads these for the per-combo single-GPU targets. GenomeDK gpu-h200
+# requires `--gpus N` (gwf 2.1.1 lacks that flag; finetune_workflow.py registers
+# it). One GPU per combo; the scheduler fans combos across the node.
+resources:
+  cores: 8
+  memory: 64gb
+  walltime: "12:00:00"
+  gpus: 1
+  partition: gpu-h200
+
+# Labeled CpG windows. On GenomeDK these are the four-way split (train / val1 /
+# val2 / val3). Fine-tune selects on val2; val1 is for SSL reprobe and val3 for
+# the held-out inter-SSL eval (scripts/ft_eval.py). Point pos_data_val at `val`
+# instead if you are on a host that only has the old two-way split.
+pos_data_train: 'data/01_processed/val_sets/cpg_pos_v2.memmap/train'
+neg_data_train: 'data/01_processed/val_sets/cpg_neg_v2.memmap/train'
+pos_data_val: 'data/01_processed/val_sets/cpg_pos_v2.memmap/val2'
+neg_data_val: 'data/01_processed/val_sets/cpg_neg_v2.memmap/val2'
+
+# Add/remove architectures freely. `readout_layer` is optional: omit it for the
+# clean top-layer read-out (default); set it to a middle transformer index to
+# reproduce the supervised_54 mid-layer read-out (e.g. readout_layer: 3 at L=8).
+architectures:
+  d256_L8: { d_model: 256, n_layers: 8, n_head: 4 }
+  d768_L8: { d_model: 768, n_layers: 8, n_head: 12 }
+
+# random is the control; ssl_58_best resolves the best-probe milestone per arch
+# from the ssl_58 long runs (auto_best is resolved by the gwf workflow at
+# graph-build time and becomes each target's declared input).
+inits:
+  random:
+    checkpoint: null
+  ssl_58_best:
+    checkpoint: 'auto_best'
+    ssl_exp_dirs:
+      d256_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d256_L8_long'
+      d768_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'
+
+skip: []
+
+train_sizes: [10000, 100000, 8000000]
+
+# Winning recipe from the supervised_54 ablation, now that finetune.py builds the
+# optimizer BEFORE torch.compile so the head/encoder split actually engages
+# (v3 built it after compile, which silently collapsed both groups -- see
+# docs/negative_results.md). Decoupled LR: fresh head at 3e-3, pretrained encoder
+# at 3e-4. For the known-good v3 behaviour set head_lr == encoder_lr == 3e-4.
+classifier:
+  context: 32
+  weight_decay: 0.02
+  pct_start: 0.1
+  batch_size: 512
+  max_lr: 3e-3          # used only when head_lr == encoder_lr
+  head_lr: 3e-3
+  encoder_lr: 3e-4
+  label_smoothing: 0.0  # 0.1 was supervised_55's intended-but-never-run knob
+  freeze_encoder: false # true == linear-probe anchor (head only)
+  select_metric: accuracy  # which val metric picks best_ckpt (accuracy|auroc|loss)
+
+scaling:
+  val_limit: 1000000
+  max_epochs: 20        # the short schedule that overfit least in supervised_54 phase_b
+  min_steps: 100
+  max_steps: 400000
+  n_evals: 40
+  first_eval_step: 100

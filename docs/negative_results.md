@@ -143,3 +143,26 @@ Practical implications:
 **Practical implications:**
 1. The d=1024_L8_long run was producing a warm-restart-with-new-cosine, not the intended min_lr tail. Job killed and re-submitted after the patch.
 2. Any other resumed runs on the ssl_58 / ssl_59 / ssl_60 harness *before* this patch had the same silent corruption. ssl_58 base runs that resumed across walltime boundaries (the `_long` variants were fresh-start, so unaffected; the per-checkpoint `resume_every_steps` mechanism inside a single sbatch is also unaffected — only cross-job resumes hit this) were the at-risk pattern. Audit before treating any of those probe trajectories as a single coherent schedule.
+
+## 2026-07-07: ds_grid_v3 Built Its Optimizer After torch.compile, Silently Emptying Name-Based Param Groups
+
+**Hypothesis (implicit):** In `scripts/ds_grid_v3.py`, the treatment optimizers that split parameters by name -- `lpft_lldr`'s layer-wise-LR-decay groups and the `head_lr != encoder_lr` decoupled-LR path -- actually receive the parameters their name filters select.
+
+**Experimental Setup:** Post-hoc analysis of the F-series result CSVs (`report/finetune_analysis/`), triggered by `lpft_lldr` scoring best_acc ~0.50 at every one of its 30 arch/init/size cells (`supervised_53_finetune_revamp/lpft_lldr/results.csv`). `ds_grid_v3.train_one_combo` calls `model = torch.compile(model)` (ds_grid_v3.py:765) and *then* `_build_optimizer(model, ...)` (ds_grid_v3.py:773). The optimizer builders match parameters by name: `_is_head_param` checks `name.startswith('head.')`; `_opt_lldr` groups on `encoder.blocks.{i}.`, `encoder.embed.`, `encoder.cnn.` etc.
+
+**Observation:** `torch.compile` returns an `OptimizedModule` whose `named_parameters()` prefixes every name with `_orig_mod.`. Verified directly:
+
+```
+uncompiled: total=57 head-matched=4 | sample=encoder.embed.nuc_embed.weight
+compiled  : total=57 head-matched=0 | sample=_orig_mod.encoder.embed.nuc_embed.weight
+```
+
+Consequences, both confirmed:
+
+- **`lpft_lldr`:** every LLDR group (head, each transformer block, embed/cnn base) matched 0 of 77 params. `torch.optim.AdamW` accepts all-empty param groups and `.step()`s without error, so *zero parameters were ever updated*. The model sat at random init -> best_acc ~0.50 across the entire grid. This is not evidence about LP-FT or layer-wise LR decay; the method was never run.
+- **Decoupled LR (`supervised_54` sane_lr):** the `head_lr != encoder_lr` branch put 0 params in the head group and ALL params in the encoder group. So the head did not get its own LR -- everything trained at the single `encoder_lr`. "sane_lr (head 3e-3 / enc 3e-4)" was really uniform 3e-4; "current_lr (head 3e-3 / enc 3e-3)" hit the equal-LR `else` branch (`model.parameters()` at max_lr) and was uniform 3e-3.
+- **Unaffected:** `supervised_53` midlayer / decoder_init / recipe_match used the default `head_lr == encoder_lr`, so they fell through to the `else` branch's `model.parameters()` (name-agnostic) and trained normally. Only the name-based optimizer paths were corrupted.
+
+**Conclusion:** Two F-series conclusions must be rewritten. (1) `lpft_lldr`'s collapse is a harness bug, not a method failure -- discard it. (2) `supervised_54`'s "decoupled LR wins" is really "uniform LR 3e-4 beats uniform 3e-3 at d768" (lower LR = less late-run overfitting); the head/encoder decoupling never engaged, so the genuinely-decoupled recipe remains untested.
+
+**Fix:** `scripts/finetune.py` builds the optimizer on the *uncompiled* model, then compiles (`torch.compile` shares the same Parameter objects, so grads still flow). This is why the clean rewrite is a correctness fix, not only a simplification. General rule for this codebase: any code that groups parameters by `named_parameters()` name must run before `torch.compile`, or must strip the `_orig_mod.` prefix. `state_dict()` saving already handles this via the `_orig_mod` unwrap in the training loops; the optimizer path did not.

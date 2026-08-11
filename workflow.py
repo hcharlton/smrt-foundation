@@ -716,3 +716,36 @@ for name, data in CONFIG['datasets'].items():
 
 for name, data in CONFIG.get('tissue_datasets', {}).items():
     process_tissue_dataset(name, data)
+
+
+############################# FINE-TUNE EXPERIMENTS ############################
+# gwf has no include(): one Workflow object == one DAG, so the fine-tune sweep is
+# registered onto this same `gwf` rather than a separate file. This is the
+# gwf-recommended "build targets in a function, parameterise from external
+# config" pattern (guide/patterns). Scope it without extra files:
+#   gwf status -f grouped         # data pipeline + finetune, grouped
+#   gwf status -g finetune        # just the sweep
+#   gwf run -g finetune           # submit just the sweep (not the data pipeline)
+# Add an experiment by appending its config path. GenomeDK-only (gpu-h200 GPUs);
+# skipped on Gefion.
+FINETUNE_EXPERIMENTS = [
+    'scripts/experiments/finetune_example/config.yaml',
+]
+
+# SSL pretraining reruns -- one multi-GPU accelerate target each (group 'ssl').
+SSL_EXPERIMENTS = [
+    'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long_gdk/config.yaml',
+]
+
+if not IS_GEFION:
+    import sys as _sys
+    if root_dir not in _sys.path:
+        _sys.path.insert(0, root_dir)
+    from scripts.finetune_workflow import build_finetune_targets
+    from scripts.ssl_workflow import build_ssl_targets
+    _reprobe_seen = {}   # shared across experiments: one reprobe target per SSL dir
+    for _ft_cfg in FINETUNE_EXPERIMENTS:
+        build_finetune_targets(gwf, p(_ft_cfg), project_root=root_dir,
+                               group='finetune', reprobe_seen=_reprobe_seen)
+    for _ssl_cfg in SSL_EXPERIMENTS:
+        build_ssl_targets(gwf, p(_ssl_cfg), project_root=root_dir, group='ssl')
