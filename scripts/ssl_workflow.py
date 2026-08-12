@@ -75,7 +75,7 @@ def _ssl_target(exp_dir, config, root, group=None):
         'walltime': res.get('walltime', '48:00:00'),
         'nodes': 1,
         'ntasks': 1,
-        'gpus_per_node': num_procs,
+        'gpus': num_procs,
     }
     if res.get('partition'):
         options['queue'] = res['partition']

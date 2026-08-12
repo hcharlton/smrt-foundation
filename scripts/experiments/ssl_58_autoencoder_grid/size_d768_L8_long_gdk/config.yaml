@@ -15,7 +15,7 @@ run_message: >
   Short walltime (4h) + probe/resume cadence 2000 validates one
   stage->launch->train->checkpoint->probe->resume cycle quickly; at ~3k steps/hr
   this stays in warmup (schedule_steps=1M, pct_start=0.03), so it tests plumbing,
-  not convergence. For a real run: walltime up, stage.n_shards=0 (all data),
+  not convergence. For a real run we will later change: walltime up, stage.n_shards=0 (all data),
   cadence back to 10000.
   d=768, L=8, H=12, ctx=512, bs=128 (per rank).
 
@@ -39,7 +39,7 @@ stage:
 
 # Env vars exported before `accelerate launch` (inherited by every rank).
 # NCCL_DEBUG=INFO dumps the NCCL init/transport log so the GenomeDK h200 NVLink/NCCL
-# fault (GPU requires reset at the first DDP collective) is diagnosable -- hand the
+# fault (GPU requires reset at the first DDP collective) is diagnosable. Will need to hand the
 # stderr to the sysadmins. If it still faults, uncomment the workaround knobs.
 env:
   NCCL_DEBUG: INFO
