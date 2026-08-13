@@ -1,0 +1,532 @@
+"""gwf target templates for the smrt-foundation workflow.
+
+Every function here returns an `AnonymousTarget` and nothing else. 
+`workflow.py` decides what gets built and in what combinations.
+
+Layout mirrors the pipeline:
+
+    data pipeline   BAM -> zarr -> memmap (SSL / CpG / tissue variants etc)
+    training        SSL pretraining, fine-tuning, SSL reprobe
+    validation      memmap fidelity checks, norm-stat injection
+    analysis        (reserved; see the section at the bottom)
+
+GenomeDK only. The Gefion branches were removed when that grant expired
+(2026-05-14). 
+"""
+import os
+import re
+
+from gwf import AnonymousTarget
+from gwf.backends import slurm as _slurm
+
+# This file sits at the project root, next to workflow.py. One definition of the
+# root, imported by workflow.py rather than duplicated there.
+ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+############################# SLURM BACKEND ####################################
+
+_slurm.TARGET_DEFAULTS.setdefault('gpus', None)
+_slurm.OPTION_FLAGS.setdefault('gpus', '--gpus ')
+
+
+############################# RESOURCE PROFILES ################################
+
+# Single point of control for resources in each group of jobs
+BAM_SCAN = {'cores': 12, 'memory': '128gb', 'walltime': '18:00:00'}   # BAM -> zarr
+MEMMAP   = {'cores': 8,  'memory': '64gb',  'walltime': '18:00:00'}   # zarr -> memmap
+PAIR_VAL = {'cores': 4,  'memory': '32gb',  'walltime': '04:00:00'}   # pair-val build
+VALIDATE = {'cores': 4,  'memory': '32gb',  'walltime': '00:30:00'}   # fidelity check
+
+# Fine-tune / reprobe fallbacks, overridable from an experiment config's
+# `resources:` block.
+GPU_DEFAULTS = {
+    'cores': 8,
+    'memory': '64gb',
+    'walltime': '12:00:00',
+    'gpus': 1,
+    'partition': 'gpu-h200',   # GenomeDK GPU partition -> gwf 'queue' -> -p
+}
+
+
+############################# HELPERS ##########################################
+
+def sanitize(s):
+    """Filesystem/experiment name -> valid gwf target name component."""
+    return re.sub(r'[^A-Za-z0-9]+', '_', s).strip('_')
+
+
+def abs_path(path, root=ROOT):
+    return path if os.path.isabs(path) else os.path.join(root, path)
+
+
+def walltime(value):
+    """Normalize a walltime read from YAML. See docs/walltime_yaml_bug.md for the story.
+    """
+    if isinstance(value, int):
+        hours, rem = divmod(value, 3600)
+        minutes, seconds = divmod(rem, 60)
+        return f'{hours:02d}:{minutes:02d}:{seconds:02d}'
+    return value
+
+def conda_prelude(env='data_prep'):
+    """Spec header for data-pipeline steps: activate the conda env and cd to root."""
+    return (
+        "source $(conda info --base)/etc/profile.d/conda.sh\n"
+        f"conda activate {env}\n"
+        f"cd {ROOT}"
+    )
+
+
+def venv_activate():
+    """The training venv activation line (not the conda env that runs gwf)."""
+    return f"source {os.path.join(ROOT, '.venv', 'bin', 'activate')}"
+
+def venv_prelude():
+    """Spec header for training steps: activate the venv and cd to root."""
+    return f"{venv_activate()}\ncd {ROOT}"
+
+def gpu_options(resources):
+    """Single-GPU target options from an experiment config's `resources:` block."""
+    options = {
+        'cores': resources.get('cores', GPU_DEFAULTS['cores']),
+        'memory': resources.get('memory', GPU_DEFAULTS['memory']),
+        'walltime': walltime(resources.get('walltime', GPU_DEFAULTS['walltime'])),
+        'gpus': resources.get('gpus', GPU_DEFAULTS['gpus']),
+    }
+    partition = resources.get('partition', GPU_DEFAULTS['partition'])
+    if partition:
+        options['queue'] = partition
+    return options
+
+
+############################# DATA PIPELINE ####################################
+
+def zarr_conversion(bam_path, output_path, n_reads, optional_tags, config,
+                    profile=False, *, group):
+    """BAM (PacBio HiFi + kinetics tags) -> zarr uint8 CSR store."""
+    inputs = {'in_file': bam_path}
+    outputs = {'out_file': output_path}
+
+    tags_str = ' '.join(optional_tags)
+    profiler_env = "TimeLINE_PROFILE=1" if profile else ""
+
+    spec = f"""
+{conda_prelude()}
+{profiler_env} python -m scripts.bam_to_zarr \
+    --input {bam_path} \
+    --n_reads {n_reads} \
+    --output_path {output_path} \
+    --optional_tags {tags_str} \
+    --config {config}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**BAM_SCAN},
+                           spec=spec, group=group)
+
+
+def memmap_conversion(
+    zarr_path,
+    output_path,
+    config_path,
+    shard_size=16384,
+    shards=0,
+    context=4096,
+    fwd_features=('seq', 'fi', 'fp'),
+    rev_features=('seq', 'ri', 'rp'),
+    reverse_complement=True,
+    normalize=False,
+    filter_qual=False,
+    profile=False,
+    *,
+    group,
+):
+    """zarr -> 4-channel SSL memmap shards (full-read segments)."""
+    inputs = {'in_file': zarr_path}
+    outputs = {'out_file': output_path}
+
+    profiler_env = "TimeLINE_PROFILE=1" if profile else ""
+    rc_flag = "--reverse_complement" if reverse_complement else ""
+    norm_flag = "--normalize" if normalize else ""
+    filter_qual_flag = "--filter_qual" if filter_qual else ""
+    fwd_str = " ".join(fwd_features)
+    rev_str = " ".join(rev_features)
+
+    spec = f"""
+{conda_prelude()}
+
+{profiler_env} python -m scripts.zarr_to_memmap_instanceNorm \
+    --input_path {zarr_path} \
+    --output_path {output_path} \
+    --config_path {config_path} \
+    --shard_size {shard_size} \
+    --max_shards {shards} \
+    --context {context} \
+    --fwd_features {fwd_str} \
+    --rev_features {rev_str} \
+    {rc_flag} \
+    {norm_flag} \
+    {filter_qual_flag}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
+                           spec=spec, group=group)
+
+
+def memmap_fwdrev_conversion(zarr_path, output_path, config_path,
+                             shard_size=16384, shards=0, context=4096,
+                             profile=False, *, group):
+    """6-channel paired-kinetics SSL memmap target.
+
+    Mirrors `memmap_conversion` but invokes `scripts.zarr_to_memmap_fwdrev`,
+    which writes one row per read segment with the channel layout
+    [seq, fi, fp, ri, rp, mask] and aligns reverse kinetics via
+    `ri[L-end:L-start][::-1]` (the v2 fix from the methyl pipeline). No
+    normalization, no filter_qual, no RC duplication on disk. Normalization 
+    is intended to happen in the dataset/dataloader.
+    """
+    inputs = {'in_file': zarr_path}
+    outputs = {'out_file': output_path}
+
+    profiler_env = "TimeLINE_PROFILE=1" if profile else ""
+    spec = f"""
+{conda_prelude()}
+
+{profiler_env} python -m scripts.zarr_to_memmap_fwdrev \
+    --input_path {zarr_path} \
+    --output_path {output_path} \
+    --config_path {config_path} \
+    --shard_size {shard_size} \
+    --max_shards {shards} \
+    --context {context}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
+                           spec=spec, group=group)
+
+
+def memmap_cpg_conversion(zarr_path, output_path, config_path,
+                          shard_size=4 * 2**20, shards=0, context=32,
+                          val1_pct=0.10, val2_pct=0.10, val3_pct=0.10,
+                          seed=42, profile=False, *, group):
+    """zarr -> CpG-centred labelled windows, four-way split (train/val1/val2/val3)."""
+    inputs = {'in_file': zarr_path}
+    outputs = {'out_file': f'{output_path}'}
+
+    profiler_env = "TimeLINE_PROFILE=1" if profile else ""
+    spec = f"""
+{conda_prelude()}
+
+{profiler_env} python -m scripts.zarr_to_methyl_memmap_v2 \
+    --input_path {zarr_path} \
+    --output_path {output_path} \
+    --config_path {config_path} \
+    --shard_size {shard_size} \
+    --max_shards {shards} \
+    --context {context} \
+    --val1_pct {val1_pct} \
+    --val2_pct {val2_pct} \
+    --val3_pct {val3_pct} \
+    --seed {seed}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
+                           spec=spec, group=group)
+
+
+def memmap_cpg_fwdrev_conversion(zarr_path, output_path, config_path,
+                                 shard_size=4 * 2**20, shards=0, context=32,
+                                 val_pct=0.2, seed=42, profile=False, *, group):
+    """6-channel paired-kinetics CpG val memmap target.
+
+    Mirrors `memmap_cpg_conversion` but invokes
+    `scripts.zarr_to_methyl_memmap_fwdrev`, which writes one
+    forward-strand-anchored 6-channel window per CpG site (vs. v2's two
+    4-channel windows). Reverse kinetics use the v2 alignment fix.
+    """
+    inputs = {'in_file': zarr_path}
+    outputs = {'out_file': f'{output_path}'}
+
+    profiler_env = "TimeLINE_PROFILE=1" if profile else ""
+    spec = f"""
+{conda_prelude()}
+
+{profiler_env} python -m scripts.zarr_to_methyl_memmap_fwdrev \
+    --input_path {zarr_path} \
+    --output_path {output_path} \
+    --config_path {config_path} \
+    --shard_size {shard_size} \
+    --max_shards {shards} \
+    --context {context} \
+    --val_pct {val_pct} \
+    --seed {seed}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
+                           spec=spec, group=group)
+
+
+def ssl_pair_val_conversion(memmap_path, output_path, target_len=32,
+                            total_cap=10_000_000, shard_size=100_000, seed=42,
+                            *, group):
+    """SSL pair validation set: pre-extracted positive pairs at known
+    non-overlapping gap distances. Source is a raw SSL memmap (e.g.,
+    `yoran_raw.memmap`); output is a frozen pair set sharded by
+    `scripts/build_ssl_pair_val.py`. Used as the held-out diagnostic
+    for any contrastive SSL encoder. `PairedGapMemmapDataset` loads
+    the result and returns `(view1, view2, gap_bp)` per item, the
+    encoder produces embeddings, and per-gap top-1 accuracy /
+    cosine-similarity-vs-gap correlation fall out of the eval pass.
+
+    Per-gap target = total_cap / 19 (the script's DEFAULT_GAPS_BP has 19
+    entries: 0..512 in 32-bp steps plus 1024 and 2048). The script
+    skips per-(read, gap) combinations where the source read's
+    unpadded length can't fit `2*target_len + gap_bp` real bases, so
+    actual per-gap counts may be lower than the target for the
+    largest gaps when the source has many short reads.
+    """
+    inputs = {'in_file': memmap_path}
+    outputs = {'out_file': output_path}
+
+    spec = f"""
+{conda_prelude()}
+
+python -m scripts.build_ssl_pair_val \
+    --source_memmap {memmap_path} \
+    --output_path {output_path} \
+    --target_len {target_len} \
+    --total_cap {total_cap} \
+    --shard_size {shard_size} \
+    --seed {seed}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**PAIR_VAL},
+                           spec=spec, group=group)
+
+
+def bam_to_labeled_memmap_conversion(bam_path, label_path, output_dir, config_path,
+                                     tissues, context=4096, max_reads_per_tissue=0,
+                                     optional_tags=(), seed=42, shard_size=16384,
+                                     *, group):
+    """Single-pass BAM -> labeled memmap for tissue classification.
+
+    Walks the BAM linearly, accepting reads whose query_name matches the
+    pre-sampled per-tissue accept_set and writing one random-cropped
+    `context`-length window per accepted read. Output channels are
+    `[seq, fi, fp, ri, rp, *optional_tags, mask]` as raw uint8 (no
+    normalization). See `scripts/bam_to_labeled_memmap.py` for details.
+
+    Sentinel: `<output_dir>/schema.json` is written last by the script's
+    finalize step, so its existence implies all shards + labels +
+    manifest are also on disk.
+
+    Resource sizing: yoran (1.4 TB BAM, 24M reads) walks in 1-3 hours of
+    sequential I/O on shared storage. Per-read processing is fast (~ms
+    per accepted read). Walltime is sized to the worst case.
+    """
+    sentinel = os.path.join(output_dir, 'schema.json')
+    inputs = {'bam': bam_path, 'labels': label_path}
+    outputs = {'out_file': sentinel}
+
+    options = {'cores': 12, 'memory': '64gb', 'walltime': '24:00:00'}
+    tissues_str = ' '.join(tissues)
+    optional_tags_str = ' '.join(optional_tags)
+    spec = f"""
+{conda_prelude()}
+
+mkdir -p {output_dir}
+
+python -m scripts.bam_to_labeled_memmap \
+    --bam_path {bam_path} \
+    --label_path {label_path} \
+    --output_dir {output_dir} \
+    --config {config_path} \
+    --tissues {tissues_str} \
+    --context {context} \
+    --max_reads_per_tissue {max_reads_per_tissue} \
+    --seed {seed} \
+    --shard_size {shard_size} \
+    --optional_tags {optional_tags_str}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options=options,
+                           spec=spec, group=group)
+
+
+############################# TRAINING #########################################
+
+def stage_cmd(stage, ssl_dataset):
+    """run.sh's staging step: copy the memmap shards to $TMPDIR local NVMe and
+    point SMRT_SSL_MEMMAP_DIR at them. Returns None when staging is disabled
+    (the harness then reads from shared storage -- risky under GenomeDK's
+    utilization policy). `$TMPDIR` stays a runtime literal, resolved inside the
+    SLURM allocation.
+    """
+    if not stage.get('enabled'):
+        return None
+    src = os.path.join(ROOT, 'data/01_processed/ssl_sets', ssl_dataset)
+    shuffle = '--shuffle ' if stage.get('shuffle') else ''
+    stage_sh = os.path.join(ROOT, 'scripts', 'stage_ssl_to_tmpdir.sh')
+    return (
+        f"bash {stage_sh} {src} $TMPDIR/{ssl_dataset} "
+        f"--n-shards {stage.get('n_shards', 0)} {shuffle}"
+        f"--seed {stage.get('seed', 42)} --parallel {stage.get('parallel', 16)} && "
+        f"export SMRT_SSL_MEMMAP_DIR=$TMPDIR/{ssl_dataset}"
+    )
+
+
+def ssl_pretrain(exp_dir, config, *, group):
+    """One multi-GPU `accelerate` SSL pretraining job.
+
+    Unlike the fine-tune sweep (one single-GPU target per combo), an SSL run is
+    ONE job per experiment, reproducing run.sh's GenomeDK launch: stage the
+    memmap to $TMPDIR local NVMe, then `accelerate launch --num_processes=N`.
+
+    Staging is REQUIRED, not cosmetic: SSL streams the dataset every step and
+    can go dataloader-bound (report/profile_ssl51_*), and GenomeDK reclaims
+    poorly-utilized GPU jobs. Reading from local NVMe keeps the GPUs fed.
+
+    Single-node only: `num_processes` GPUs on one node. Multi-node accelerate
+    needs an srun rendezvous the gwf single-sbatch model can't emit (see
+    size_d768_L8_h200_2node/submit.sh).
+    """
+    res = config.get('resources', {})
+    num_procs = int(res.get('num_processes', 4))
+    ssl_dataset = config.get('ssl_dataset', 'yoran_raw.memmap')
+
+    # One node, N GPUs, one task -- accelerate spawns the N processes itself, one
+    # per GPU. `--ntasks=1` is deliberately NOT set: sbatch already defaults to
+    # one task per node, and `sbatch --test-only` gives an identical allocation
+    # with and without it. run.sh spells the same request
+    # `--nodes=1 --ntasks=1 --gpus-per-node=N`, which is equivalent on a single
+    # node but not flag-identical.
+    options = {
+        'cores': res.get('cores', 32),
+        'memory': res.get('memory', '256gb'),
+        'walltime': walltime(res.get('walltime', '48:00:00')),
+        'nodes': 1,
+        'gpus': num_procs,
+    }
+    if res.get('partition'):
+        options['queue'] = res['partition']
+
+    train_py = os.path.join(exp_dir, 'train.py')
+    config_yaml = os.path.join(exp_dir, 'config.yaml')
+    launch = (f"accelerate launch --num_processes={num_procs} --mixed_precision=no "
+              f"{train_py} {config_yaml}")
+
+    # Fully &&-chained like run.sh's --wrap, so a staging failure aborts the job.
+    steps = [venv_activate(), f"cd {ROOT}"]
+    stage = stage_cmd(config.get('stage') or {}, ssl_dataset)
+    if stage:
+        steps.append(stage)
+    # Optional env vars (config `env:` block) exported before launch and inherited
+    # by every accelerate rank -- e.g. NCCL_DEBUG for diagnosing multi-GPU init.
+    for k, v in (config.get('env') or {}).items():
+        steps.append(f"export {k}={v}")
+    steps.append(launch)
+    spec = "\n" + " && \\\n".join(steps) + "\n"
+
+    # checkpoints/latest appears after the first resume_every_steps save, so gwf
+    # goes shouldrun -> running -> completed. (A full 10M-step run is walltime-
+    # bounded and resumable; a completion sentinel at total_steps is a follow-up.)
+    outputs = [os.path.join(exp_dir, 'checkpoints', 'latest')]
+    return AnonymousTarget(inputs=[], outputs=outputs, options=options,
+                           spec=spec, group=group)
+
+
+def reprobe(ssl_dir_abs, pos_train, neg_train, pos_val1, neg_val1, resources,
+            *, group):
+    """Re-run the linear probe on every SSL milestone against val1.
+
+    Regenerates the "Top1 Accuracies" curve (report/finetuning.jpg) under the
+    current partition: the in-training probe history used the old two-way split
+    and would leak val2/val3 into SSL selection. Incremental (skips steps
+    already in the CSV).
+
+    No declared inputs: gwf runs this only when probe_history_val1.csv is
+    missing, so the already-reprobed *_long dirs are skipped. Delete the CSV to
+    force a refresh after retraining the encoder; reprobe then appends only the
+    new milestones.
+    """
+    out_csv = os.path.join(ssl_dir_abs, 'probe_history_val1.csv')
+    spec = f"""
+{venv_prelude()}
+python -m scripts.ft_eval reprobe \\
+    --exp_dir {ssl_dir_abs} \\
+    --probe_pos_train {pos_train} --probe_neg_train {neg_train} \\
+    --probe_pos_val {pos_val1} --probe_neg_val {neg_val1}
+"""
+    return AnonymousTarget(inputs=[], outputs=[out_csv],
+                           options=gpu_options(resources), spec=spec, group=group)
+
+
+def finetune_combo(config_path, arch_name, init_name, ckpt_arg, ckpt_input,
+                   train_size, out_dir, resources, *, group):
+    """One single-GPU fine-tune run: one (arch, init, train_size) combo.
+
+    For `auto_best` inits, `ckpt_input` is the SSL dir's probe_history_val1.csv,
+    which makes gwf order this after the reprobe target. The winning milestone is
+    resolved at RUN time from the `auto_best:<dir>` token, i.e. after reprobe has
+    written the fresh curve -- so the SSL ArgMax is part of the DAG, not a manual
+    prerequisite.
+    """
+    inputs = [ckpt_input] if ckpt_input else []
+    outputs = [os.path.join(out_dir, 'best_ckpt.pt'), os.path.join(out_dir, 'results.csv')]
+    spec = f"""
+{venv_prelude()}
+mkdir -p {out_dir}
+python -m scripts.finetune \\
+    --config {config_path} \\
+    --arch {arch_name} --init {init_name} --checkpoint {ckpt_arg} \\
+    --train-size {train_size} --out-dir {out_dir} --gpu 0
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs,
+                           options=gpu_options(resources), spec=spec, group=group)
+
+
+############################# VALIDATION #######################################
+
+def validate_memmap(memmap_path, config_path, *, group):
+    """Fidelity check on a written SSL memmap; writes validation.log beside it."""
+    inputs = {'in_file': memmap_path}
+    outputs = {'out_file': os.path.join(memmap_path, 'validation.log')}
+
+    spec = f"""
+{conda_prelude()}
+
+python -m scripts.validate_memmap_instanceNorm \
+    --input_path {memmap_path}\
+    --config_path {config_path}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**VALIDATE},
+                           spec=spec, group=group)
+
+
+def inject_norm_stats(zarr_path, chunk_stride, idx_stride, num_threads, group=None):
+    """Compute per-feature normalization statistics and write them into the zarr."""
+    sentinel = f"{zarr_path}.stats_added"
+    inputs = {'infile': zarr_path}
+    outputs = {'sentinel': sentinel}
+    options = {'cores': num_threads, 'memory': '256gb', 'walltime': '02:00:00'}
+
+    spec = f"""
+{conda_prelude()}
+python -m scripts.inject_norm_stats \
+    --input_path {zarr_path} \
+    --chunk_stride {chunk_stride} \
+    --idx_stride {idx_stride} \
+    --num_threads {num_threads}
+touch {sentinel}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options=options,
+                           spec=spec, group=group)
+
+
+############################# ANALYSIS #########################################
+#
+# Reserved for the report-generation half of the DAG, currently run by hand:
+#
+#   ft_eval evaluate   scripts/ft_eval.py, held-out val3 inter-SSL eval. Consumes
+#                      each fine-tune target's results.csv + best_ckpt.pt and
+#                      emits inter_ssl_eval.csv. Blocked on confirming the val3
+#                      memmaps are present on GenomeDK (docs/status.md).
+#   analyze            report/finetune_analysis/analyze.py, CSV -> tables/figures.
+#                      Pure CPU, no model loading; consumes the eval CSVs.
+#
+# Wiring these as targets (group 'analysis') makes `gwf run -g analysis`
+# regenerate every number in the report from the checkpoints. Deliberately left
+# out of the workflow consolidation so that change is separately reviewable.

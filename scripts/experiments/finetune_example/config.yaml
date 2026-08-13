@@ -2,13 +2,14 @@ experiment_type: 'supervised'
 experiment_name: 'finetune_example'
 run_message: >-
   Clean fine-tune sweep template for scripts/finetune.py, orchestrated by gwf
-  (scripts/finetune_workflow.py). Fine-tunes ssl_58 encoders (and a random-init
+  (workflow.py:register_finetune). Fine-tunes ssl_58 encoders (and a random-init
   control) on CpG methylation classification across a data-scaling grid. Edit
-  this config, then `gwf -f .../workflow.py run`.
+  this config, register it in workflow.py's FINETUNE_EXPERIMENTS, then
+  `gwf run -g finetune`.
 
 # gwf reads these for the per-combo single-GPU targets. GenomeDK gpu-h200
-# requires `--gpus N` (gwf 2.1.1 lacks that flag; finetune_workflow.py registers
-# it). One GPU per combo; the scheduler fans combos across the node.
+# requires `--gpus N` (gwf 2.1.1 lacks that flag; templates.py registers it).
+# One GPU per combo; the scheduler fans combos across the node.
 resources:
   cores: 8
   memory: 64gb
@@ -16,13 +17,16 @@ resources:
   gpus: 1
   partition: gpu-h200
 
-# Labeled CpG windows. On GenomeDK these are the four-way split (train / val1 /
-# val2 / val3). Fine-tune selects on val2; val1 is for SSL reprobe and val3 for
-# the held-out inter-SSL eval (scripts/ft_eval.py). Point pos_data_val at `val`
-# instead if you are on a host that only has the old two-way split.
+# Labeled CpG windows, four-way split. Each partition is named here rather than
+# derived, so the selection hygiene is visible: the SSL checkpoint is chosen on
+# val1 (reprobe), the fine-tune checkpoint on val2, and val3 stays untouched for
+# the held-out inter-SSL eval (scripts/ft_eval.py evaluate). Point the val2 pair
+# at `val` instead if you are on a host with only the old two-way split.
 pos_data_train: 'data/01_processed/val_sets/cpg_pos_v2.memmap/train'
 neg_data_train: 'data/01_processed/val_sets/cpg_neg_v2.memmap/train'
-pos_data_val: 'data/01_processed/val_sets/cpg_pos_v2.memmap/val2'
+pos_data_val1: 'data/01_processed/val_sets/cpg_pos_v2.memmap/val1'   # reprobe: SSL selection
+neg_data_val1: 'data/01_processed/val_sets/cpg_neg_v2.memmap/val1'
+pos_data_val: 'data/01_processed/val_sets/cpg_pos_v2.memmap/val2'    # finetune selection
 neg_data_val: 'data/01_processed/val_sets/cpg_neg_v2.memmap/val2'
 
 # Add/remove architectures freely. `readout_layer` is optional: omit it for the
@@ -43,8 +47,6 @@ inits:
     ssl_exp_dirs:
       d256_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d256_L8_long'
       d768_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'
-
-skip: []
 
 train_sizes: [10000, 100000, 8000000]
 

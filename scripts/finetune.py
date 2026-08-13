@@ -6,7 +6,7 @@ writes `best_ckpt.pt` + `results.csv`. This is the "Finetune exp_i" box of
 report/finetuning.jpg: load the ArgMax-selected SSL encoder, fine-tune on labeled
 CpG windows, and save the best-val checkpoint (the fine-tune ArgMax).
 
-Dispatch is external. A gwf workflow (scripts/finetune_workflow.py) expands a
+Dispatch is external. The gwf workflow (`workflow.py:register_finetune`) expands a
 config's `architectures x inits x train_sizes` grid into one single-GPU target per
 combo and resolves each SSL checkpoint at graph-build time. Because this script
 trains exactly one combo, it stays small enough to read top-to-bottom and edit

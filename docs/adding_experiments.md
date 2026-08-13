@@ -4,11 +4,20 @@ All GenomeDK experiments run through one gwf workflow (`workflow.py`). gwf has n
 `include()` -- one Workflow object is one DAG -- so experiments are registered on
 the top-level `workflow.py` and scoped by group, not split into separate files.
 
+Two files, and the split matters when you are editing:
+
+- `workflow.py` -- the registry. `CONFIG` (datasets), `FINETUNE_EXPERIMENTS`,
+  `SSL_EXPERIMENTS`, and the functions that wire them into targets. This is the
+  file you edit to add an experiment.
+- `templates.py` -- how each step runs: resource profiles, spec preludes, and one
+  template function per kind of job. Edit this only to change how a job is
+  launched, not which jobs exist.
+
 ```bash
 conda activate smrt-foundation      # the env with gwf (not .venv)
 gwf status                          # data pipeline + finetune + ssl, one dashboard
 gwf status -f grouped               # grouped, per-state counts
-gwf status -g <group>               # one group: finetune | ssl
+gwf status -g <group>               # one group: data | finetune | ssl
 gwf run -g <group>                  # submit a whole group
 gwf run <target> [<target> ...]     # submit specific targets (validate ONE first)
 ```
@@ -25,7 +34,15 @@ combo). No `train.py` -- the config is the whole definition.
 cp -r scripts/experiments/finetune_example scripts/experiments/<name>
 # edit scripts/experiments/<name>/config.yaml:
 #   architectures / inits (auto_best + ssl_exp_dirs) / train_sizes / classifier / scaling / resources
+#   data paths: name all three partitions explicitly --
+#     pos/neg_data_train, pos/neg_data_val1 (reprobe = SSL selection),
+#     pos/neg_data_val (val2, finetune selection). val3 stays untouched for ft_eval.
 ```
+
+`inits` supports exactly three checkpoint forms: `null` (random control),
+`auto_best` (needs `ssl_exp_dirs[<arch>]`; the winner is resolved at run time from
+the reprobed val1 curve), or a literal path. A missing `ssl_exp_dirs` entry for an
+arch is a `KeyError` at graph build, not a silent skip.
 
 Register in `workflow.py` (`FINETUNE_EXPERIMENTS` list):
 ```python
