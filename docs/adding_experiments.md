@@ -107,5 +107,8 @@ Registering the target is the mechanical half. Also:
 - Versioned: the `config.yaml` (+ `train.py` for SSL) and the `docs/` narrative.
   Gitignored (cluster-only): `*.pt` checkpoints, `*.csv` metrics, `training_logs/`
   TensorBoard. So the durable record is config + `docs/`.
-- Legacy experiments (supervised_47-55, ssl_21-61) still run via `bash run.sh <dir>`;
-  they predate the gwf move and are not registered here. New work uses gwf.
+- Legacy experiments (supervised_15-55, ssl_21-62) were moved to `archive/experiments/`
+  on 2026-08-14, all but the live set: ssl_58_autoencoder_grid, finetune_example,
+  supervised_53_finetune_revamp, supervised_54_d768_lr_recipe. They still run via
+  `bash run.sh archive/experiments/<dir>`. Paths in older docs/ entries refer to the
+  pre-move location under `scripts/experiments/`. New work uses gwf.

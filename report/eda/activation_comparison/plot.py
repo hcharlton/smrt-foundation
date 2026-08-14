@@ -23,7 +23,7 @@ if module_path not in sys.path:
     sys.path.insert(0, module_path)
 
 
-NPZ_PATH = 'scripts/experiments/supervised_19_activation_cmp/activations.npz'
+NPZ_PATH = 'archive/experiments/supervised_19_activation_cmp/activations.npz'
 
 
 def main(output_path):

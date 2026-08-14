@@ -4,8 +4,8 @@
 # Job output goes to the experiment directory as <jobid>.out.
 #
 # Usage:
-#   bash run.sh scripts/experiments/ssl_21_pretrain
-#   bash run.sh scripts/experiments/supervised_20_full_v2 --mem=512gb
+#   bash run.sh archive/experiments/ssl_21_pretrain
+#   bash run.sh archive/experiments/supervised_20_full_v2 --mem=512gb
 
 set -euo pipefail
 
