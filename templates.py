@@ -429,7 +429,7 @@ def ssl_pretrain(exp_dir, config, *, group):
 
 
 def reprobe(ssl_dir_abs, pos_train, neg_train, pos_val1, neg_val1, resources,
-            *, group):
+            *, group, out_csv='probe_history_val1.csv', extra_inputs=()):
     """Re-run the linear probe on every SSL milestone against val1.
 
     Regenerates the "Top1 Accuracies" curve (report/finetuning.jpg) under the
@@ -437,20 +437,26 @@ def reprobe(ssl_dir_abs, pos_train, neg_train, pos_val1, neg_val1, resources,
     and would leak val2/val3 into SSL selection. Incremental (skips steps
     already in the CSV).
 
-    No declared inputs: gwf runs this only when probe_history_val1.csv is
-    missing, so the already-reprobed *_long dirs are skipped. Delete the CSV to
-    force a refresh after retraining the encoder; reprobe then appends only the
-    new milestones.
+    No declared inputs by default: gwf runs this only when the CSV is missing,
+    so the already-reprobed *_long dirs are skipped even after a data rebuild
+    (their curves predate it by design). Delete the CSV to force a refresh
+    after retraining the encoder; reprobe then appends only the new milestones.
+
+    `out_csv`/`extra_inputs` exist for diagnostic targets (partition_reprobe_test_1)
+    that write a scratch CSV and DO declare their data as inputs. The --out_csv
+    flag is emitted only when non-default so the sweep targets' specs are
+    byte-identical to before these parameters existed.
     """
-    out_csv = os.path.join(ssl_dir_abs, 'probe_history_val1.csv')
+    out_path = os.path.join(ssl_dir_abs, out_csv)
+    out_csv_flag = f" \\\n    --out_csv {out_csv}" if out_csv != 'probe_history_val1.csv' else ''
     spec = f"""
 {venv_prelude()}
 python -m scripts.ft_eval reprobe \\
     --exp_dir {ssl_dir_abs} \\
     --probe_pos_train {pos_train} --probe_neg_train {neg_train} \\
-    --probe_pos_val {pos_val1} --probe_neg_val {neg_val1}
+    --probe_pos_val {pos_val1} --probe_neg_val {neg_val1}{out_csv_flag}
 """
-    return AnonymousTarget(inputs=[], outputs=[out_csv],
+    return AnonymousTarget(inputs=list(extra_inputs), outputs=[out_path],
                            options=gpu_options(resources), spec=spec, group=group)
 
 

@@ -432,3 +432,34 @@ gwf.target_from_template(
         group='data',
     ),
 )
+
+
+############################# PARTITION RE-CHECK ###############################
+# Diagnostic for the 2026-08-14 four-way CpG memmap rebuild: re-probe a single
+# frozen ssl_58 milestone (the d768 auto_best winner, step_3520000, symlinked
+# into the experiment dir) against the regenerated train/val1 partition and
+# compare with its probe_history_val1.csv row (top1 0.713256 / auroc 0.790928;
+# the probe fit is unseeded, so within ~0.01 passes). Unlike the sweep reprobe
+# targets, whose curves predate the rebuild by design, this one declares the
+# rebuilt memmap roots as inputs. See the experiment dir's README.md.
+
+_pos_root = CONFIG['datasets']['cpg_pos']['memmap']
+_neg_root = CONFIG['datasets']['cpg_neg']['memmap']
+
+gwf.target_from_template(
+    name='partition_reprobe_test_1',
+    template=templates.reprobe(
+        ssl_dir_abs=templates.abs_path('scripts/experiments/partition_reprobe_test_1'),
+        pos_train=os.path.join(_pos_root, 'train'),
+        neg_train=os.path.join(_neg_root, 'train'),
+        pos_val1=os.path.join(_pos_root, 'val1'),
+        neg_val1=os.path.join(_neg_root, 'val1'),
+        # gpu-short: L40S node gn-1001, 2h partition cap. The probe underuses a
+        # GPU, so it should not occupy an H200; gpu-l40s (gn-1002) is typically
+        # deep-queued, gpu-short schedules immediately.
+        resources={'walltime': '01:00:00', 'partition': 'gpu-short'},
+        out_csv='probe_recheck.csv',
+        extra_inputs=[_pos_root, _neg_root],
+        group='data',
+    ),
+)
