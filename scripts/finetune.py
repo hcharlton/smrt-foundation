@@ -8,7 +8,8 @@ CpG windows, and save the best-val checkpoint (the fine-tune ArgMax).
 
 Dispatch is external. The gwf workflow (`workflow.py:register_finetune`) expands a
 config's `architectures x inits x train_sizes` grid into one single-GPU target per
-combo and resolves each SSL checkpoint at graph-build time. Because this script
+combo; `auto_best` inits arrive as an `auto_best:<ssl_dir>` token and are resolved
+here at run time, after any upstream reprobe has refreshed the probe CSV. Because this script
 trains exactly one combo, it stays small enough to read top-to-bottom and edit
 directly -- that is the point. The pieces you are most likely to change each have
 their own function: build_model, load_encoder, build_optimizer, finetune.
@@ -29,7 +30,6 @@ import csv
 import math
 import os
 import subprocess
-import sys
 
 import numpy as np
 import yaml
@@ -41,10 +41,6 @@ from torchmetrics.classification import (
     BinaryF1Score, BinaryAUROC, BinaryAveragePrecision, BinaryAccuracy,
 )
 from accelerate.utils import set_seed
-
-_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-if _ROOT not in sys.path:
-    sys.path.insert(0, _ROOT)
 
 from smrt_foundation.dataset import LabeledMemmapDataset
 from smrt_foundation.model import DirectClassifierSmallRF, DirectClassifierMidLayer
@@ -91,11 +87,7 @@ def git_hash():
 
 
 def plan_batch_size(c, n):
-    """Batch size for `n` examples. Optional per-config bs_floor/bs_k scale the
-    batch with data (min(cap, max(floor, n // k))); otherwise cap at min(bs, n)."""
-    if 'bs_floor' in c and 'bs_k' in c:
-        bs = min(c['batch_size'], max(c['bs_floor'], n // c['bs_k']))
-        return min(bs, n)
+    """Batch size for `n` examples: the configured batch_size, capped at n."""
     return min(c['batch_size'], n)
 
 
@@ -139,21 +131,23 @@ def build_metrics(device):
 def evaluate(model, val_x, val_y, batch_size, metrics, criterion):
     model.eval()
     amp_dev = 'cuda' if val_x.is_cuda else 'cpu'
-    val_loss_sum, val_batches = 0.0, 0
+    val_loss_sum, val_samples = 0.0, 0
     for i in range(0, len(val_x), batch_size):
         vx, vy = val_x[i:i + batch_size], val_y[i:i + batch_size]
         with torch.no_grad(), torch.autocast(amp_dev, dtype=torch.bfloat16, enabled=val_x.is_cuda):
             vlogits = model(vx)
             vloss = criterion(vlogits, vy.unsqueeze(1))
-        val_loss_sum += vloss.item()
-        val_batches += 1
+        # Sample-weighted: a mean over batch means would overweight the partial
+        # last batch, and this loss drives early stopping.
+        val_loss_sum += vloss.item() * len(vx)
+        val_samples += len(vx)
         vy_hat = (vlogits > 0).squeeze(-1)
         vy_int = vy.long()
         metrics['f1'].update(vy_hat, vy_int)
         metrics['auroc'].update(vlogits.squeeze(-1).float(), vy_int)
         metrics['auprc'].update(vlogits.squeeze(-1).float(), vy_int)
         metrics['accuracy'].update(vy_hat, vy_int)
-    avg_val_loss = val_loss_sum / max(val_batches, 1)
+    avg_val_loss = val_loss_sum / max(val_samples, 1)
     results = {name: m.compute().item() for name, m in metrics.items()}
     for m in metrics.values():
         m.reset()
@@ -176,6 +170,9 @@ def load_config(path):
     for k in REQUIRED_KEYS:
         assert k in config, f"missing required config key: {k}"
     config['classifier'] = DEFAULT_CLASSIFIER | config['classifier']
+    sm = config['classifier']['select_metric']
+    assert sm in {'accuracy', 'auroc', 'auprc', 'f1', 'loss'}, \
+        f"select_metric {sm!r} not one of accuracy|auroc|auprc|f1|loss"
     config['git_hash'] = git_hash()
     return config
 
@@ -196,9 +193,10 @@ def resolve_arch(config, arch_name):
 
 
 def resolve_checkpoint(spec):
-    """None/'none' -> random init. 'auto_best:<ssl_dir>' -> best-probe milestone
-    (convenience for direct runs; the gwf workflow normally resolves this
-    upstream and passes a literal path). Otherwise an absolute path."""
+    """None/'none' -> random init. 'auto_best:<ssl_dir>' -> best-probe milestone,
+    resolved here at run time (the gwf workflow passes the token through
+    unresolved so the selection honours a reprobe-refreshed CSV, not the winner
+    at graph-build time). Otherwise an absolute path."""
     if spec is None or spec.lower() == 'none':
         return None
     if spec.startswith('auto_best:'):
