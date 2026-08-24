@@ -74,3 +74,5 @@ scaling:
   max_steps: 400000
   n_evals: 40
   first_eval_step: 100
+  early_stop_patience: 8    # eval points without a new best val loss; 0 disables
+  early_stop_min_evals: 10  # never stop before this many eval points

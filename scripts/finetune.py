@@ -327,6 +327,8 @@ def finetune(model, optimizer, scheduler, criterion, metrics,
     eval_bs = c['batch_size']
     ls = float(c.get('label_smoothing', 0.0))
     select_metric = c.get('select_metric', 'accuracy')
+    patience = int(config['scaling'].get('early_stop_patience', 0))
+    min_evals = int(config['scaling'].get('early_stop_min_evals', 0))
     n_train = len(train_x)
     amp_dev = 'cuda' if train_x.is_cuda else 'cpu'
     amp_on = train_x.is_cuda
@@ -345,6 +347,7 @@ def finetune(model, optimizer, scheduler, criterion, metrics,
           f"{'...' if n_evals > 5 else ''}")
 
     best = float('-inf')
+    best_val_loss, stale = float('inf'), 0
     interval_loss, since, eval_point = 0.0, 0, 0
     for step in range(1, total_steps + 1):
         model.train()
@@ -386,7 +389,7 @@ def finetune(model, optimizer, scheduler, criterion, metrics,
             print(f"{tag} [{eval_point}/{n_evals}] step={step:,} loss={avg_train:.4f} "
                   f"val={avg_val:.4f} acc={results['accuracy']:.4f} auroc={results['auroc']:.4f}")
 
-            score = -avg_val if select_metric == 'loss' else results.get(select_metric, results['accuracy'])
+            score = -avg_val if select_metric == 'loss' else results[select_metric]
             if score > best:
                 best = score
                 unwrapped = model._orig_mod if hasattr(model, '_orig_mod') else model
@@ -404,6 +407,19 @@ def finetune(model, optimizer, scheduler, criterion, metrics,
                     'best_val_accuracy': results['accuracy'],
                     **norm_fn.save_stats(),
                 }, os.path.join(out_dir, 'best_ckpt.pt'))
+
+            # Early stopping keys on val loss going stale; best-checkpoint
+            # selection above stays on select_metric.
+            if avg_val < best_val_loss:
+                best_val_loss, stale = avg_val, 0
+            else:
+                stale += 1
+            if patience > 0 and eval_point >= min_evals and stale >= patience:
+                msg = (f"early stop at eval {eval_point}/{n_evals} (step {step:,}): "
+                       f"no new best val loss for {stale} evals (best {best_val_loss:.6f})")
+                print(f"{tag} {msg}")
+                writer.add_text('early_stop', msg, step)
+                break
 
     csv_file.close()
     writer.close()
@@ -441,6 +457,9 @@ def main():
 
     train_x, train_y, val_x, val_y, norm_fn = prepare_data(config, args.train_size, device, tag)
     n_train = len(train_x)
+    if n_train != args.train_size:
+        print(f"{tag} WARNING: loaded {n_train:,} train examples, requested "
+              f"{args.train_size:,} (pos/neg shards exhausted)")
 
     train_bs = plan_batch_size(c, n_train)
     total_steps, steps_per_epoch, eval_steps = compute_step_budget(n_train, train_bs, config['scaling'])

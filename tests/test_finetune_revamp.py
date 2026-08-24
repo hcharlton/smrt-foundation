@@ -7,6 +7,9 @@ Covers:
   - DirectClassifierBigHead has the expected 3-layer head structure (F4)
   - LP-FT + LLDR optimizer wiring produces strictly-decreasing per-layer LRs (F2)
   - select_best_ssl_checkpoint smoke (Phase 3.0) — temp dir with a fake CSV.
+  - finetune.py early stopping on stale val loss (patience/min_evals knobs),
+    with the 17-column results.csv header unchanged.
+  - load_config rejects an unknown select_metric.
 """
 
 from __future__ import annotations
@@ -299,3 +302,132 @@ class TestSelectBestCheckpoint:
             exp_dir, training_logs_root=str(tmp_path / 'tb_missing'),
         )
         assert path.endswith('final_model.pt')
+
+
+class _TinyClassifier(nn.Module):
+    """Minimal stand-in with the encoder/head split finetune() saves."""
+
+    def __init__(self, n_features=4):
+        super().__init__()
+        self.encoder = nn.Linear(n_features, n_features)
+        self.head = nn.Linear(n_features, 1)
+
+    def forward(self, x):
+        return self.head(self.encoder(x))
+
+
+def _run_finetune(tmp_path, monkeypatch, val_losses, scaling):
+    """Drive scripts.finetune.finetune() on CPU with `evaluate` monkeypatched to
+    return a scripted val-loss sequence (metrics held constant so best-ckpt
+    selection on accuracy never interferes with the loss-keyed stopping).
+    Evals every step so eval point k sees val_losses[k-1]."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import scripts.finetune as ft
+
+    seq = iter(val_losses)
+
+    def fake_evaluate(model, val_x, val_y, batch_size, metrics, criterion):
+        results = {'f1': 0.5, 'auroc': 0.5, 'auprc': 0.5, 'accuracy': 0.5}
+        return results, next(seq)
+
+    monkeypatch.setattr(ft, 'evaluate', fake_evaluate)
+
+    model = _TinyClassifier()
+    opt = torch.optim.SGD(model.parameters(), lr=1e-3)
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: 1.0)
+    criterion = nn.BCEWithLogitsLoss()
+    train_x = torch.randn(64, 4)
+    train_y = torch.randint(0, 2, (64,)).float()
+
+    n_steps = len(val_losses)
+    plan = {
+        'train_size': 64, 'train_bs': 8, 'total_steps': n_steps,
+        'steps_per_epoch': 8, 'eval_steps': list(range(1, n_steps + 1)),
+    }
+    c = {'batch_size': 16, 'max_lr': 1e-3, 'label_smoothing': 0.0,
+         'select_metric': 'accuracy'}
+
+    class _Norm:
+        def save_stats(self):
+            return {}
+
+    n_evals = ft.finetune(
+        model, opt, sched, criterion, {}, train_x, train_y,
+        train_x[:16], train_y[:16], plan, c, {'name': 'tiny'}, 'random',
+        str(tmp_path), _Norm(), {'scaling': scaling}, 1e-3, 1e-3, '[test]',
+    )
+    with open(tmp_path / 'results.csv', newline='') as f:
+        rows = list(csv.reader(f))
+    return n_evals, rows
+
+
+class TestEarlyStopping:
+    """Phase C: finetune.py stops when the val loss goes stale."""
+
+    # Best val loss at eval 2 (0.9), stale ever after.
+    STALE_AFTER_2 = [1.0, 0.9, 0.95, 0.96, 0.97, 0.98, 0.99, 1.01, 1.02, 1.03]
+
+    def test_stops_on_stale_val_loss(self, tmp_path, monkeypatch):
+        scaling = {'early_stop_patience': 2, 'early_stop_min_evals': 3}
+        n_evals, rows = _run_finetune(tmp_path, monkeypatch, self.STALE_AFTER_2, scaling)
+        # stale hits 2 at eval 4 (>= min_evals 3): stop there.
+        assert n_evals == 4
+        assert len(rows) == 1 + 4  # header + one row per eval point
+
+    def test_min_evals_guard(self, tmp_path, monkeypatch):
+        scaling = {'early_stop_patience': 2, 'early_stop_min_evals': 8}
+        n_evals, _ = _run_finetune(tmp_path, monkeypatch, self.STALE_AFTER_2, scaling)
+        # Patience is long exceeded, but the guard holds until eval 8.
+        assert n_evals == 8
+
+    def test_disabled_when_knobs_absent(self, tmp_path, monkeypatch):
+        n_evals, _ = _run_finetune(tmp_path, monkeypatch, self.STALE_AFTER_2, {})
+        assert n_evals == len(self.STALE_AFTER_2)
+
+    def test_patience_zero_disables(self, tmp_path, monkeypatch):
+        scaling = {'early_stop_patience': 0, 'early_stop_min_evals': 3}
+        n_evals, _ = _run_finetune(tmp_path, monkeypatch, self.STALE_AFTER_2, scaling)
+        assert n_evals == len(self.STALE_AFTER_2)
+
+    def test_no_stop_while_improving(self, tmp_path, monkeypatch):
+        losses = [1.0 - 0.05 * i for i in range(10)]
+        scaling = {'early_stop_patience': 1, 'early_stop_min_evals': 1}
+        n_evals, _ = _run_finetune(tmp_path, monkeypatch, losses, scaling)
+        assert n_evals == len(losses)
+
+    def test_csv_header_unchanged(self, tmp_path, monkeypatch):
+        """Early-stopped runs keep the exact 17-column header analyze.py and
+        ft_eval._collect_results expect; they just have fewer rows."""
+        import scripts.finetune as ft
+        scaling = {'early_stop_patience': 2, 'early_stop_min_evals': 3}
+        _, rows = _run_finetune(tmp_path, monkeypatch, self.STALE_AFTER_2, scaling)
+        assert len(ft.CSV_HEADER) == 17
+        assert rows[0] == ft.CSV_HEADER
+
+
+class TestLoadConfigValidation:
+    """Phase C: load_config rejects an unknown select_metric outright instead of
+    letting the old results.get() fallback silently score on accuracy."""
+
+    def _write_config(self, tmp_path, select_metric):
+        cfg = tmp_path / 'config.yaml'
+        cfg.write_text(
+            "pos_data_train: x\nneg_data_train: x\n"
+            "pos_data_val: x\nneg_data_val: x\n"
+            "architectures: {}\nscaling: {}\n"
+            f"classifier: {{select_metric: {select_metric}}}\n"
+        )
+        return str(cfg)
+
+    def test_rejects_unknown_metric(self, tmp_path):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        from scripts.finetune import load_config
+        with pytest.raises(AssertionError, match='select_metric'):
+            load_config(self._write_config(tmp_path, 'acc'))
+
+    def test_accepts_known_metrics(self, tmp_path):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        from scripts.finetune import load_config
+        for metric in ('accuracy', 'auroc', 'auprc', 'f1', 'loss'):
+            config = load_config(self._write_config(tmp_path, metric))
+            assert config['classifier']['select_metric'] == metric

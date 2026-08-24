@@ -499,6 +499,29 @@ Last run: 2026-05-06, 9 passed in ~7m30s on Gefion against `data/01_processed/ss
 
 ---
 
+### `test_finetune_revamp.py`
+
+Unit tests for the fine-tune stack: the F-series classifier variants (`SmrtEncoder.forward_to_layer`, `DirectClassifierMidLayer` / `WithDecoder` / `BigHead`), the LP-FT + LLDR optimizer wiring in `ds_grid_v3`, `select_best_ssl_checkpoint` against synthetic probe CSVs, and the `scripts/finetune.py` early-stopping and config-validation behaviour. Synthetic inputs only; no data files or GPU required.
+
+The early-stopping tests drive `finetune.finetune()` directly on CPU with `evaluate` monkeypatched to return a scripted val-loss sequence, so each stopping rule is exercised deterministically.
+
+| Test class | Test | Verifies |
+|---|---|---|
+| `TestEarlyStopping` | `test_stops_on_stale_val_loss` | Stops once no-new-best-val-loss evals reach `early_stop_patience` |
+|  | `test_min_evals_guard` | `early_stop_min_evals` blocks stopping even when patience is long exceeded |
+|  | `test_disabled_when_knobs_absent` | Absent knobs run the full schedule (backward compatible) |
+|  | `test_patience_zero_disables` | `early_stop_patience: 0` disables stopping |
+|  | `test_no_stop_while_improving` | A monotonically improving val loss never triggers a stop |
+|  | `test_csv_header_unchanged` | Early-stopped runs keep the exact 17-column `results.csv` header (analyze.py / ft_eval compatibility); they just have fewer rows |
+| `TestLoadConfigValidation` | `test_rejects_unknown_metric` | `load_config` asserts on a `select_metric` outside accuracy/auroc/auprc/f1/loss instead of silently scoring on accuracy |
+|  | `test_accepts_known_metrics` | All five valid metrics load cleanly |
+
+The earlier classes (`TestForwardToLayer`, `TestDirectClassifierMidLayer`, `TestDirectClassifierWithDecoder`, `TestDirectClassifierBigHead`, `TestLPFTOptimizer`, `TestSelectBestCheckpoint`) are documented in the module docstring.
+
+Last run: 2026-08-24, 26 passed in 112s on GenomeDK (CPU, `.venv`).
+
+---
+
 ### `test_legacy_leakage.py`
 
 Checks whether the legacy parquet train/test split leaks windows from the same reads across splits. Read-level overlap would inflate evaluation metrics because CpG sites on the same read share kinetics context. Requires legacy parquet files on disk; skips if not found.
