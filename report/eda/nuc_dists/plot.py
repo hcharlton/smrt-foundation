@@ -12,7 +12,7 @@
 # from smrt_foundation.dataset import LegacyMethylDataset, LabeledMemmapDataset, compute_log_normalization_stats
 # alt.data_transformers.enable('vegafusion')
 
-# config_path = './configs/supervised.yaml'
+# config_path = './archive/configs/supervised.yaml'
 # with open(config_path, 'r') as f:
 #     config = yaml.safe_load(f)
 
@@ -95,7 +95,7 @@ from smrt_foundation.dataset import LegacyMethylDataset, LabeledMemmapDataset, c
 def main(output_path):
     alt.data_transformers.enable('vegafusion')
     
-    with open('./configs/supervised.yaml', 'r') as f:
+    with open('./archive/configs/supervised.yaml', 'r') as f:
         config = yaml.safe_load(f)
 
     q = (

@@ -1,5 +1,11 @@
 # FT Pipeline Cookbook
 
+Legacy (Gefion era): this sbatch-dependency flow is superseded by the gwf DAG
+(`workflow.py`; see `docs/adding_experiments.md`). The grid wrappers it calls
+(`scripts/ft_grid.sh`, `scripts/reprobe_grid.sh`) moved to `archive/` on
+2026-08-25. Kept as the reference for how the supervised_53/54 results were
+produced.
+
 Practical recipes for the four-way-partition FT evaluation pipeline. See
 `docs/methodology.md` for the design rationale; this file is for the
 "I want to do X" lookup.

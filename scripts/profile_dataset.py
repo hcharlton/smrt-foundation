@@ -29,7 +29,7 @@ def profile_cache(dataset, sampler=None, shuffle=False, num_batches=1_000, num_w
     
     print(f"Shuffle: {shuffle:<5}, Sampler: {True if sampler else False} | Time: {t1-t0:.2f}s | Hit Rate: {hit_rate:.2%} | Hits: {dataset.cache_hits} | Misses: {dataset.cache_misses}")
 
-with open('./configs/supervised.yaml', 'r') as f:
+with open('./archive/configs/supervised.yaml', 'r') as f:
         config = yaml.safe_load(f)
 
 limit=64*10_000

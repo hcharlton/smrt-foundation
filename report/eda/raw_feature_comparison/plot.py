@@ -39,7 +39,7 @@ def load_all_shards(directory, max_samples=50_000):
 def main(output_path):
     with open('./configs/data.yaml', 'r') as f:
         data_config = yaml.safe_load(f)
-    with open('./configs/supervised.yaml', 'r') as f:
+    with open('./archive/configs/supervised.yaml', 'r') as f:
         sup_config = yaml.safe_load(f)
 
     # Fallback to subset data if full dataset not available

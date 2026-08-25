@@ -11,7 +11,7 @@ if module_path not in sys.path:
 from smrt_foundation.dataset import LegacyMethylDataset, LabeledMemmapDataset, compute_log_normalization_stats
 alt.data_transformers.enable('vegafusion')
 print('loaded modules')
-config_path = './configs/supervised.yaml'
+config_path = './archive/configs/supervised.yaml'
 with open(config_path, 'r') as f:
     config = yaml.safe_load(f)
 

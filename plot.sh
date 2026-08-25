@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Run a plot script. Auto-detects environment (local / Gefion / GenomeDK).
+# Run a LEGACY EDA plot script (report/eda/*, --output_path convention).
+# Newer report/<name>/plot.py folders are plain python and do not use this.
+# Auto-detects environment (local / Gefion / GenomeDK).
 #
 # Usage:
 #   bash plot.sh report/eda/model_input_heatmaps

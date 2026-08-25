@@ -26,7 +26,7 @@ from smrt_foundation.dataset import LabeledMemmapDataset, LegacyMethylDataset, c
 def main(output_path):
     with open('./configs/data.yaml', 'r') as f:
         data_config = yaml.safe_load(f)
-    with open('./configs/supervised.yaml', 'r') as f:
+    with open('./archive/configs/supervised.yaml', 'r') as f:
         sup_config = yaml.safe_load(f)
 
     if not os.path.isdir(os.path.expandvars(sup_config.get('pos_data_train', ''))):

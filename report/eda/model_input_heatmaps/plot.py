@@ -98,7 +98,7 @@ def windows_to_df(windows, pipeline, label_name, n_windows):
 
 
 def main(output_path):
-    with open('./configs/supervised.yaml', 'r') as f:
+    with open('./archive/configs/supervised.yaml', 'r') as f:
         sup_config = yaml.safe_load(f)
 
     legacy_path = LEGACY_PATH if os.path.exists(LEGACY_PATH) else LEGACY_FALLBACK

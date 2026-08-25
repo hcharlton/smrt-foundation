@@ -40,7 +40,7 @@ def load_all_shards(directory, max_samples=50_000):
 
 
 def main(output_path):
-    with open('./configs/supervised.yaml', 'r') as f:
+    with open('./archive/configs/supervised.yaml', 'r') as f:
         sup_config = yaml.safe_load(f)
 
     pos_train = sup_config.get('pos_data_train', '')
