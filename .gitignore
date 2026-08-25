@@ -11,6 +11,7 @@ training_logs/
 *.sentinel
 *.csv
 *.jpg
+*.tsv
 march2026update/
 notebooks/scratch.ipynb
 wave2vec2.0.pdf

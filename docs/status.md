@@ -36,6 +36,14 @@ clean: exactly 26 new targets (12 ft + 12 pred shouldrun, 2 reprobe completed at
 registration), no pre-existing state flips. This gate is the A2-deferred status
 re-check, so the submission precondition has PASSED.
 
+Short-queue routing (post-E addendum): `resources_by_train_size` in the config,
+shallow-merged over `resources` per combo by register_finetune. n=10k/100k ft
+combos -> gpu-short / 2h (minutes of compute, dominated by per-job overhead;
+keeps gpu-h200 fairshare for the runs that need it); n=8M stays gpu-h200 / 12h.
+Verified on target.options; snapshot 04 identical to 03. Watch the first
+gpu-short run's elapsed time: if d768 n=100k crowds the 2h cap, flip that size
+back to gpu-h200 or trim `val_limit` (eval volume dominates small-n wall time).
+
 - **`workflow.py`** registry + wiring: `CONFIG` datasets, `FINETUNE_EXPERIMENTS`,
   `SSL_EXPERIMENTS`, `register_*` functions, `combo_out_dir` (single definition of
   the run-dir join; finetune outputs and analysis inputs both use it, so the DAG
@@ -112,11 +120,12 @@ low-n only (+7pp AUROC at 10k); best-val-checkpoint selection is load-bearing
 
 1. User commits the Phase E config edit + docs (handover block delivered), and
    babysits the d768 tail job to completion (resubmit until "0 to process").
-2. Submit: `ft_finetune_example_ssl_58_best_d128_L4_n10000` first (validates the
-   new arch entry, the n_head=2 encoder load, and auto_best against an untouched
-   dir; minutes of GPU), optionally d768_n100000 (H200 spec check), then
-   `gwf run -g finetune`, then `-g analysis` when results land. ssl_58_best d768
-   targets wait for the tail patch.
+2. Submit: `ft_finetune_example_ssl_58_best_d128_L4_n10000` first. It now lands
+   on gpu-short, so one job validates the new arch entry, the n_head=2 encoder
+   load, auto_best against an untouched dir, AND the L40S/2h fit. Optionally
+   d768_n8000000 as the H200 spec check. Then `gwf run -g finetune`, then
+   `-g analysis` when results land. ssl_58_best d768 targets wait for the tail
+   patch.
 3. Then F (plot folders), G (dead-weight sweep), H (gdk SSL resubmission), I (docs).
 
 ## Pending / in-flight (SSL side)

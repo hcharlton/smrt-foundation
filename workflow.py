@@ -312,6 +312,14 @@ def register_finetune(config_path):
     exp_dir = os.path.dirname(config_path)
     exp_name = os.path.basename(exp_dir)
     resources = config.get('resources', {})
+    # Small combos are minutes of compute dominated by per-job overhead, so a
+    # config may route them elsewhere (e.g. gpu-short) via
+    # `resources_by_train_size`: {train_size: shallow override of `resources`}.
+    # Sizes without an entry, and the reprobe targets, use `resources` as is.
+    size_resources = {
+        size: {**resources, **override}
+        for size, override in config.get('resources_by_train_size', {}).items()
+    }
     # Memmap roots (the data targets' declared outputs); train + val2 subdirs
     # hang off these. Declared explicitly so the data -> finetune edge forms.
     data_inputs = [os.path.dirname(config['pos_data_train']),
@@ -336,7 +344,7 @@ def register_finetune(config_path):
                         ckpt_input=ckpt_input,
                         train_size=train_size,
                         out_dir=out_dir,
-                        resources=resources,
+                        resources=size_resources.get(train_size, resources),
                         group='finetune',
                         data_inputs=data_inputs,
                     ),

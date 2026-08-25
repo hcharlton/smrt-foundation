@@ -17,6 +17,15 @@ resources:
   gpus: 1
   partition: gpu-h200
 
+# The small combos are minutes of GPU compute dominated by per-job overhead
+# (H200 queue wait, startup, the eval loop), so they run on gpu-short (L40S,
+# 2h partition cap, schedules immediately) and leave gpu-h200 fairshare for
+# the n=8M runs that need the 12h allocation. Keys are train_sizes entries;
+# values shallow-override `resources` (workflow.py:register_finetune).
+resources_by_train_size:
+  10000:  { partition: gpu-short, walltime: "02:00:00" }
+  100000: { partition: gpu-short, walltime: "02:00:00" }
+
 # Labeled CpG windows, four-way split. Each partition is named here rather than
 # derived, so the selection hygiene is visible: the SSL checkpoint is chosen on
 # val1 (reprobe), the fine-tune checkpoint on val2, and val3 stays untouched for
