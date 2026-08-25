@@ -15,8 +15,8 @@ Tissue provenance remains paused (see `docs/negative_results.md` 2026-05-07).
 
 Execution follows the phased plan at
 `~/.claude/plans/analyze-workflow-py-in-the-distributed-sedgewick.md`.
-**Phases A, A2, B, C, D are DONE. Next: E (grid extension to 4 archs).**
-The plan file carries the verified per-phase state; read it before executing E.
+**Phases A, A2, B, C, D, E are DONE. Next: grid submission (user), then F (plots).**
+The plan file carries the verified per-phase state; read it before executing F.
 
 ## Compute
 
@@ -25,7 +25,16 @@ GenomeDK: 2 nodes x 4 H200 (`gpu-h200`; single-node = 4 GPUs), plus L40S
 **2h walltime cap** per sinfo). Gefion grant expired 2026-05-14. SSL runs must
 stage data to `$TMPDIR` (GenomeDK reclaims poorly-utilized GPU jobs).
 
-## Workflow: 61-target gwf DAG, groups data / ssl / finetune / analysis
+## Workflow: 87-target gwf DAG, groups data / ssl / finetune / analysis
+
+Phase E (uncommitted config-only edit) extended finetune_example to the full 3x4
+grid: archs d128_L4 {128,4,2} / d256_L8 {256,8,4} / d512_L8 {512,8,8} /
+d768_L8 {768,8,12} x inits {random, ssl_58_best} x n {10k, 100k, 8M}. d128_L4
+n_head is 2 to match its pretraining (a wrong head count loads silently and just
+computes worse attention; comment is in the config). Gate snapshot 03 vs 02
+clean: exactly 26 new targets (12 ft + 12 pred shouldrun, 2 reprobe completed at
+registration), no pre-existing state flips. This gate is the A2-deferred status
+re-check, so the submission precondition has PASSED.
 
 - **`workflow.py`** registry + wiring: `CONFIG` datasets, `FINETUNE_EXPERIMENTS`,
   `SSL_EXPERIMENTS`, `register_*` functions, `combo_out_dir` (single definition of
@@ -72,12 +81,14 @@ Phase D (commit e232f54) added the analysis half:
 - **Two-way-trained models (e.g. supervised_20) must NEVER be scored on val3**:
   legacy `RandomState.choice(replace=False)` equals a permutation prefix
   (verified empirically), so old-train = perm[0.2N:] contains val3 entirely.
-- **d768 probe gap**: `size_d768_L8_long` has 571 checkpoints but
-  `probe_history_val1.csv` stops at step 3,930,000 (394 rows), so the auto_best
-  ArgMax sees only ~69% of training, and the gwf reprobe target never fixes it
-  (existence-gated). Patch: `sbatch scratch/reprobe_d768_tail.sh` (incremental,
-  CSV flushed per row; resubmit until the log says "0 to process", ~6h total,
-  ~3 submissions). Decide or patch BEFORE the grid submission.
+- **d768 probe tail patch IN FLIGHT**: `size_d768_L8_long` has 571 checkpoints
+  but its probe CSV stopped at step 3,930,000 (394 rows). The user chose to
+  patch: job 59392175 (`sbatch scratch/reprobe_d768_tail.sh`, gpu-short) is
+  appending the 177 missing rows (398/571 as of 2026-08-25 morning; incremental,
+  CSV flushed per row). Resubmit until the log's startup line says "0 to
+  process" (~3 submissions of the 2h cap). Must FINISH before the ssl_58_best
+  d768 ft jobs start: auto_best resolves the ArgMax at run time from the CSV.
+  d128/d256/d512 targets are unaffected. Record the decision at Phase I.
   d128/d256/d512/d1024 curves are complete.
 
 ## Established CpG results
@@ -99,17 +110,14 @@ low-n only (+7pp AUROC at 10k); best-val-checkpoint selection is load-bearing
 
 ## Next steps
 
-1. d768 tail decision: run the reprobe patch job (plan E step 2) or accept the
-   prefix ArgMax; record either way at Phase I.
-2. Phase E (config-only edit): add d128_L4 {128,4,2} and d512_L8 {512,8,8} to
-   finetune_example. d128 n_head MUST be 2 (matches pretraining; a wrong head
-   count loads silently). +26 targets -> 87; new reprobe targets must appear
-   completed; gate snapshot 03 vs 02 = the A2-deferred submission precondition.
-   experiment_log [pending] row before submission.
-3. Submit: `ft_finetune_example_ssl_58_best_d128_L4_n10000` first (validates the
-   new wiring, minutes of GPU), optionally d768_n100000 (H200 spec check), then
-   `gwf run -g finetune`, then `-g analysis` when results land.
-4. Then F (plot folders), G (dead-weight sweep), H (gdk SSL resubmission), I (docs).
+1. User commits the Phase E config edit + docs (handover block delivered), and
+   babysits the d768 tail job to completion (resubmit until "0 to process").
+2. Submit: `ft_finetune_example_ssl_58_best_d128_L4_n10000` first (validates the
+   new arch entry, the n_head=2 encoder load, and auto_best against an untouched
+   dir; minutes of GPU), optionally d768_n100000 (H200 spec check), then
+   `gwf run -g finetune`, then `-g analysis` when results land. ssl_58_best d768
+   targets wait for the tail patch.
+3. Then F (plot folders), G (dead-weight sweep), H (gdk SSL resubmission), I (docs).
 
 ## Pending / in-flight (SSL side)
 
