@@ -70,10 +70,14 @@ multi-GPU `accelerate` target per experiment). Needs a `train.py` wrapper.
 cp -r scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long_gdk \
       scripts/experiments/<name>
 # train.py: leave verbatim (thin wrapper -> parent _shared_train.py)
-# config.yaml: edit smrt2vec / resources. GenomeDK single node =
-#   partition: gpu-h200, num_processes: 4, NO gres, stage.enabled: true (REQUIRED --
-#   GenomeDK reclaims poorly-utilized GPU jobs), batch_size so num_processes*batch_size
-#   is the global batch you want.
+# config.yaml: edit smrt2vec / resources. GenomeDK =
+#   partition: gpu-h200, NO gres, stage.enabled: true (REQUIRED -- GenomeDK
+#   reclaims poorly-utilized GPU jobs).
+#   num_processes: DEFAULT 1. Memory is rarely the constraint on an H200, a
+#   1-GPU job schedules onto either node, and num_processes=1 skips NCCL/DDP
+#   entirely; go multi-GPU only when step throughput demands it. When changing
+#   num_processes, keep global batch = num_processes * batch_size; this
+#   equivalence needs a per-sample loss (methodology 2026-08-25).
 ```
 
 Register in `workflow.py` (`SSL_EXPERIMENTS` list):

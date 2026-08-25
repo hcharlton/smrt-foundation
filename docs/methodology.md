@@ -532,3 +532,11 @@ This registers reprobe *after* the fine-tune targets that declare its output as 
 **Method:** `resources_by_train_size` in the experiment config, shallow-merged over `resources` per combo by register_finetune; 10k/100k run on gpu-short (L40S, 2h partition cap), 8M keeps gpu-h200 / 12h. Reprobe targets keep base resources.
 
 **Justification:** preserves the per-combo DAG (analysis targets key on per-combo outputs) while matching allocation to workload. The 2h L40S fit is checked by the first grid submission; fallback is flipping a size back to gpu-h200 or trimming val_limit, since eval volume dominates small-n wall time.
+
+## 2026-08-25: Single-GPU Reshape of the gwf SSL Template (gdk run)
+
+**Motivation:** the 4x H200 request existed for step throughput and to match Gefion's global batch, not memory: d768/L8 at ctx 512 is a few GB of activations even at batch 512, against 141 GB per card. A 4-GPU job also waits for four free cards on one of two shared nodes, and the 2026-08-11 attempt died in NCCL init on a faulted GPU (gn-1003) before training ever started.
+
+**Method:** config-only reshape of size_d768_L8_long_gdk (the copy-me template for future gwf SSL jobs): num_processes 4 to 1, batch_size 128 to 512, cores 32 to 16, memory 256gb to 128gb, cadence 2000 to 1000 so one stage/train/checkpoint/probe/resume cycle fits the 4h test walltime at single-GPU throughput. templates.ssl_pretrain needed no changes: gpus and accelerate --num_processes derive from the config.
+
+**Justification:** the invariant is global batch = num_processes x batch_size = 512. One rank averaging 512 samples is identical to DDP averaging 4x128 because the ssl_58 loss is per-sample reconstruction (masked autoencoder). This equivalence does NOT hold for contrastive InfoNCE variants, whose negatives are drawn per rank; re-derive before reusing the reasoning on a contrastive config. With num_processes=1 no NCCL/DDP initializes, so the gn-1003 failure class is out of the path entirely; the multi-GPU orchestration test is descoped and can be re-run on a healthy node if a real multi-GPU pretrain becomes necessary (the exclude-node contingency stands). Cost: roughly 4x wall clock per step, acceptable for a plumbing-validation run.

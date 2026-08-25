@@ -1,30 +1,41 @@
 experiment_type: 'ssl'
 experiment_name: '58_autoencoder_grid_d768_L8_long_gdk'
 run_message: >
-  GenomeDK rerun of ssl_58 d768_L8_long, as a TEST of gwf-driven SSL
-  orchestration. Fresh run on ONE GenomeDK node (4x H200) vs the original
-  Gefion 8x H100. Single-node adaptation: num_processes 8->4, gres->partition
-  gpu-h200, batch_size 64->128 so the global batch (4x128=512) matches the
-  original (8x64=512) and the optimization dynamics are preserved.
+  GenomeDK rerun of ssl_58 d768_L8_long, as a TEST of the gwf-driven SSL path,
+  and the copy-me template for future gwf SSL jobs (docs/adding_experiments.md).
+  Reshaped 2026-08-25 from 4x H200 to a SINGLE H200: memory was never the
+  constraint (d768/L8 at ctx 512 is a few GB of activations even at bs 512),
+  a 1-GPU job schedules onto either h200 node instead of waiting for four free
+  cards, and num_processes=1 initializes no NCCL/DDP at all, sidestepping the
+  gn-1003 failure class that killed the 2026-08-11 attempt (job 54331336).
+  Cost: ~4x wall clock per step vs 4 GPUs. The multi-GPU orchestration test is
+  descoped; rerun with num_processes 4 on a healthy node if a real multi-GPU
+  pretrain is ever needed.
+  DYNAMICS: keep global batch = num_processes x batch_size = 512 when changing
+  num_processes (1x512 here == Gefion 8x64 == the earlier 4x128 plan). One
+  rank averaging 512 samples equals DDP averaging 4x128 ONLY because ssl_58 is
+  a per-sample reconstruction loss (masked autoencoder); contrastive InfoNCE
+  variants draw negatives per rank, so re-derive before reusing this reasoning
+  (methodology 2026-08-25).
   GPU UTILIZATION: GenomeDK kills poorly-utilized jobs, and SSL training can go
   dataloader-bound (see report/profile_ssl51_*). Staging the memmap to local
-  NVMe ($TMPDIR) is therefore REQUIRED here (not optional) to keep the 4 GPUs
-  fed. d768 is compute-heavy so utilization should be high at bs=128; watch
-  iters/sec + step_time_ms in TB, and if it drops (kill risk) raise batch_size
-  and/or stage.n_shards.
-  Short walltime (4h) + probe/resume cadence 2000 validates one
-  stage->launch->train->checkpoint->probe->resume cycle quickly; at ~3k steps/hr
-  this stays in warmup (schedule_steps=1M, pct_start=0.03), so it tests plumbing,
-  not convergence. For a real run we will later change: walltime up, stage.n_shards=0 (all data),
-  cadence back to 10000.
-  d=768, L=8, H=12, ctx=512, bs=128 (per rank).
+  NVMe ($TMPDIR) is therefore REQUIRED here (not optional) to keep the GPU
+  fed. Watch iters/sec + step_time_ms in TB, and if utilization drops (kill
+  risk) raise stage.n_shards.
+  Short walltime (4h) + cadence 1000 validates one
+  stage->launch->train->checkpoint->probe->resume cycle at single-GPU
+  throughput (~750-1000 steps/hr expected); this stays in warmup
+  (schedule_steps=1M, pct_start=0.03), so it tests plumbing, not convergence.
+  For a real run change: walltime up, stage.n_shards=0 (all data), cadence
+  back to 10000.
+  d=768, L=8, H=12, ctx=512, bs=512 (one rank).
 
 resources:
-  cores: 32
-  memory: 256gb
+  cores: 16            # one rank's dataloader; stage.parallel=16 matches
+  memory: 128gb
   walltime: "04:00:00"
   partition: gpu-h200
-  num_processes: 4
+  num_processes: 1     # gpus == num_processes (templates.ssl_pretrain)
 
 # SSL streams the dataset every step. Stage shards to local NVMe so the GPUs stay
 # fed -- GenomeDK reclaims poorly-utilized jobs, so this is a hard requirement.
@@ -38,11 +49,11 @@ stage:
   parallel: 16
 
 # Env vars exported before `accelerate launch` (inherited by every rank).
-# NCCL_DEBUG=INFO dumps the NCCL init/transport log so the GenomeDK h200 NVLink/NCCL
-# fault (GPU requires reset at the first DDP collective) is diagnosable. Will need to hand the
-# stderr to the sysadmins. If it still faults, uncomment the workaround knobs.
-env:
-  NCCL_DEBUG: INFO
+# NCCL only initializes for num_processes > 1; the knobs below are inert on a
+# single GPU and kept for when this template is scaled back up to multi-GPU
+# (NCCL_DEBUG stderr is what the sysadmins need for the gn-1003 class fault).
+env: {}
+  # NCCL_DEBUG: INFO        # dump NCCL init/transport log (multi-GPU diagnosis)
   # NCCL_P2P_DISABLE: 1     # bypass NVLink P2P (slower; workaround if P2P is the fault)
   # NCCL_CUMEM_ENABLE: 0    # disable cuMem/VMM buffer registration (new-driver NCCL fix)
 
@@ -68,15 +79,15 @@ smrt2vec:
   total_steps: 10000000
   schedule_steps: 1000000
   ds_limit: 0
-  batch_size: 128
+  batch_size: 512   # per rank; x num_processes(1) = 512 global == Gefion 8x64
   optimizer: 'AdamW'
   max_lr: 3.0e-4
   weight_decay: 0.02
   pct_start: 0.03
   grad_clip: 5.0
-  probe_every_steps: 2000
-  checkpoint_every_steps: 2000
-  resume_every_steps: 2000
+  probe_every_steps: 1000    # test cadence at single-GPU throughput; 10000 for a real run
+  checkpoint_every_steps: 1000
+  resume_every_steps: 1000
   chunk_size: 2048
 
 probe:

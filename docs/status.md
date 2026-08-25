@@ -44,13 +44,13 @@ immediately, **2h walltime cap**, runs 2+ jobs concurrently). Gefion grant expir
   26 grid targets, 04 identical to 03 (routing changes no states). The submission
   precondition (the A2-deferred status re-check) has PASSED.
 
-## In flight (2026-08-25 morning)
+## In flight (2026-08-25 midday)
 
-| Job | What | Watch |
+| Job | What | State |
 |---|---|---|
-| 59392175 (+resubmits) | d768 probe tail patch, 177 milestones | resubmit `sbatch scratch/reprobe_d768_tail.sh` until the log says "0 to process"; must FINISH before ssl_58_best d768 ft jobs start (auto_best resolves at run time) |
-| 59404325 | ft_finetune_example_ssl_58_best_d128_L4_n10000 (gpu-short) | validates new arch + n_head=2 encoder load + auto_best + the L40S 2h fit; report elapsed time and metrics |
-| not yet submitted | ssl_size_d768_L8_long_gdk resubmission | `gwf run ssl_size_d768_L8_long_gdk`; gn-1003 exclusion contingency in the log row |
+| 59404325 | ft_..._ssl_58_best_d128_L4_n10000 (gpu-short) | **COMPLETED, 4m54s**. Wiring validated end to end: new arch entry, n_head=2 encoder load, auto_best, gpu-short routing. Early stopping fired (26/40 evals, 5.8/20 epochs). Best val_auroc 0.766. Huge headroom under the 2h cap; grid submission unblocked |
+| 59392175 (+resubmits) | d768 probe tail patch | 449/571 rows at the 2h kill; resubmit `sbatch scratch/reprobe_d768_tail.sh` until the log says "0 to process" (~122 left, 1-2 more runs); must FINISH before ssl_58_best d768 ft jobs start |
+| not yet submitted | ssl_size_d768_L8_long_gdk | RESHAPED to a single H200 (num_processes 1, bs 512 preserves global batch 512, cadence 1000; no NCCL in path; methodology 2026-08-25). The queued 4-GPU job 59462803 was cancelled before it started. Resubmit: `gwf run ssl_size_d768_L8_long_gdk` |
 
 ## Plots (report/<name>/, self-contained, plain python; convention in adding_experiments.md)
 
