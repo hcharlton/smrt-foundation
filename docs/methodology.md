@@ -491,3 +491,44 @@ This registers reprobe *after* the fine-tune targets that declare its output as 
 **Verification:** rendered DAG dumped before and after -- inputs/outputs/options, specs, and groups all byte-identical across 47 targets; `gwf status` unchanged (states and job ids). The dependency edge was asserted explicitly by building `Graph.from_targets` and checking that all six `auto_best` fine-tune targets depend on their `reprobe_size_*` target, with the `random`-init targets as a negative control (no dependencies). Size: the three functions went from ~103 lines to 82 (28 statements), and from 5 checkpoint branches plus a nested loop with a skip-set and a threaded mutation to 3 branches across two flat functions. The win is in branching and coupling more than in line count.
 
 **Consequence, intended:** registering a legacy `ds_grid_v3` config in `FINETUNE_EXPERIMENTS` now fails loudly (`KeyError` on a `checkpoint_template`-style init) instead of half-working. Those configs target a treatment registry `finetune.py` does not implement, so a loud stop is the correct outcome.
+
+## 2026-08-14: Archive Move of Dead Experiments
+
+**Motivation:** 51 dead experiment dirs and Gefion-era scripts surrounded 5 live dirs; the informational content of the dead ends lives in docs/, not in the dirs.
+
+**Method:** `git mv` of all `scripts/experiments/*` except ssl_58_autoencoder_grid, finetune_example, supervised_53_finetune_revamp, supervised_54_d768_lr_recipe to `archive/experiments/` (305 R100 renames, commit ad9380a); the untracked ~340 GB rode along as same-filesystem renames. Historical paths in docs/ research records were deliberately not rewritten. The Gefion-era grid wrappers (ft_grid.sh, reprobe_grid.sh, ds_grid_v2.py, train_ssl.py, train_supervised.py, configs/supervised.yaml) followed on 2026-08-25; ds_grid.py and ds_grid_v3.py stay because tests and the legacy checkpoint loader import them.
+
+**Justification:** nothing is deleted and renames stay tracked, so reproducibility is intact while the working tree shows only live code. Research records keep original paths as historical statements.
+
+## 2026-08-24: Early Stopping on Val Loss, Selection on select_metric
+
+**Motivation:** large-n fine-tunes overfit late (accuracy collapses while AUROC holds); a fixed epoch budget burns GPU long after the best checkpoint has passed.
+
+**Method:** patience on val loss counted in eval events (`early_stop_patience: 8`, `early_stop_min_evals: 10` in the scaling block; absent knobs disable; CSV header unchanged so analyze.py and ft_eval stay compatible). Best-checkpoint selection stays ArgMax on `select_metric` (accuracy on val2). The val loss driving the stop is sample-weighted, not mean-of-batch-means, so the last partial batch cannot skew it.
+
+**Justification:** selection survives the late collapse because ArgMax keys the peak; stopping keys rising val loss, which precedes it. Patience in eval events on the geomspace eval grid is a multiplicative step tolerance (about r^k with r 1.23 at n=8M), scale free across train sizes; min_evals guards the jittery early evals.
+
+## 2026-08-24: Inference and Analysis Wiring (predict.py, ft_eval seam, gwf analysis group)
+
+**Method:** standalone `scripts/predict.py` writes parquet with row identity (label, shard, shard_file, row), logit/prob, the exact post-normalization model input, and run metadata. Row identity is deterministic: `LabeledMemmapDataset(balance=True)` truncates the sorted shard lists then splits the limit per class with no RNG, so `--split-name train --limit n_train` reproduces a run's training subset exactly (verified tensor-identical). `pred_*` and `fteval_*` targets (group analysis, gpu-short) consume the combos' declared outputs via the shared `combo_out_dir` join.
+
+**Partition provenance, recorded here per the phased plan:**
+- The four-way CpG memmaps were rebuilt 2026-08-14 (jobs 54906517/18, seed 42, permutation_v1). The 16 probe_history_val1.csv files predate the rebuild and are trusted rather than regenerated (re-probing ~1400 checkpoints is days of GPU). A single-milestone re-probe (partition_reprobe_test_1) matched its historical CSV row within probe noise (top1 0.713042 vs 0.713256); supporting statistical evidence, not proof. Residual assumption: the zarr read count and order on GenomeDK are identical to Gefion's.
+- Legacy val3 comparability: supervised_53/54 trained on the FOUR-way split (their configs reference val2, which the two-way layout never had). The v2 builder assigns val1/val2/val3 from the front of the permutation, so val3 is disjoint from their training pool by construction, contingent on the rebuild reproducing the Gefion partition. fteval on s53/54 checkpoints and the s53 plot overlay stand.
+- WARNING: the old TWO-way split used `RandomState.choice(N, 0.2N, replace=False)`, which equals a permutation prefix (verified empirically), so old-train contains val3 entirely. Never score two-way-trained models (e.g. the supervised_20 baseline) on val3.
+
+## 2026-08-25: d768 Probe Tail Patch Before auto_best
+
+**Motivation:** size_d768_L8_long's probe CSV stopped at step 3.93M of 5.70M (394 of 571 checkpoints), so the auto_best ArgMax saw only ~69% of training; the gwf reprobe target is existence gated and never repairs an incomplete CSV.
+
+**Method:** patch, not accept the prefix (user decision): incremental tail reprobe via `sbatch scratch/reprobe_d768_tail.sh` (job 59392175, resubmitted until the startup line reports 0 to process) before the ssl_58_best d768 fine-tunes start; auto_best resolves at run time from the CSV.
+
+**Justification:** the d768 probe curve was still improving at the truncation point, so a prefix ArgMax risks a systematically worse encoder for the largest architecture; the patch costs about 6h on gpu-short.
+
+## 2026-08-25: Per-Train-Size Partition Routing for Fine-Tune Combos
+
+**Motivation:** n=10k/100k combos are minutes of compute dominated by per-job overhead (H200 queue wait, startup, the eval loop); scheduling them on the 2-node gpu-h200 partition burns queue position and fairshare that the n=8M runs need.
+
+**Method:** `resources_by_train_size` in the experiment config, shallow-merged over `resources` per combo by register_finetune; 10k/100k run on gpu-short (L40S, 2h partition cap), 8M keeps gpu-h200 / 12h. Reprobe targets keep base resources.
+
+**Justification:** preserves the per-combo DAG (analysis targets key on per-combo outputs) while matching allocation to workload. The 2h L40S fit is checked by the first grid submission; fallback is flipping a size back to gpu-h200 or trimming val_limit, since eval volume dominates small-n wall time.

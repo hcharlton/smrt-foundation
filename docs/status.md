@@ -1,103 +1,88 @@
 # Research Status
 
-*Last updated: 2026-08-25*
+*Last updated: 2026-08-25 (session end)*
 
 ## Active objective
 
 **Part A report.** Hand-in **2026-10-09**, defense **2026-10-22**. The compute phase
-is over; remaining work is consolidation, a small number of careful training runs,
-and the analysis that backs the report.
+is over; remaining work is the fine-tune grid, its analysis, and the report figures.
 
 Headline result to defend: **fine-tuning an ssl_58 autoencoder encoder buys ~+0.1
 AUROC at n=10k labelled samples over pure supervision**, decaying to ~0 at n=8M.
 
-Tissue provenance remains paused (see `docs/negative_results.md` 2026-05-07).
-
-Execution follows the phased plan at
-`~/.claude/plans/analyze-workflow-py-in-the-distributed-sedgewick.md`.
-**Phases A, A2, B, C, D, E are DONE. Next: grid submission (user), then F (plots).**
-The plan file carries the verified per-phase state; read it before executing F.
+The phased consolidation plan
+(`~/.claude/plans/analyze-workflow-py-in-the-distributed-sedgewick.md`) is COMPLETE
+on the file-editing side: phases A, A2, B, C, D, E (+ short-queue routing addendum),
+F, G (edit half), H (annotation half), I all done as of 2026-08-25. Outstanding
+items are the user's: the F/G/docs commit blocks, the Phase G deletions and
+git rm/mv set, job submissions, and reporting results into the [pending] log rows.
 
 ## Compute
 
 GenomeDK: 2 nodes x 4 H200 (`gpu-h200`; single-node = 4 GPUs), plus L40S
-(`gpu-l40s` 7-day cap but deep-queued; `gpu-short` = L40S, schedules immediately,
-**2h walltime cap** per sinfo). Gefion grant expired 2026-05-14. SSL runs must
-stage data to `$TMPDIR` (GenomeDK reclaims poorly-utilized GPU jobs).
+(`gpu-l40s` 7-day cap but deep-queued; `gpu-short` = L40S on gn-1001, schedules
+immediately, **2h walltime cap**, runs 2+ jobs concurrently). Gefion grant expired
+2026-05-14. SSL runs must stage data to `$TMPDIR`.
 
 ## Workflow: 87-target gwf DAG, groups data / ssl / finetune / analysis
 
-Phase E (uncommitted config-only edit) extended finetune_example to the full 3x4
-grid: archs d128_L4 {128,4,2} / d256_L8 {256,8,4} / d512_L8 {512,8,8} /
-d768_L8 {768,8,12} x inits {random, ssl_58_best} x n {10k, 100k, 8M}. d128_L4
-n_head is 2 to match its pretraining (a wrong head count loads silently and just
-computes worse attention; comment is in the config). Gate snapshot 03 vs 02
-clean: exactly 26 new targets (12 ft + 12 pred shouldrun, 2 reprobe completed at
-registration), no pre-existing state flips. This gate is the A2-deferred status
-re-check, so the submission precondition has PASSED.
+- `workflow.py` = registry + wiring (CONFIG datasets, FINETUNE_EXPERIMENTS,
+  SSL_EXPERIMENTS, register_* functions, shared `combo_out_dir` join,
+  `resources_by_train_size` shallow-merge). `templates.py` = one template per job
+  kind (`ANALYSIS_WALLTIME` = 2h, the gpu-short cap).
+- finetune_example is the full 3x4 grid: archs d128_L4 {128,4,2} / d256_L8 {256,8,4}
+  / d512_L8 {512,8,8} / d768_L8 {768,8,12} x inits {random, ssl_58_best auto_best} x
+  n {10k, 100k, 8M} = 24 ft + 24 pred + 1 fteval + 4 reprobe (reprobes all
+  completed). d128_L4 n_head MUST stay 2 (matches pretraining; a wrong head count
+  loads silently and computes worse attention; comment in the config).
+- Short-queue routing: n=10k/100k combos on gpu-short/2h, n=8M on gpu-h200/12h
+  (`resources_by_train_size`; methodology 2026-08-25).
+- `scripts/predict.py` dumps preds_{val3,train}.parquet per run dir (deterministic
+  row identity; `--split-name train` reproduces the training subset exactly).
+  `scripts/ft_eval.py evaluate` writes `<exp_dir>/inter_ssl_eval.csv` (val3).
+- Gate snapshots `scratch/gwf_gate/00-04` (name<TAB>state): 03 vs 02 = exactly the
+  26 grid targets, 04 identical to 03 (routing changes no states). The submission
+  precondition (the A2-deferred status re-check) has PASSED.
 
-Short-queue routing (post-E addendum): `resources_by_train_size` in the config,
-shallow-merged over `resources` per combo by register_finetune. n=10k/100k ft
-combos -> gpu-short / 2h (minutes of compute, dominated by per-job overhead;
-keeps gpu-h200 fairshare for the runs that need it); n=8M stays gpu-h200 / 12h.
-Verified on target.options; snapshot 04 identical to 03. Watch the first
-gpu-short run's elapsed time: if d768 n=100k crowds the 2h cap, flip that size
-back to gpu-h200 or trim `val_limit` (eval volume dominates small-n wall time).
+## In flight (2026-08-25 morning)
 
-- **`workflow.py`** registry + wiring: `CONFIG` datasets, `FINETUNE_EXPERIMENTS`,
-  `SSL_EXPERIMENTS`, `register_*` functions, `combo_out_dir` (single definition of
-  the run-dir join; finetune outputs and analysis inputs both use it, so the DAG
-  edges form structurally).
-- **`templates.py`** one template per job kind. `ANALYSIS_WALLTIME = 02:00:00`
-  (the gpu-short partition cap; the planned 4h fteval walltime was unsubmittable).
+| Job | What | Watch |
+|---|---|---|
+| 59392175 (+resubmits) | d768 probe tail patch, 177 milestones | resubmit `sbatch scratch/reprobe_d768_tail.sh` until the log says "0 to process"; must FINISH before ssl_58_best d768 ft jobs start (auto_best resolves at run time) |
+| 59404325 | ft_finetune_example_ssl_58_best_d128_L4_n10000 (gpu-short) | validates new arch + n_head=2 encoder load + auto_best + the L40S 2h fit; report elapsed time and metrics |
+| not yet submitted | ssl_size_d768_L8_long_gdk resubmission | `gwf run ssl_size_d768_L8_long_gdk`; gn-1003 exclusion contingency in the log row |
 
-Phase D (commit e232f54) added the analysis half:
+## Plots (report/<name>/, self-contained, plain python; convention in adding_experiments.md)
 
-- **`scripts/predict.py`**: standalone inference dump to parquet. Columns: split,
-  label, shard, shard_file, row, logit, prob; seq/kin1/kin2/mask as list[f32]
-  length-32 (exact post-KineticsNorm model input; `--no-features` to skip); run
-  metadata (arch_name, init_name, train_size, step). Row identity is deterministic
-  (`balance=True`, shuffle=False, first-N per class, no seed), so
-  `--split-name train --limit <train_size>` reproduces a run's training subset
-  exactly (verified tensor-identical in the smoke).
-- **`scripts/utils/load_classifier.py`**: `load_classifier_ckpt` for both
-  checkpoint generations ('arch' = finetune.py, 'arch_cfg' = legacy ds_grid_v3
-  via lazy import; both bundle norm stats).
-- **`scripts/ft_eval.py`**: evaluate uses load_classifier_ckpt (module-level
-  ds_grid_v3 import gone); `_collect_results` walks both layouts (5-level legacy
-  recipe dirs + 4-level finetune.py flat, recorded as recipe='flat').
-- Targets: 12 `pred_finetune_example_*` + `fteval_finetune_example`, group
-  `analysis`, gpu-short / 1 GPU / 2h. Explicit data inputs: finetune, pred, and
-  fteval targets declare the memmap ROOT dirs (the producer outputs; split subdirs
-  would silently not form edges). Reprobe targets deliberately declare no data
-  inputs (trust-the-CSVs; an edge would flip them stale).
-- Gates: snapshots `scratch/gwf_gate/00-02` (name<TAB>state via
-  `gwf status -f default | awk '{print $2"\t"$3}' | sort`); all assertions empty,
-  48 pre-existing states preserved, edges verified with `gwf info`.
-- Tests: `tests/test_predict_eval.py` 8/8 (identity round trip, both results
-  layouts, both checkpoint generations). CPU smokes passed (val3 dump + training
-  subset reproduction). Smoke fixture: `scratch/ft_smoke/`.
+- `report/auroc_scaling/plot.py`: the headline figure. Best val2 AUROC per combo,
+  x = n (log), color = init, facet by arch; `--s53-overlay` for the legacy grid
+  (verified pre-grid: 30 s53 combos); val3 points appear once inter_ssl_eval.csv
+  exists. Robust to half-written results.csv from running jobs.
+- `report/confidence_histogram/plot.py`: logit histograms by class from the pred
+  parquets, init x split facets per arch, one file per train size; verified on the
+  Phase D smoke fixture (`scratch/plot_smoke/`). Re-run both after the grid lands.
+- Legacy EDA plots (report/eda/*, via plot.sh) repointed to
+  `archive/configs/supervised.yaml`; plot.sh is marked legacy-EDA-only.
 
-## Partition facts (record in methodology.md at Phase I)
+## Test suite (full run 2026-08-25)
 
-- **s53/54 trained on the FOUR-way split** (their configs use val2, which the old
-  two-way layout never had). val3 is disjoint from their training pool by
-  construction, contingent on the A2 rebuild reproducing the Gefion partition
-  (same script, seed 42, default fractions, same zarr; partition_reprobe_test_1's
-  match is supporting statistical evidence, not proof). fteval on legacy ckpts and
-  the Phase F s53 overlay stand.
-- **Two-way-trained models (e.g. supervised_20) must NEVER be scored on val3**:
-  legacy `RandomState.choice(replace=False)` equals a permutation prefix
-  (verified empirically), so old-train = perm[0.2N:] contains val3 entirely.
-- **d768 probe tail patch IN FLIGHT**: `size_d768_L8_long` has 571 checkpoints
-  but its probe CSV stopped at step 3,930,000 (394 rows). The user chose to
-  patch: job 59392175 (`sbatch scratch/reprobe_d768_tail.sh`, gpu-short) is
-  appending the 177 missing rows (398/571 as of 2026-08-25 morning; incremental,
-  CSV flushed per row). Resubmit until the log's startup line says "0 to
-  process" (~3 submissions of the 2h cap). Must FINISH before the ssl_58_best
-  d768 ft jobs start: auto_best resolves the ArgMax at run time from the CSV.
-  d128/d256/d512 targets are unaffected. Record the decision at Phase I.
-  d128/d256/d512/d1024 curves are complete.
+.venv: **202 passed, 12 skipped**; data_prep: 195 collected. Known PRE-EXISTING
+breakage, not from this session, awaiting user decision:
+- `tests/test_zarr_to_methyl_memmap_v2.py`: fixtures still pass `val_pct`, removed
+  by the four-way builder (commit fa60a3a); 22 errors.
+- `test_cpg_pipeline_fidelity.py` + `test_legacy_vs_new_pipeline.py` import the
+  removed v1 script `scripts.zarr_to_methyl_memmap`; broken in every env.
+- Env split by design: pysam tests need data_prep, torch tests need .venv.
+
+## Partition facts (recorded in methodology.md 2026-08-24/25)
+
+- s53/54 trained on the FOUR-way split; val3 is disjoint from their training pool
+  by construction (zarr-identity assumption recorded). fteval on legacy ckpts and
+  the s53 overlay stand.
+- **Never score two-way-trained models (e.g. supervised_20) on val3**: the two-way
+  val was a permutation prefix, so old-train contains val3 entirely.
+- Trust-the-probe-CSVs basis + the partition_reprobe_test_1 evidence recorded.
+- d768 tail decision (patch, not prefix ArgMax) recorded.
 
 ## Established CpG results
 
@@ -108,30 +93,22 @@ Phase D (commit e232f54) added the analysis half:
 | ssl_58 autoencoder grid, best probe ~0.71 at d768 | ssl_58_*_long | small-RF masked autoencoder; auto_best picks best-probe milestone |
 | Best fine-tune ~0.80-0.81 acc / 0.89 AUROC at n=8M | supervised_53/54 | ssl_58 init ~= random at full data |
 
-F-series findings that shape the current recipe (detail in experiment_log /
-negative_results 2026-07-07): lpft_lldr's 0.50 was an optimizer-after-compile bug,
-not a result; uniform LR 3e-4 + short schedule beats 3e-3 at d768; methods
-(midlayer/decoder_init/big_head) do not differentiate at n=8M; SSL lift is
-low-n only (+7pp AUROC at 10k); best-val-checkpoint selection is load-bearing
-(late accuracy collapse, AUROC holds). The genuinely-decoupled recipe
-(head 3e-3 / enc 3e-4) is the finetune_example default, first testable now.
+F-series findings shaping the recipe (detail in experiment_log / negative_results
+2026-07-07): uniform LR 3e-4 + short schedule beats 3e-3 at d768; methods do not
+differentiate at n=8M; SSL lift is low-n only (+7pp AUROC at 10k); best-val
+checkpoint selection is load-bearing (late accuracy collapse, AUROC holds). The
+genuinely-decoupled recipe (head 3e-3 / enc 3e-4) is the finetune_example default,
+now first testable, with early stopping (patience 8 on val loss, min 10 evals).
 
-## Next steps
+## Next steps (user)
 
-1. User commits the Phase E config edit + docs (handover block delivered), and
-   babysits the d768 tail job to completion (resubmit until "0 to process").
-2. Submit: `ft_finetune_example_ssl_58_best_d128_L4_n10000` first. It now lands
-   on gpu-short, so one job validates the new arch entry, the n_head=2 encoder
-   load, auto_best against an untouched dir, AND the L40S/2h fit. Optionally
-   d768_n8000000 as the H200 spec check. Then `gwf run -g finetune`, then
-   `-g analysis` when results land. ssl_58_best d768 targets wait for the tail
-   patch.
-3. Then F (plot folders), G (dead-weight sweep), H (gdk SSL resubmission), I (docs).
-
-## Pending / in-flight (SSL side)
-
-| Experiment | Status |
-|-----------|--------|
-| ssl_58_autoencoder_grid/*_long | Feed auto_best; d768 probe curve incomplete (see above) |
-| ssl_size_d768_L8_long_gdk | cancelled (gn-1003 failed-GPU state); Phase H resubmits, exclude-node contingency in plan |
-| ssl_59_mae, ssl_60_ctx1024, ssl_61_dual_sample | Built pre-expiry; status unverified on GenomeDK |
+1. Run the handover blocks from the session log: Phase G deletions + git rm/mv,
+   then the F, G, and docs commits.
+2. Babysit the d768 tail to "0 to process". Then `gwf run -g finetune` (the d128
+   test target is already in), `-g analysis` when combos land, and
+   `gwf run ssl_size_d768_L8_long_gdk`.
+3. Report back: d128_L4_n10000 elapsed + metrics (decides whether d768 n=100k
+   stays on gpu-short), grid results into the [pending] experiment_log rows, then
+   re-run both plot folders on the real outputs.
+4. Open decision parked for later: fix or retire the val_pct-era v2 pipeline tests
+   and the two v1-importing test modules.

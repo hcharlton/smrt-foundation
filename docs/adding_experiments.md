@@ -92,6 +92,42 @@ gwf run -g ssl                       # or: gwf run ssl_<dirname>
 Watch `iters/sec` + `step_time_ms` in TB / `nvtop` for utilization. Single-node
 only; multi-node needs an `srun` rendezvous gwf can't emit yet.
 
+## Analysis targets
+
+Each entry in `FINETUNE_EXPERIMENTS` also registers an analysis half
+(`workflow.py:register_analysis`), group `analysis`, gpu-short / 1 GPU / 2h:
+
+- `pred_<name>_<init>_<arch>_n<size>` -- `scripts/predict.py` on the combo's
+  `best_ckpt.pt`. Writes `preds_val3.parquet` (200k val3 rows) and
+  `preds_train.parquet` (the run's own training subset, capped 200k) into the
+  run dir. Columns: row identity (label, shard, shard_file, row), logit, prob,
+  the exact post-norm model input features, run metadata.
+- `fteval_<name>` -- `scripts/ft_eval.py evaluate` over every combo.
+  Writes `<exp_dir>/inter_ssl_eval.csv`: held-out val3 metrics per combo.
+
+```bash
+gwf run -g analysis          # after the finetune combos have produced ckpts
+```
+
+Dependencies wire themselves: predict inputs name each combo's declared
+outputs, so gwf orders finetune -> predict -> (nothing downstream; plots are
+manual). Legacy s53/54 prediction dumps are ad-hoc `python -m scripts.predict`
+runs, not targets.
+
+## Plots
+
+Plots live in self-contained folders: `report/<name>/plot.py` plus its outputs
+at the same level. Plain python (`python report/<name>/plot.py`), polars +
+altair, no gwf, no shared helper modules, no repo imports; a path dict at the
+top of the file names the inputs. Downsample by default when reading
+prediction dumps (never load the feature list columns for histograms).
+
+Current folders: `report/auroc_scaling/` (headline AUROC vs train size,
+`--s53-overlay` for the legacy grid, val3 points from `inter_ssl_eval.csv`
+when present), `report/model_size_scaling/` (AUROC vs d_model at a fixed
+train size, random vs ssl_58_best) and `report/confidence_histogram/`
+(logit distributions by class from the `pred_*` parquet dumps).
+
 ## Research record (required, per CLAUDE.md)
 
 Registering the target is the mechanical half. Also:
@@ -112,3 +148,8 @@ Registering the target is the mechanical half. Also:
   supervised_53_finetune_revamp, supervised_54_d768_lr_recipe. They still run via
   `bash run.sh archive/experiments/<dir>`. Paths in older docs/ entries refer to the
   pre-move location under `scripts/experiments/`. New work uses gwf.
+- The Gefion-era wrappers followed on 2026-08-25: ds_grid_v2.py, ft_grid.sh,
+  reprobe_grid.sh, train_ssl.py, train_supervised.py and configs/supervised.yaml now
+  live under `archive/` (the sbatch flow they served is documented in
+  `docs/ft_pipeline_cookbook.md`, itself legacy). `ds_grid.py` and `ds_grid_v3.py`
+  stay in `scripts/`: tests and the legacy checkpoint loader import them.
