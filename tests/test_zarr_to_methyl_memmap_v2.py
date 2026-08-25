@@ -2,7 +2,13 @@
 End-to-end tests for zarr_to_methyl_memmap_v2.py.
 
 Verifies every step from Zarr → shards → LabeledMemmapDataset → DataLoader.
-Uses Zarr fixtures (not BAMs — BAMs may be mocked on Gefion).
+
+Zarr sourcing: uses the small prebuilt subset zarrs when they exist (gwf
+targets cpg_{pos,neg}_subset_to_zarr); otherwise builds a bounded temp zarr
+from the first N_FALLBACK_READS reads of the subset BAM. The full production
+zarrs are deliberately NOT candidates: falling back to cpg_pos.zarr (21 GB)
+once put a whole-dataset conversion inside this session fixture (2026-08-25,
+~40 min at 18 GB RSS on the login node before it was killed).
 
 Run:
     python -m pytest tests/test_zarr_to_methyl_memmap_v2.py -v -s
@@ -18,6 +24,7 @@ import torch
 import yaml
 import zarr
 
+from scripts.bam_to_zarr import bam_to_zarr
 from scripts.zarr_to_methyl_memmap_v2 import (
     zarr_to_methyl_memmap_v2,
     find_cpg_positions,
@@ -32,10 +39,18 @@ from smrt_foundation.dataset import LabeledMemmapDataset
 
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), '..', 'configs', 'data.yaml')
 ZARR_DIR = os.path.join(os.path.dirname(__file__), '..', 'data', '01_processed', 'ssl_sets')
-POS_ZARR_CANDIDATES = ['cpg_pos_subset.zarr', 'cpg_pos.zarr']
-NEG_ZARR_CANDIDATES = ['cpg_neg_subset.zarr', 'cpg_neg.zarr']
+LABELED_DIR = os.path.join(os.path.dirname(__file__), '..', 'data', '00_raw', 'labeled')
+# Small subset artifacts ONLY; never fall back to the full production zarrs.
+POS_ZARR_CANDIDATES = ['cpg_pos_subset.zarr']
+NEG_ZARR_CANDIDATES = ['cpg_neg_subset.zarr']
+POS_BAM_CANDIDATES = ['methylated_subset.bam', 'methylated_hifi_reads.bam']
+NEG_BAM_CANDIDATES = ['unmethylated_subset.bam', 'unmethylated_hifi_reads.bam']
+N_FALLBACK_READS = 200
 CONTEXT = 32
 SHARD_SIZE = 4096  # small for testing
+SPLITS = ("train", "val1", "val2", "val3")
+SPLIT_PCTS = {"val1_pct": 0.10, "val2_pct": 0.10, "val3_pct": 0.10}
+SEED = 42
 
 
 def _find_zarr(candidates):
@@ -44,6 +59,22 @@ def _find_zarr(candidates):
         if os.path.exists(path):
             return path
     return None
+
+
+def _zarr_or_build(zarr_candidates, bam_candidates, config, tmp_path_factory, label):
+    """A subset zarr from disk, else a bounded temp zarr built from the BAM."""
+    path = _find_zarr(zarr_candidates)
+    if path is not None:
+        return path
+    for name in bam_candidates:
+        bam = os.path.join(LABELED_DIR, name)
+        if os.path.exists(bam):
+            out = os.path.join(str(tmp_path_factory.mktemp(f"zarr_{label}")),
+                               f"{label}.zarr")
+            bam_to_zarr(bam_path=bam, zarr_path=out, n_reads=N_FALLBACK_READS,
+                        optional_tags=[], config=config)
+            return out
+    pytest.skip(f"No {label} subset zarr in {ZARR_DIR} and no BAM in {LABELED_DIR}")
 
 
 # ---------------------------------------------------------------------------
@@ -57,19 +88,15 @@ def config():
 
 
 @pytest.fixture(scope="session")
-def pos_zarr():
-    path = _find_zarr(POS_ZARR_CANDIDATES)
-    if path is None:
-        pytest.skip(f"No pos Zarr found in {ZARR_DIR}")
-    return path
+def pos_zarr(config, tmp_path_factory):
+    return _zarr_or_build(POS_ZARR_CANDIDATES, POS_BAM_CANDIDATES,
+                          config, tmp_path_factory, "pos")
 
 
 @pytest.fixture(scope="session")
-def neg_zarr():
-    path = _find_zarr(NEG_ZARR_CANDIDATES)
-    if path is None:
-        pytest.skip(f"No neg Zarr found in {ZARR_DIR}")
-    return path
+def neg_zarr(config, tmp_path_factory):
+    return _zarr_or_build(NEG_ZARR_CANDIDATES, NEG_BAM_CANDIDATES,
+                          config, tmp_path_factory, "neg")
 
 
 @pytest.fixture(scope="session")
@@ -78,7 +105,7 @@ def pos_shards(pos_zarr, config, tmp_path_factory):
     zarr_to_methyl_memmap_v2(
         pos_zarr, out, config,
         context=CONTEXT, shard_size=SHARD_SIZE,
-        val_pct=0.2, seed=42,
+        seed=SEED, **SPLIT_PCTS,
     )
     return out
 
@@ -89,7 +116,7 @@ def neg_shards(neg_zarr, config, tmp_path_factory):
     zarr_to_methyl_memmap_v2(
         neg_zarr, out, config,
         context=CONTEXT, shard_size=SHARD_SIZE,
-        val_pct=0.2, seed=42,
+        seed=SEED, **SPLIT_PCTS,
     )
     return out
 
@@ -105,14 +132,37 @@ def load_all_shards(directory):
     return np.concatenate([np.load(p) for p in paths], axis=0)
 
 
-def get_first_read(zarr_path):
-    """Return the first read's data array and its feature list."""
+def split_assignment(n_reads):
+    """Mirror the builder's permutation_v1 split: 0=train, 1=val1, 2=val2, 3=val3.
+
+    Must stay in lockstep with zarr_to_methyl_memmap_v2 (same RandomState seed,
+    val fractions taken from the FRONT of the permutation)."""
+    rng = np.random.RandomState(SEED)
+    perm = rng.permutation(n_reads)
+    n_val = {k: int(n_reads * v) for k, v in SPLIT_PCTS.items()}
+    split = np.zeros(n_reads, dtype=np.uint8)
+    split[perm[:n_val['val1_pct']]] = 1
+    split[perm[n_val['val1_pct']:n_val['val1_pct'] + n_val['val2_pct']]] = 2
+    split[perm[n_val['val1_pct'] + n_val['val2_pct']:
+               n_val['val1_pct'] + n_val['val2_pct'] + n_val['val3_pct']]] = 3
+    return split
+
+
+def get_first_train_read(zarr_path):
+    """Return the data array and feature list of the first read the builder
+    assigns to train that contains at least one CpG. Its first CpG produces
+    train rows 0 (forward) and 1 (reverse)."""
     root = zarr.open(zarr_path, mode='r')
     indptr = root['indptr'][:]
     feats = root.attrs['features']
-    start, end = int(indptr[0]), int(indptr[1])
-    data = root['data'][start:end, :]
-    return data, feats
+    seq_idx = feats.index('seq')
+    split = split_assignment(len(indptr) - 1)
+    for r in np.nonzero(split == 0)[0]:
+        start, end = int(indptr[r]), int(indptr[r + 1])
+        data = root['data'][start:end, :]
+        if next(find_cpg_positions(data[:, seq_idx], CONTEXT), None) is not None:
+            return data, feats
+    pytest.skip("No train read with a CpG")
 
 
 # ---------------------------------------------------------------------------
@@ -134,8 +184,8 @@ class TestCpgExtraction:
         assert (seq[:, pad + 1] == 2.0).all(), "Not all windows have G at center+1"
 
     def test_window_count_matches_zarr(self, pos_zarr, pos_shards, config):
-        """Total windows should equal 2x the number of CpG sites found in Zarr
-        (one forward + one reverse view per CpG)."""
+        """Windows summed over all four splits should equal 2x the number of
+        CpG sites found in Zarr (one forward + one reverse view per CpG)."""
         root = zarr.open(pos_zarr, mode='r')
         indptr = root['indptr'][:]
         z_data = root['data']
@@ -150,11 +200,10 @@ class TestCpgExtraction:
             seq = z_data[start:end, seq_idx]
             total_cpg += sum(1 for _ in find_cpg_positions(seq, CONTEXT))
 
-        # Count shard windows (train + val)
-        train_data = load_all_shards(os.path.join(pos_shards, "train"))
-        val_data = load_all_shards(os.path.join(pos_shards, "val"))
-        total_windows = (len(train_data) if train_data.ndim == 3 else 0) + \
-                        (len(val_data) if val_data.ndim == 3 else 0)
+        total_windows = 0
+        for split in SPLITS:
+            data = load_all_shards(os.path.join(pos_shards, split))
+            total_windows += len(data) if data.ndim == 3 else 0
 
         assert total_windows == 2 * total_cpg, (
             f"Expected 2 * {total_cpg} = {2*total_cpg} windows, got {total_windows}"
@@ -185,27 +234,19 @@ class TestKineticsAlignment:
 
     def test_forward_kinetics_match_zarr(self, pos_zarr, pos_shards, config):
         """Forward view fi/fp should match Zarr fi/fp at [win_start:win_end]."""
-        read_data, feats = get_first_read(pos_zarr)
+        read_data, feats = get_first_train_read(pos_zarr)
         feature_idx = {f: feats.index(f) for f in ['seq', 'fi', 'fp', 'ri', 'rp']}
 
         seq = read_data[:, feature_idx['seq']]
         fi = read_data[:, feature_idx['fi']]
         fp = read_data[:, feature_idx['fp']]
 
-        # Get first CpG
-        cpg_iter = find_cpg_positions(seq, CONTEXT)
-        first = next(cpg_iter, None)
-        if first is None:
-            pytest.skip("No CpG in first read")
-        win_start, win_end, _, _ = first
+        win_start, win_end, _, _ = next(find_cpg_positions(seq, CONTEXT))
 
         expected_fi = fi[win_start:win_end].astype(np.float16)
         expected_fp = fp[win_start:win_end].astype(np.float16)
 
-        # Load first forward window from shards (index 0)
         all_data = load_all_shards(os.path.join(pos_shards, "train"))
-        if len(all_data) == 0:
-            all_data = load_all_shards(os.path.join(pos_shards, "val"))
         if len(all_data) == 0:
             pytest.skip("No windows")
 
@@ -221,26 +262,20 @@ class TestKineticsAlignment:
 
     def test_reverse_kinetics_match_zarr(self, pos_zarr, pos_shards, config):
         """Reverse view should have ri/rp from reverse-indexed positions, flipped."""
-        read_data, feats = get_first_read(pos_zarr)
+        read_data, feats = get_first_train_read(pos_zarr)
         feature_idx = {f: feats.index(f) for f in ['seq', 'fi', 'fp', 'ri', 'rp']}
 
         seq = read_data[:, feature_idx['seq']]
         ri = read_data[:, feature_idx['ri']]
         rp = read_data[:, feature_idx['rp']]
 
-        cpg_iter = find_cpg_positions(seq, CONTEXT)
-        first = next(cpg_iter, None)
-        if first is None:
-            pytest.skip("No CpG in first read")
-        _, _, rev_start, rev_end = first
+        _, _, rev_start, rev_end = next(find_cpg_positions(seq, CONTEXT))
 
         # Legacy: ri[L-win_end:L-win_start] then flip
         expected_ri = ri[rev_start:rev_end][::-1].astype(np.float16)
         expected_rp = rp[rev_start:rev_end][::-1].astype(np.float16)
 
         all_data = load_all_shards(os.path.join(pos_shards, "train"))
-        if len(all_data) == 0:
-            all_data = load_all_shards(os.path.join(pos_shards, "val"))
         if len(all_data) < 2:
             pytest.skip("Need at least 2 windows")
 
@@ -316,17 +351,19 @@ class TestShardIntegrity:
         assert seq.max() <= 4.0, f"Seq token above 4: {seq.max()}"
 
     def test_schema_written(self, pos_shards):
-        """Schema JSON should exist in each split dir."""
-        for split in ("train", "val"):
+        """Schema JSON should exist in each split dir and record the split."""
+        import json
+        for split in SPLITS:
             schema_path = os.path.join(pos_shards, split, "schema.json")
             assert os.path.exists(schema_path), f"Missing {schema_path}"
+            with open(schema_path) as f:
+                schema = json.load(f)
+            assert schema["splits"]["scheme"] == "permutation_v1"
+            assert schema["splits"]["seed"] == SEED
 
-    def test_train_val_no_read_overlap(self, pos_zarr, pos_shards, config):
-        """Train and val should have no overlapping reads.
-
-        We check this indirectly: count windows per split and verify
-        they sum to the total (no duplication).
-        """
+    def test_splits_partition_all_windows(self, pos_zarr, pos_shards, config):
+        """The four splits should partition the windows: per-split counts sum
+        to 2x the CpG total, so no read is duplicated or dropped."""
         root = zarr.open(pos_zarr, mode='r')
         indptr = root['indptr'][:]
         z_data = root['data']
@@ -339,13 +376,16 @@ class TestShardIntegrity:
             seq = z_data[start:end, seq_idx]
             total_cpg += sum(1 for _ in find_cpg_positions(seq, CONTEXT))
 
-        train_n = len(load_all_shards(os.path.join(pos_shards, "train"))) if \
-            load_all_shards(os.path.join(pos_shards, "train")).ndim == 3 else 0
-        val_n = len(load_all_shards(os.path.join(pos_shards, "val"))) if \
-            load_all_shards(os.path.join(pos_shards, "val")).ndim == 3 else 0
+        counts = {}
+        for split in SPLITS:
+            data = load_all_shards(os.path.join(pos_shards, split))
+            counts[split] = len(data) if data.ndim == 3 else 0
 
-        assert train_n + val_n == 2 * total_cpg, (
-            f"Train ({train_n}) + val ({val_n}) != 2 * total CpGs ({total_cpg})"
+        assert sum(counts.values()) == 2 * total_cpg, (
+            f"Split counts {counts} do not sum to 2 * total CpGs ({total_cpg})"
+        )
+        assert all(counts[s] > 0 for s in SPLITS), (
+            f"Empty split produced: {counts}"
         )
 
 

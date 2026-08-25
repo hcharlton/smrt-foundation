@@ -64,15 +64,27 @@ immediately, **2h walltime cap**, runs 2+ jobs concurrently). Gefion grant expir
 - Legacy EDA plots (report/eda/*, via plot.sh) repointed to
   `archive/configs/supervised.yaml`; plot.sh is marked legacy-EDA-only.
 
-## Test suite (full run 2026-08-25)
+## Test suite (cleanup 2026-08-25)
 
-.venv: **202 passed, 12 skipped**; data_prep: 195 collected. Known PRE-EXISTING
-breakage, not from this session, awaiting user decision:
-- `tests/test_zarr_to_methyl_memmap_v2.py`: fixtures still pass `val_pct`, removed
-  by the four-way builder (commit fa60a3a); 22 errors.
-- `test_cpg_pipeline_fidelity.py` + `test_legacy_vs_new_pipeline.py` import the
-  removed v1 script `scripts.zarr_to_methyl_memmap`; broken in every env.
-- Env split by design: pysam tests need data_prep, torch tests need .venv.
+**.venv is now the single test environment** (pysam + scipy installed there;
+the torch-vs-pysam env split is over). Never run the suite in the
+smrt-foundation conda env: gwf orchestration only, lacks
+tensorboard/torchmetrics/scipy. Cleanup landed:
+- `test_zarr_to_methyl_memmap_v2.py`: fixtures ported to the four-way builder
+  signature (val_pct died at fa60a3a); split-aware count/schema assertions;
+  kinetics tests locate the first TRAIN-assigned read by mirroring
+  permutation_v1 (read 0 landing in train was never guaranteed). Fixture zarr
+  sourcing bounded: subset zarr or a 200-read temp build from the BAM, never
+  the full production zarrs (the old fallback ran a 21 GB conversion inside
+  the fixture). 17 tests pass in ~2.5 min.
+- `test_cpg_pipeline_fidelity.py`: ported from the deleted v1 API to v2 with a
+  BAM-anchored oracle via extract_cpg_windows; the offline-normalization tests
+  were dropped (no v2 subject: raw-on-disk by design). 18/18 pass, 15s.
+- `test_ssl_shared_train.py` (new): the ssl_21 DDP invariants (probe on all
+  ranks, barrier before training resumes) ported to the LIVE harness
+  _shared_train.py, AST-based, covering both call sites. 3/3 pass.
+- `test_ssl_21_train.py` and `test_legacy_vs_new_pipeline.py` retire to
+  archive/ (their subjects are frozen or deleted; user git mv).
 
 ## Partition facts (recorded in methodology.md 2026-08-24/25)
 

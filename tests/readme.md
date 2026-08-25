@@ -4,6 +4,8 @@ Automated tests for the smrt-foundation data processing and training pipelines. 
 
 ## Running tests
 
+Run the suite in **`.venv`** (`source .venv/bin/activate`). Since 2026-08-25 it is the single test environment: pysam and scipy were installed there, ending the old torch-vs-pysam env split. Do not run the suite in the `smrt-foundation` conda env (gwf orchestration only; lacks tensorboard/torchmetrics/scipy) or `data_prep` (lacks the torch stack).
+
 ```bash
 # all tests
 python -m pytest tests/ -v
@@ -46,148 +48,34 @@ If you change a pipeline parameter (e.g. window context, feature set), update `c
 
 End-to-end fidelity tests for the BAM &rarr; Zarr &rarr; CpG memmap pipeline. The core question: are the kinetics features surrounding every CpG site in the original BAM faithfully transferred into the final sharded numpy output?
 
-#### Session fixtures
+Ported 2026-08-25 from the deleted v1 pipeline API to `zarr_to_methyl_memmap_v2` (four-way train/val1/val2/val3 split, one forward + reverse window pair per CpG, reverse view always reverse-complemented, raw values only). The v1-era offline-normalization tests were dropped: normalization is the dataloader's job by design and the builder no longer has a normalize option. This file owns the BAM-anchored checks; deeper zarr &rarr; shard structural coverage lives in `test_zarr_to_methyl_memmap_v2.py`.
 
-The pipeline stages are expensive relative to individual assertions, so they run once per session and are shared across all test classes:
+#### Session fixtures
 
 | Fixture | What it does |
 |---|---|
-| `config` | Loads `configs/data.yaml` |
-| `cpg_params` | The `cpg_pipeline` section from config (context, features, shard_size) |
-| `context` | Window size from config |
-| `fwd_features` / `rev_features` | Feature lists from config |
-| `n_output_features` | Computed as `len(fwd_features) + 1` (features + mask channel) |
+| `config` / `context` / `rc_lookup` | Loaded/derived from `configs/data.yaml` |
 | `sample_bam` / `sample_bam_neg` | Paths to methylated / unmethylated BAMs (auto-discovered) |
 | `zarr_dir` / `zarr_dir_neg` | Runs `bam_to_zarr` on the first 50 reads &rarr; temp Zarr stores |
-| `memmap_dir_raw` | Runs `zarr_to_sharded_memmap` without normalization &rarr; temp shards |
-| `memmap_dir_norm` | Runs `zarr_to_sharded_memmap` with MAD normalization &rarr; temp shards |
-| `memmap_dir_neg_raw` | Same as `memmap_dir_raw` for the negative BAM |
+| `memmap_dir` / `memmap_dir_neg` | Runs `zarr_to_methyl_memmap_v2` &rarr; temp four-way split shards |
 
 #### Test classes
 
-**`TestBamToZarr`** &mdash; Stage 1 (BAM &rarr; Zarr)
-
-| Test | Verifies |
+| Class | Verifies |
 |---|---|
-| `test_zarr_has_expected_arrays` | Zarr store contains `data`, `indptr`, and `features` attr |
-| `test_read_count_matches` | Number of reads in Zarr equals number of valid reads in BAM |
-| `test_sequence_fidelity` | Every base token in the Zarr `seq` column matches the BAM query sequence |
-| `test_kinetics_fidelity` | Every kinetics tag value (`fi`, `fp`, `ri`, `rp`) matches the BAM per-base tag arrays exactly |
+| `TestBamToZarr` | Zarr arrays present; read count, every sequence base, and every kinetics tag value match the BAM exactly |
+| `TestZarrToShards` | Split routing and writer plumbing: shards + schemas in all four splits; every window extracted from the Zarr appears exactly once across the union of splits (sorted multiset equality) |
+| `TestEndToEndFidelity` | Highest-confidence check: CpG window rows built directly from BAM tag data (bypassing the Zarr) match the shard union byte-exactly, counts included |
+| `TestExtractCpgWindows` | Extractor unit tests on hand-built reads: single pair, reverse view is RC'd with flipped ri/rp, boundary exclusion (both windows must fit), no match, multiple matches |
+| `TestFullPipelineDataLoader` | `LabeledMemmapDataset`/`DataLoader` interface: labels, shapes, positive samples exist in the BAM-derived window set, dataset length equals on-disk train rows |
 
-**`TestZarrToMemmapRaw`** &mdash; Stage 2 (Zarr &rarr; sharded memmap, no normalization)
-
-| Test | Verifies |
-|---|---|
-| `test_shards_exist` | At least one shard was written across train/val |
-| `test_schema_written` | Each split directory has a `schema.json` with a `features` list ending in `mask` |
-| `test_shard_shape` | Every shard is 3-D with context and feature count matching config |
-| `test_mask_channel_is_zero_for_data` | The mask/padding channel is `0.0` at window centres |
-| `test_cpg_at_window_centre` | Forward-strand windows have the CG dinucleotide centred at the expected position |
-| `test_raw_values_match_zarr` | Reconstructs all CpG windows (forward + reverse) from the Zarr and asserts byte-exact equality with the shard contents |
-
-**`TestZarrToMemmapNormalized`** &mdash; Stage 2 with MAD normalization
-
-| Test | Verifies |
-|---|---|
-| `test_shards_exist` | Shards produced with normalization enabled |
-| `test_normalized_kinetics_differ_from_raw` | Kinetics columns actually change after normalization (guards against no-op normalization) |
-| `test_sequence_tokens_unchanged_by_normalization` | Sequence tokens are categorical and must not be altered by normalization |
-
-**`TestEndToEndFidelity`** &mdash; Stage 3 (BAM &rarr; memmap, skipping Zarr as intermediary)
-
-| Test | Verifies |
-|---|---|
-| `test_bam_cpg_features_in_shards` | Extracts CpG windows directly from BAM tag data for both strands and verifies byte-exact match against shard output. This is the highest-confidence fidelity check &mdash; it bypasses the Zarr entirely and compares source-of-truth BAM values to final output. |
-
-**`TestExtractPatternWindows`** &mdash; Unit tests for `extract_pattern_windows_2d`
-
-| Test | Verifies |
-|---|---|
-| `test_basic_extraction` | Single CpG in a minimal read produces one correctly-shaped window |
-| `test_no_match` | A read with no CpG sites returns an empty array |
-| `test_boundary_exclusion` | CpG sites too close to read edges are correctly excluded |
-| `test_multiple_matches` | Multiple CpG sites each produce a window with CG centred |
-
-**`TestFullPipelineDataLoader`** &mdash; Stage 4 (BAM &rarr; Zarr &rarr; memmap &rarr; `LabeledMemmapDataset` &rarr; `DataLoader`)
-
-Runs the entire pipeline end-to-end for both the methylated (positive) and unmethylated (negative) BAMs, loads the resulting shards through `LabeledMemmapDataset` and `DataLoader` &mdash; the same interface used by training &mdash; and verifies that the data retrieved matches the source BAMs.
-
-| Test | Verifies |
-|---|---|
-| `test_dataloader_labels` | Positive samples have label `1.0`, negative samples have label `0.0`, matching the `LabeledMemmapDataset` contract |
-| `test_dataloader_shape` | Batches from the DataLoader have shape `(batch, context, n_output_features)` and `float32` dtype, where dimensions come from config |
-| `test_positive_samples_match_bam` | Every positive sample pulled from the DataLoader exists in the set of CpG windows extracted directly from the methylated BAM |
-| `test_negative_samples_match_bam` | Every negative sample pulled from the DataLoader exists in the set of CpG windows extracted directly from the unmethylated BAM |
-| `test_full_batch_combined_counts` | Total samples across train + val splits (both classes) equals the total number of CpG windows from both BAMs &mdash; no windows are lost or duplicated by the pipeline |
+Last run: 2026-08-25, 18 passed in 15s on GenomeDK (CPU, `.venv`, first run with pysam installed there).
 
 ---
 
-### `test_legacy_vs_new_pipeline.py`
+### `test_legacy_vs_new_pipeline.py` (archived 2026-08-25)
 
-Direct comparison tests between the legacy parquet pipeline (`archive/make_legacy_labeled_dataset.py` &rarr; `LegacyMethylDataset`) and the new zarr-to-memmap pipeline (`bam_to_zarr` &rarr; `zarr_to_methyl_memmap` &rarr; `LabeledMemmapDataset`). Traces the same BAM reads through both paths and compares what the model actually receives as input tensors.
-
-#### Session fixtures
-
-| Fixture | What it does |
-|---|---|
-| `legacy_pos_parquet` / `legacy_neg_parquet` | Runs `bam_to_legacy_parquet` on the first 20 reads &rarr; temp parquet files |
-| `zarr_pos` / `zarr_neg` | Runs `bam_to_zarr` on the first 20 reads &rarr; temp Zarr stores |
-| `memmap_pos_raw` / `memmap_neg_raw` | New pipeline shards (raw, with RC) |
-| `memmap_pos_norm` | New pipeline shards (MAD-normalized, with RC) |
-
-#### Test classes
-
-**`TestSingleSampleProvenance`** &mdash; Traces a single CpG site from one BAM read through both pipelines
-
-| Test | Verifies |
-|---|---|
-| `test_forward_strand_raw_values_match` | Raw kinetics at the same CpG site match between legacy parquet and BAM source |
-| `test_reverse_strand_sequence_handling` | Legacy reverse windows have correctly reverse-complemented sequence |
-
-**`TestNormalizationComparison`** &mdash; Compares the three normalization strategies
-
-| Test | Verifies |
-|---|---|
-| `test_raw_kinetics_distribution` | Raw pipeline values are in uint8 range (0&ndash;255) |
-| `test_mad_normalized_distribution` | MAD-normalized values are centered near 0 |
-| `test_legacy_log_z_normalization` | Legacy log-Z values are approximately standard-normal |
-| `test_normalization_strategy_changes_discrimination` | Prints class separation metrics for each normalization (diagnostic) |
-
-**`TestFeatureColumnAlignment`** &mdash; How features map to model input positions
-
-| Test | Verifies |
-|---|---|
-| `test_new_pipeline_mixes_fwd_rev_kinetics` | New pipeline puts fwd/rev kinetics in the same columns |
-| `test_legacy_separates_fwd_rev_kinetics` | Legacy parquet stores all four kinetics columns (fi, fp, ri, rp) separately |
-
-**`TestModelInputTensorComparison`** &mdash; Actual tensors the model receives
-
-| Test | Verifies |
-|---|---|
-| `test_new_pipeline_tensor_shape` | Shape, dtype, and feature layout from `LabeledMemmapDataset` |
-| `test_legacy_tensor_shape` | Shape and dtype from `LegacyMethylDataset` |
-| `test_kinetics_scale_comparison` | Prints and asserts the dramatic scale difference between raw (0&ndash;255) and legacy log-Z (~standard normal) kinetics |
-
-**`TestReverseStrandConsistency`** &mdash; Reverse strand handling
-
-| Test | Verifies |
-|---|---|
-| `test_legacy_reverse_has_rc_sequence` | Legacy reverse windows have CG at center after RC |
-| `test_new_pipeline_reverse_with_rc` | New pipeline (use_rc=True) also has CG at center for all windows |
-| `test_new_pipeline_reverse_kinetics_are_flipped` | Reverse kinetics are correctly flipped |
-
-**`TestWindowCountComparison`** &mdash; Window extraction consistency
-
-| Test | Verifies |
-|---|---|
-| `test_same_total_cpg_windows` | Both pipelines produce the same number of CpG windows |
-| `test_same_reads_contribute` | Same set of reads contribute windows in both pipelines |
-
-**`TestDiagnosticSummary`** &mdash; Prints a full diagnostic comparison (always passes)
-
-| Test | What it prints |
-|---|---|
-| `test_print_pipeline_comparison` | Sample counts, feature layouts, kinetics distributions, normalization strategies, and reverse-strand handling for all three paths (raw, MAD-norm, legacy log-Z) |
+Compared the legacy parquet pipeline against the v1 zarr-to-memmap pipeline. Its subject vanished from the live tree (v1 script deleted, legacy parquet path deprecated), so the module was moved to `archive/` with the experiments it validated. The historical record of what it covered is in git history and `docs/`.
 
 ---
 
@@ -288,30 +176,18 @@ The whole suite runs in ~18 s on GenomeDK; tests skip automatically if the yoran
 
 ---
 
-### `test_ssl_21_train.py`
+### `test_ssl_shared_train.py`
 
-Static AST-based analysis of `ssl_21_pretrain/train.py`. Parses the training script source to verify that the linear probe evaluation runs on all ranks (not gated behind `is_main_process`) and that `wait_for_everyone()` synchronizes ranks between probe and next epoch. These guards prevent NCCL timeouts from rank desynchronization.
+Static AST-based analysis of the LIVE SSL harness (`ssl_58_autoencoder_grid/_shared_train.py`). Verifies that every `linear_probe_eval()` call site runs on all ranks (no enclosing `if is_main_process`, checked via AST ancestry) and that `wait_for_everyone()` falls between each probe and the next `model.train()`. These guards prevent the NCCL hangs caused by rank desynchronization.
 
-#### Module fixtures
+Ported 2026-08-25 from `test_ssl_21_train.py` (now in `archive/`), which asserted the same invariants on the frozen, archived ssl_21 script where they could no longer catch a regression. The port checks ALL probe call sites (the live harness has two: the step-0 baseline and the in-loop probe) and replaces the line-walking guard heuristic with an AST parent walk.
 
-| Fixture | What it does |
+| Class | Verifies |
 |---|---|
-| `train_source` | Raw source code of train.py as string |
-| `train_ast` | Parsed AST of train.py |
+| `TestLinearProbeNotRankGated` | Probe calls exist (guards against a silent rename) and no call has an `is_main_process` ancestor `if` |
+| `TestBarrierAfterProbe` | `wait_for_everyone()` between every probe call and the following `model.train()` |
 
-#### Test classes
-
-**`TestLinearProbeNotRankGated`**
-
-| Test | Verifies |
-|---|---|
-| `test_probe_call_not_inside_is_main_process_guard` | `linear_probe_eval()` is not inside an `if is_main_process` block (single-rank probe causes RNG divergence and NCCL timeout at next epoch) |
-
-**`TestBarrierAfterProbe`**
-
-| Test | Verifies |
-|---|---|
-| `test_wait_for_everyone_after_probe` | `wait_for_everyone()` exists between `linear_probe_eval()` and the next `model.train()` call |
+Last run: 2026-08-25, 3 passed in <1s on GenomeDK (CPU, `.venv`).
 
 ---
 
@@ -404,13 +280,17 @@ Can also run standalone: `python tests/test_kinetics_distributions.py [max_reads
 
 End-to-end integration tests for the v2 CpG memmap pipeline: Zarr &rarr; shards &rarr; `LabeledMemmapDataset` &rarr; `DataLoader`. Requires Zarr stores on disk; skips if not found.
 
+Updated 2026-08-25 to the four-way split the builder has written since the split rework (the fixtures had still passed the removed `val_pct` argument, erroring the whole module): fixtures use the `val1/val2/val3_pct` signature, count/schema assertions run over all four splits, and the kinetics tests locate the first TRAIN-assigned read by mirroring the builder's permutation_v1 assignment (the old code assumed read 0 lands in train, which the permutation does not guarantee).
+
+Zarr sourcing (also 2026-08-25): the fixture uses the small `cpg_*_subset.zarr` when present and otherwise builds a bounded temp zarr from the first 200 reads of the subset BAM. The full production zarrs are deliberately not candidates: the old fallback to `cpg_pos.zarr` (21 GB) put a whole-dataset conversion inside the session fixture (~40 min at 18 GB RSS on the login node before it was killed).
+
 #### Session fixtures
 
 | Fixture | What it does |
 |---|---|
 | `config` | Loads `configs/data.yaml` |
-| `pos_zarr` / `neg_zarr` | Paths to positive/negative Zarr stores (auto-discovered) |
-| `pos_shards` / `neg_shards` | Runs `zarr_to_methyl_memmap_v2` on the Zarr stores into temp directories |
+| `pos_zarr` / `neg_zarr` | Subset Zarr from disk, else a 200-read temp zarr built from the BAM |
+| `pos_shards` / `neg_shards` | Runs `zarr_to_methyl_memmap_v2` (four-way split, seed 42) into temp directories |
 
 #### Test classes
 
@@ -438,8 +318,8 @@ End-to-end integration tests for the v2 CpG memmap pipeline: Zarr &rarr; shards 
 | `test_mask_is_zero` | Mask channel is all 0.0 (no padding in CpG windows) |
 | `test_no_nan_inf` | All values are finite |
 | `test_seq_tokens_valid` | Sequence tokens in range [0, 4] |
-| `test_schema_written` | `schema.json` exists in train/ and val/ |
-| `test_train_val_no_read_overlap` | Train + val counts sum to total (no duplication) |
+| `test_schema_written` | `schema.json` in all four split dirs, recording scheme permutation_v1 and the seed |
+| `test_splits_partition_all_windows` | The four split counts sum to 2x the CpG total and no split is empty |
 
 **`TestDataLoaderIntegration`** &mdash; Dataset and DataLoader loading
 

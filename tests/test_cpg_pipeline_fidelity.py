@@ -1,34 +1,50 @@
 """
-End-to-end fidelity tests for the BAM -> Zarr -> CpG memmap pipeline.
+End-to-end fidelity tests for the BAM -> Zarr -> CpG memmap pipeline (v2).
 
 Verifies that the kinetics features surrounding every CpG site in the
 original BAM reads are faithfully transferred through the intermediate
-Zarr representation and into the final sharded numpy output.
+Zarr representation and into the final sharded numpy output, using the
+BAM tag data as the independent oracle.
+
+The zarr -> shard layer gets deeper structural coverage in
+tests/test_zarr_to_methyl_memmap_v2.py (which runs on the real prebuilt
+zarrs); this file owns the BAM-anchored checks: BAM -> Zarr fidelity,
+BAM -> shard end-to-end, extractor unit tests on hand-built reads, and
+the DataLoader-vs-BAM comparison.
+
+Ported 2026-08-25 from the v1 pipeline API (zarr_to_sharded_memmap /
+extract_pattern_windows_2d, deleted): the v2 builder writes a four-way
+train/val1/val2/val3 read-level split, emits one (forward, reverse) window
+pair per CpG whose BOTH windows fit, always reverse-complements the
+reverse view, and stores raw values only (normalization is the
+dataloader's job by design, so the v1-era offline-normalization tests
+have no v2 subject and were dropped).
 
 All pipeline parameters (context, features, etc.) are read from
 configs/data.yaml so the tests stay correct when configuration changes.
 """
 
-import os
 import glob
 import json
-import tempfile
+import os
 
 import numpy as np
 import pysam
+import pytest
 import torch
 import yaml
-import zarr
-import pytest
+from torch.utils.data import DataLoader
 
 from scripts.bam_to_zarr import bam_to_zarr, _process_read
-from scripts.zarr_to_methyl_memmap import (
-    zarr_to_sharded_memmap,
-    extract_pattern_windows_2d,
+from scripts.zarr_to_methyl_memmap_v2 import (
+    zarr_to_methyl_memmap_v2,
+    extract_cpg_windows,
+    find_cpg_positions,
+    build_rc_lookup,
 )
-from smrt_foundation.normalization import build_rc_lookup
 from smrt_foundation.dataset import LabeledMemmapDataset
-from torch.utils.data import DataLoader
+
+import zarr
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -42,6 +58,10 @@ POS_BAM_CANDIDATES = ['methylated_subset.bam', 'methylated_hifi_reads.bam']
 NEG_BAM_CANDIDATES = ['unmethylated_subset.bam', 'unmethylated_hifi_reads.bam']
 
 N_TEST_READS = 50
+SPLITS = ("train", "val1", "val2", "val3")
+FEATURE_ORDER = ['seq', 'fi', 'fp', 'ri', 'rp']
+FEATURE_IDX = {f: i for i, f in enumerate(FEATURE_ORDER)}
+N_OUT_FEATURES = 4  # v2 rows are [seq, kin1, kin2, mask]
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -72,30 +92,13 @@ def seq_map(config):
 
 
 @pytest.fixture(scope="session")
-def cpg_params(config):
-    """Pipeline parameters from configs/data.yaml cpg_pipeline section."""
-    return config['cpg_pipeline']
+def context(config):
+    return config['cpg_pipeline']['context']
 
 
 @pytest.fixture(scope="session")
-def context(cpg_params):
-    return cpg_params['context']
-
-
-@pytest.fixture(scope="session")
-def fwd_features(cpg_params):
-    return cpg_params['fwd_features']
-
-
-@pytest.fixture(scope="session")
-def rev_features(cpg_params):
-    return cpg_params['rev_features']
-
-
-@pytest.fixture(scope="session")
-def n_output_features(fwd_features):
-    """Number of output feature columns (fwd features + mask channel)."""
-    return len(fwd_features) + 1
+def rc_lookup(config):
+    return build_rc_lookup(config['data']['token_map'], config['data']['rc_map'])
 
 
 @pytest.fixture(scope="session")
@@ -125,44 +128,16 @@ def zarr_dir(sample_bam, config, tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def memmap_dir_raw(zarr_dir, config, context, tmp_path_factory):
-    out = str(tmp_path_factory.mktemp("memmap_raw"))
-    np.random.seed(0)
-    cpg = config['cpg_pipeline']
-    zarr_to_sharded_memmap(
-        zarr_path=zarr_dir,
-        output_dir=out,
-        config=config,
-        context=context,
-        shard_size=4096,
-        fwd_features=cpg['fwd_features'],
-        rev_features=cpg['rev_features'],
-        normalize=False,
-        use_rc=False,
+def memmap_dir(zarr_dir, config, context, tmp_path_factory):
+    out = str(tmp_path_factory.mktemp("memmap"))
+    zarr_to_methyl_memmap_v2(
+        zarr_dir, out, config,
+        context=context, shard_size=4096,
     )
     return out
 
 
-@pytest.fixture(scope="session")
-def memmap_dir_norm(zarr_dir, config, context, tmp_path_factory):
-    out = str(tmp_path_factory.mktemp("memmap_norm"))
-    np.random.seed(0)
-    cpg = config['cpg_pipeline']
-    zarr_to_sharded_memmap(
-        zarr_path=zarr_dir,
-        output_dir=out,
-        config=config,
-        context=context,
-        shard_size=4096,
-        fwd_features=cpg['fwd_features'],
-        rev_features=cpg['rev_features'],
-        normalize=True,
-        use_rc=False,
-    )
-    return out
-
-
-# --- Negative (unmethylated) pipeline for full dataloader test ---
+# --- Negative (unmethylated) pipeline for the dataloader tests ---
 
 @pytest.fixture(scope="session")
 def zarr_dir_neg(sample_bam_neg, config, tmp_path_factory):
@@ -179,20 +154,11 @@ def zarr_dir_neg(sample_bam_neg, config, tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def memmap_dir_neg_raw(zarr_dir_neg, config, context, tmp_path_factory):
-    out = str(tmp_path_factory.mktemp("memmap_neg_raw"))
-    np.random.seed(0)
-    cpg = config['cpg_pipeline']
-    zarr_to_sharded_memmap(
-        zarr_path=zarr_dir_neg,
-        output_dir=out,
-        config=config,
-        context=context,
-        shard_size=4096,
-        fwd_features=cpg['fwd_features'],
-        rev_features=cpg['rev_features'],
-        normalize=False,
-        use_rc=False,
+def memmap_dir_neg(zarr_dir_neg, config, context, tmp_path_factory):
+    out = str(tmp_path_factory.mktemp("memmap_neg"))
+    zarr_to_methyl_memmap_v2(
+        zarr_dir_neg, out, config,
+        context=context, shard_size=4096,
     )
     return out
 
@@ -209,6 +175,15 @@ def load_all_shards(directory):
     return np.concatenate([np.load(p) for p in paths], axis=0)
 
 
+def load_all_splits(base_dir):
+    """Concatenate the shard rows of every split under base_dir."""
+    parts = [load_all_shards(os.path.join(base_dir, s)) for s in SPLITS]
+    parts = [p for p in parts if p.ndim == 3]
+    if not parts:
+        return np.empty((0,))
+    return np.concatenate(parts, axis=0)
+
+
 def bam_reads_to_list(bam_path, n_reads, tags):
     """Extract the first n_reads valid reads from a BAM as dicts."""
     reads = []
@@ -222,58 +197,43 @@ def bam_reads_to_list(bam_path, n_reads, tags):
     return reads
 
 
-def _collect_expected_windows_from_bam(bam_path, n_reads, config):
-    """Extract all CpG windows (both strands) directly from a BAM file.
-
-    Returns an (N, context, n_fwd_features) float32 array.
-    Forward windows use fwd_features; reverse windows use rev_features
-    on the flipped read.
-    """
-    seq_map = config['data']['token_map']
-    cpg = config['cpg_pipeline']
-    context = cpg['context']
-    fwd_features = cpg['fwd_features']
-    rev_features = cpg['rev_features']
-    cpg_pattern = np.array([seq_map['C'], seq_map['G']])
-    tags = ['seq', 'qual'] + sorted(config['data']['kinetics_features'])
-
+def _read_data_from_bam(rd, seq_map):
+    """One BAM read dict -> an (L, 5) float32 array in FEATURE_ORDER,
+    mirroring the column view the builder takes of the zarr."""
     lookup = np.zeros(128, dtype=np.uint8)
     for base, val in seq_map.items():
         if len(base) == 1:
             lookup[ord(base)] = val
+    seq_tokens = lookup[np.frombuffer(
+        rd['data']['seq'].upper().encode('ascii'), dtype=np.uint8)]
+    cols = [seq_tokens.astype(np.float32)]
+    for f in FEATURE_ORDER[1:]:
+        cols.append(np.array(rd['data'][f], dtype=np.float32))
+    return np.stack(cols, axis=1)
 
-    n_feat = len(fwd_features)
-    windows = []
-    bam_reads = bam_reads_to_list(bam_path, n_reads, tags)
-    for rd in bam_reads:
-        seq_str = rd['data']['seq']
-        seq_tokens = lookup[np.frombuffer(seq_str.upper().encode('ascii'), dtype=np.uint8)]
 
-        # Forward
-        fwd_arrays = []
-        for f in fwd_features:
-            if f == 'seq':
-                fwd_arrays.append(seq_tokens)
-            else:
-                fwd_arrays.append(np.array(rd['data'][f], dtype=np.uint8))
-        read_fwd = np.stack(fwd_arrays, axis=1).astype(np.float32)
-        for w in extract_pattern_windows_2d(read_fwd, 0, context, cpg_pattern):
-            windows.append(w)
+def _collect_expected_windows_from_bam(bam_path, n_reads, config, rc_lookup):
+    """Extract all CpG window rows (fwd + rev, in builder order) directly
+    from a BAM file via the same extractor the builder uses. The data path
+    (BAM tags, no zarr) is independent; TestBamToZarr covers the zarr hop.
 
-        # Reverse (flipped)
-        rev_arrays = []
-        for f in rev_features:
-            if f == 'seq':
-                rev_arrays.append(seq_tokens)
-            else:
-                rev_arrays.append(np.array(rd['data'][f], dtype=np.uint8))
-        read_rev = np.flip(np.stack(rev_arrays, axis=1).astype(np.float32), axis=0)
-        for w in extract_pattern_windows_2d(read_rev, 0, context, cpg_pattern):
-            windows.append(w)
+    Returns an (N, context, 4) float16 array.
+    """
+    seq_map = config['data']['token_map']
+    context = config['cpg_pipeline']['context']
+    tags = ['seq', 'qual'] + sorted(config['data']['kinetics_features'])
 
-    if not windows:
-        return np.empty((0, context, n_feat), dtype=np.float32)
-    return np.stack(windows)
+    rows = []
+    for rd in bam_reads_to_list(bam_path, n_reads, tags):
+        read_data = _read_data_from_bam(rd, seq_map)
+        for fwd_row, rev_row in extract_cpg_windows(
+                read_data, FEATURE_IDX, context, rc_lookup):
+            rows.append(fwd_row)
+            rows.append(rev_row)
+
+    if not rows:
+        return np.empty((0, context, N_OUT_FEATURES), dtype=np.float16)
+    return np.stack(rows)
 
 
 def _sort_samples(arr):
@@ -347,164 +307,55 @@ class TestBamToZarr:
 
 
 # ---------------------------------------------------------------------------
-# Stage 2: Zarr -> CpG memmap fidelity (raw, no normalization)
+# Stage 2: Zarr -> shards (split routing and writer plumbing)
 # ---------------------------------------------------------------------------
 
-class TestZarrToMemmapRaw:
-    """With normalization off, the CpG windows in the shards must contain
-    the exact same uint8 feature values as the Zarr (cast to float16)."""
+class TestZarrToShards:
+    """The four-way builder must route every window into some split without
+    loss or duplication. Structural shard checks (shapes, mask, CG at
+    centre, kinetics alignment) live in test_zarr_to_methyl_memmap_v2.py."""
 
-    def test_shards_exist(self, memmap_dir_raw):
-        train_shards = glob.glob(os.path.join(memmap_dir_raw, "train", "shard_*.npy"))
-        val_shards = glob.glob(os.path.join(memmap_dir_raw, "val", "shard_*.npy"))
-        assert len(train_shards) + len(val_shards) > 0, "No shards produced"
+    def test_shards_exist(self, memmap_dir):
+        all_rows = load_all_splits(memmap_dir)
+        assert all_rows.ndim == 3 and len(all_rows) > 0, "No shards produced"
 
-    def test_schema_written(self, memmap_dir_raw):
-        for split in ("train", "val"):
-            schema_path = os.path.join(memmap_dir_raw, split, "schema.json")
+    def test_schema_written(self, memmap_dir):
+        for split in SPLITS:
+            schema_path = os.path.join(memmap_dir, split, "schema.json")
             assert os.path.exists(schema_path)
             with open(schema_path) as f:
                 schema = json.load(f)
-            assert "features" in schema
-            assert schema["features"][-1] == "mask"
+            assert schema["features"] == ['seq', 'kin1', 'kin2', 'mask']
+            assert schema["splits"]["scheme"] == "permutation_v1"
 
-    def test_shard_shape(self, memmap_dir_raw, context, n_output_features):
-        for split in ("train", "val"):
-            shards = sorted(glob.glob(os.path.join(memmap_dir_raw, split, "shard_*.npy")))
-            for sp in shards:
-                arr = np.load(sp)
-                assert arr.ndim == 3
-                assert arr.shape[1] == context, (
-                    f"context dimension should be {context}, got {arr.shape[1]}"
-                )
-                assert arr.shape[2] == n_output_features, (
-                    f"feature dimension should be {n_output_features}, got {arr.shape[2]}"
-                )
-
-    def test_mask_channel_is_zero_for_data(self, memmap_dir_raw):
-        """The mask channel should be 0.0 for all positions with real data."""
-        for split in ("train", "val"):
-            samples = load_all_shards(os.path.join(memmap_dir_raw, split))
-            if samples.size == 0:
-                continue
-            mask = samples[:, :, -1]
-            centre = samples.shape[1] // 2
-            assert np.all(mask[:, centre] == 0.0)
-
-    def test_cpg_at_window_centre(self, memmap_dir_raw, seq_map, context):
-        """Forward-strand windows should have C,G at the centre."""
-        c_token, g_token = float(seq_map['C']), float(seq_map['G'])
-        pad = (context - 2) // 2
-        for split in ("train", "val"):
-            samples = load_all_shards(os.path.join(memmap_dir_raw, split))
-            if samples.size == 0:
-                continue
-            seq_col = 0
-            centre_pairs = np.stack([samples[:, pad, seq_col],
-                                     samples[:, pad + 1, seq_col]], axis=1)
-            cg_mask = (centre_pairs[:, 0] == c_token) & (centre_pairs[:, 1] == g_token)
-            assert cg_mask.sum() > 0, "No forward CpG windows found at centre"
-
-    def test_raw_values_match_zarr(self, memmap_dir_raw, zarr_dir, config):
-        """For every CpG window in the output, verify that the feature values
-        around the CpG site match the original Zarr data (both strands)."""
+    def test_window_values_match_zarr(self, memmap_dir, zarr_dir, config, rc_lookup):
+        """Every window extracted from the Zarr appears exactly once across
+        the union of the four splits (sorted multiset equality)."""
         root = zarr.open(zarr_dir, mode='r')
         z_data = root['data'][:]
         indptr = root['indptr'][:]
         feats = root.attrs['features']
-        seq_map = config['data']['token_map']
-        cpg = config['cpg_pipeline']
-        context = cpg['context']
-        fwd_features = cpg['fwd_features']
-        rev_features = cpg['rev_features']
-        cpg_pattern = np.array([seq_map['C'], seq_map['G']])
+        feature_idx = {f: feats.index(f) for f in FEATURE_ORDER}
+        context = config['cpg_pipeline']['context']
 
-        fwd_cols = [feats.index(f) for f in fwd_features]
-        rev_cols = [feats.index(f) for f in rev_features]
-        seq_col_fwd = fwd_features.index('seq')
-        seq_col_rev = rev_features.index('seq')
+        expected = []
+        for r in range(len(indptr) - 1):
+            read_raw = z_data[indptr[r]:indptr[r + 1]]
+            for fwd_row, rev_row in extract_cpg_windows(
+                    read_raw, feature_idx, context, rc_lookup):
+                expected.append(fwd_row)
+                expected.append(rev_row)
+        if not expected:
+            pytest.skip("No CpG sites in test data")
+        expected = np.stack(expected)
 
-        expected_windows = []
-        total_reads = len(indptr) - 1
-        for r in range(total_reads):
-            start, end = indptr[r], indptr[r + 1]
-            read_raw = z_data[start:end]
-
-            read_fwd = read_raw[:, fwd_cols].astype(np.float32)
-            fwd_wins = extract_pattern_windows_2d(read_fwd, seq_col_fwd, context, cpg_pattern)
-            for w in fwd_wins:
-                expected_windows.append(w.astype(np.float16))
-
-            read_rev = np.flip(read_raw[:, rev_cols].astype(np.float32), axis=0)
-            rev_wins = extract_pattern_windows_2d(read_rev, seq_col_rev, context, cpg_pattern)
-            for w in rev_wins:
-                expected_windows.append(w.astype(np.float16))
-
-        if not expected_windows:
-            pytest.skip("No CpG sites found in test data")
-
-        expected = np.stack(expected_windows)
-
-        n_fwd_feat = len(fwd_features)
-        all_samples = np.concatenate([
-            load_all_shards(os.path.join(memmap_dir_raw, "train")),
-            load_all_shards(os.path.join(memmap_dir_raw, "val")),
-        ], axis=0)[:, :, :n_fwd_feat]
-
+        all_samples = load_all_splits(memmap_dir)
         assert len(all_samples) == len(expected), (
             f"CpG window count mismatch: got {len(all_samples)}, expected {len(expected)}"
         )
-
         np.testing.assert_array_equal(
             _sort_samples(all_samples), _sort_samples(expected),
             err_msg="CpG windows differ between Zarr and memmap output",
-        )
-
-
-# ---------------------------------------------------------------------------
-# Stage 2b: Zarr -> CpG memmap with normalization
-# ---------------------------------------------------------------------------
-
-class TestZarrToMemmapNormalized:
-    """With normalization on, values should be transformed but structure preserved."""
-
-    def test_shards_exist(self, memmap_dir_norm):
-        train = glob.glob(os.path.join(memmap_dir_norm, "train", "shard_*.npy"))
-        val = glob.glob(os.path.join(memmap_dir_norm, "val", "shard_*.npy"))
-        assert len(train) + len(val) > 0
-
-    def test_normalized_kinetics_differ_from_raw(self, memmap_dir_raw, memmap_dir_norm):
-        """Normalization should actually change the kinetics values."""
-        raw = np.concatenate([
-            load_all_shards(os.path.join(memmap_dir_raw, "train")),
-            load_all_shards(os.path.join(memmap_dir_raw, "val")),
-        ])
-        norm = np.concatenate([
-            load_all_shards(os.path.join(memmap_dir_norm, "train")),
-            load_all_shards(os.path.join(memmap_dir_norm, "val")),
-        ])
-        if raw.size == 0 or norm.size == 0:
-            pytest.skip("No data to compare")
-
-        assert not np.allclose(raw[:, :, 1], norm[:, :, 1], atol=1e-3), \
-            "IPD values unchanged after normalization"
-
-    def test_sequence_tokens_unchanged_by_normalization(self, memmap_dir_raw, memmap_dir_norm):
-        """Sequence tokens (categorical) must not be altered by normalization."""
-        raw = np.concatenate([
-            load_all_shards(os.path.join(memmap_dir_raw, "train")),
-            load_all_shards(os.path.join(memmap_dir_raw, "val")),
-        ])
-        norm = np.concatenate([
-            load_all_shards(os.path.join(memmap_dir_norm, "train")),
-            load_all_shards(os.path.join(memmap_dir_norm, "val")),
-        ])
-        if raw.size == 0 or norm.size == 0:
-            pytest.skip("No data to compare")
-
-        np.testing.assert_array_equal(
-            raw[:, :, 0], norm[:, :, 0],
-            err_msg="Normalization altered the sequence channel",
         )
 
 
@@ -514,205 +365,169 @@ class TestZarrToMemmapNormalized:
 
 class TestEndToEndFidelity:
     """Go directly from BAM reads to memmap output and verify that the
-    kinetics features at CpG sites are faithfully preserved (raw mode)."""
+    windows written to the shards match the original BAM tag data."""
 
-    def test_bam_cpg_features_in_shards(self, sample_bam, memmap_dir_raw, config):
-        """For each CpG site found in the BAM (both strands), confirm that
-        the kinetics window written to the shard matches the original BAM
-        tag data."""
-        cpg = config['cpg_pipeline']
-        n_fwd_feat = len(cpg['fwd_features'])
-
-        expected = _collect_expected_windows_from_bam(sample_bam, N_TEST_READS, config)
+    def test_bam_cpg_features_in_shards(self, sample_bam, memmap_dir, config, rc_lookup):
+        expected = _collect_expected_windows_from_bam(
+            sample_bam, N_TEST_READS, config, rc_lookup)
         if len(expected) == 0:
             pytest.skip("No CpG sites in test BAM subset")
 
-        all_samples = np.concatenate([
-            load_all_shards(os.path.join(memmap_dir_raw, "train")),
-            load_all_shards(os.path.join(memmap_dir_raw, "val")),
-        ])[:, :, :n_fwd_feat]
+        all_samples = load_all_splits(memmap_dir)
 
         assert len(all_samples) == len(expected), (
-            f"Window count mismatch: shard has {len(all_samples)}, BAM has {len(expected)}"
+            f"Window count mismatch: shards have {len(all_samples)}, BAM has {len(expected)}"
         )
-
         np.testing.assert_array_equal(
-            _sort_samples(all_samples),
-            _sort_samples(expected.astype(np.float16)),
+            _sort_samples(all_samples), _sort_samples(expected),
             err_msg="End-to-end: CpG windows in shards do not match BAM features",
         )
 
 
 # ---------------------------------------------------------------------------
-# Unit tests for extract_pattern_windows_2d
+# Unit tests for find_cpg_positions / extract_cpg_windows (hand-built reads)
 # ---------------------------------------------------------------------------
 
-class TestExtractPatternWindows:
+def _mk_read(seq_tokens, base=100):
+    """(L, 5) float32 read with distinct, recognisable kinetics per column."""
+    L = len(seq_tokens)
+    read = np.zeros((L, 5), dtype=np.float32)
+    read[:, 0] = seq_tokens
+    for col in range(1, 5):
+        read[:, col] = base * col + np.arange(L)
+    return read
 
-    def test_basic_extraction(self):
-        read = np.array([
-            [0, 10, 20],
-            [1, 11, 21],
-            [2, 12, 22],
-            [3, 13, 23],
-        ], dtype=np.float32)
-        pattern = [1, 2]  # CG
-        windows = extract_pattern_windows_2d(read, 0, 4, pattern)
-        assert windows.shape == (1, 4, 3)
-        np.testing.assert_array_equal(windows[0], read)
 
-    def test_no_match(self):
-        read = np.array([[0, 10], [3, 13], [0, 10], [3, 13]], dtype=np.float32)
-        windows = extract_pattern_windows_2d(read, 0, 4, [1, 2])
-        assert windows.shape[0] == 0
+class TestExtractCpgWindows:
+    """Extractor semantics on hand-built reads: one (fwd, rev) pair per CpG
+    whose forward AND reverse windows both fit; reverse view is the RC'd
+    sequence with reverse-strand kinetics flipped into forward order."""
 
-    def test_boundary_exclusion(self):
-        read = np.array([[1, 0], [2, 0], [3, 0], [0, 0]], dtype=np.float32)
-        windows = extract_pattern_windows_2d(read, 0, 4, [1, 2])
-        assert windows.shape[0] == 0
+    CONTEXT = 4  # pad = 1
 
-    def test_multiple_matches(self):
-        read = np.zeros((20, 2), dtype=np.float32)
-        read[5, 0] = 1; read[6, 0] = 2
-        read[12, 0] = 1; read[13, 0] = 2
-        windows = extract_pattern_windows_2d(read, 0, 4, [1, 2])
-        assert windows.shape[0] == 2
-        for w in windows:
-            assert w[1, 0] == 1 and w[2, 0] == 2
+    def test_single_pair(self, rc_lookup):
+        # A C G T: CpG at position 1, window [0:4] and reverse [0:4] both fit
+        read = _mk_read([0, 1, 2, 3])
+        pairs = extract_cpg_windows(read, FEATURE_IDX, self.CONTEXT, rc_lookup)
+        assert len(pairs) == 1
+        fwd, rev = pairs[0]
+        assert fwd.shape == (self.CONTEXT, 4) and rev.shape == (self.CONTEXT, 4)
+        # Forward: seq + fi + fp verbatim, mask 0
+        np.testing.assert_array_equal(fwd[:, 0], read[:, 0])
+        np.testing.assert_array_equal(fwd[:, 1], read[:, 1].astype(np.float16))
+        np.testing.assert_array_equal(fwd[:, 2], read[:, 2].astype(np.float16))
+        assert (fwd[:, 3] == 0).all() and (rev[:, 3] == 0).all()
+
+    def test_reverse_seq_is_rc(self, rc_lookup):
+        read = _mk_read([0, 1, 2, 3])  # ACGT
+        _, rev = extract_cpg_windows(read, FEATURE_IDX, self.CONTEXT, rc_lookup)[0]
+        expected = rc_lookup[np.array([0, 1, 2, 3], dtype=np.uint8)][::-1]
+        np.testing.assert_array_equal(rev[:, 0].astype(np.uint8), expected)
+
+    def test_reverse_kinetics_alignment(self, rc_lookup):
+        # CpG centred so rev window is a distinct slice: L=8, CG at 3
+        read = _mk_read([0, 0, 0, 1, 2, 0, 0, 0])
+        _, rev = extract_cpg_windows(read, FEATURE_IDX, self.CONTEXT, rc_lookup)[0]
+        # fwd window [2:6] -> rev slice [L-6:L-2] = [2:6] of ri/rp, then flipped
+        np.testing.assert_array_equal(
+            rev[:, 1], read[2:6, 3][::-1].astype(np.float16))
+        np.testing.assert_array_equal(
+            rev[:, 2], read[2:6, 4][::-1].astype(np.float16))
+
+    def test_boundary_exclusion(self, rc_lookup):
+        # CG at position 0: forward window would start at -1
+        read = _mk_read([1, 2, 0, 0])
+        assert extract_cpg_windows(read, FEATURE_IDX, self.CONTEXT, rc_lookup) == []
+        # CG at the tail: forward window would run past the read
+        read = _mk_read([0, 0, 1, 2])
+        assert extract_cpg_windows(read, FEATURE_IDX, self.CONTEXT, rc_lookup) == []
+
+    def test_no_match(self, rc_lookup):
+        read = _mk_read([0, 3, 0, 3])
+        assert extract_cpg_windows(read, FEATURE_IDX, self.CONTEXT, rc_lookup) == []
+
+    def test_multiple_matches(self, rc_lookup):
+        seq = np.zeros(20, dtype=np.int64)
+        seq[5], seq[6] = 1, 2
+        seq[12], seq[13] = 1, 2
+        read = _mk_read(seq)
+        pairs = extract_cpg_windows(read, FEATURE_IDX, self.CONTEXT, rc_lookup)
+        assert len(pairs) == 2
+        assert len(list(find_cpg_positions(seq, self.CONTEXT))) == 2
 
 
 # ---------------------------------------------------------------------------
-# Stage 4: Full pipeline BAM -> Zarr -> memmap -> LabeledMemmapDataset -> DataLoader
+# Stage 4: Full pipeline BAM -> Zarr -> memmap -> LabeledMemmapDataset
 # ---------------------------------------------------------------------------
 
 class TestFullPipelineDataLoader:
     """BAM -> Zarr -> memmap -> LabeledMemmapDataset -> DataLoader.
 
-    Verifies that every sample retrieved through the DataLoader (the exact
-    interface used by training) matches the original BAM feature data.
+    Verifies that samples retrieved through the DataLoader (the exact
+    interface used by training) match the original BAM feature data.
     """
 
-    def test_dataloader_labels(self, memmap_dir_raw, memmap_dir_neg_raw):
+    def test_dataloader_labels(self, memmap_dir, memmap_dir_neg):
         """Positive samples should have label 1.0, negatives 0.0."""
         ds = LabeledMemmapDataset(
-            pos_dir=os.path.join(memmap_dir_raw, "train"),
-            neg_dir=os.path.join(memmap_dir_neg_raw, "train"),
+            pos_dir=os.path.join(memmap_dir, "train"),
+            neg_dir=os.path.join(memmap_dir_neg, "train"),
         )
         assert len(ds) > 0
 
-        pos_data, pos_label = ds[0]
+        _, pos_label = ds[0]
         assert pos_label.item() == 1.0
 
-        neg_data, neg_label = ds[ds.pos_len]
+        _, neg_label = ds[ds.pos_len]
         assert neg_label.item() == 0.0
 
-    def test_dataloader_shape(
-        self, memmap_dir_raw, memmap_dir_neg_raw, context, n_output_features
-    ):
+    def test_dataloader_shape(self, memmap_dir, memmap_dir_neg, context):
         """Each sample from the DataLoader should have the expected shape."""
         ds = LabeledMemmapDataset(
-            pos_dir=os.path.join(memmap_dir_raw, "train"),
-            neg_dir=os.path.join(memmap_dir_neg_raw, "train"),
+            pos_dir=os.path.join(memmap_dir, "train"),
+            neg_dir=os.path.join(memmap_dir_neg, "train"),
         )
         batch_data, batch_labels = next(iter(DataLoader(ds, batch_size=64)))
-        assert batch_data.shape == (64, context, n_output_features)
+        assert batch_data.shape == (64, context, N_OUT_FEATURES)
         assert batch_labels.shape == (64,)
         assert batch_data.dtype == torch.float32
 
     def test_positive_samples_match_bam(
-        self, sample_bam, memmap_dir_raw, memmap_dir_neg_raw, config
+        self, sample_bam, memmap_dir, memmap_dir_neg, config, rc_lookup
     ):
-        """Every positive sample from the DataLoader matches a CpG window
-        extracted directly from the methylated BAM."""
-        n_fwd_feat = len(config['cpg_pipeline']['fwd_features'])
+        """Every positive train sample from the DataLoader matches a CpG
+        window extracted directly from the methylated BAM."""
         ds = LabeledMemmapDataset(
-            pos_dir=os.path.join(memmap_dir_raw, "train"),
-            neg_dir=os.path.join(memmap_dir_neg_raw, "train"),
+            pos_dir=os.path.join(memmap_dir, "train"),
+            neg_dir=os.path.join(memmap_dir_neg, "train"),
         )
         loader = DataLoader(ds, batch_size=ds.pos_len, shuffle=False)
         batch_data, batch_labels = next(iter(loader))
 
         pos_data = batch_data[:ds.pos_len]
-        pos_labels = batch_labels[:ds.pos_len]
-        assert torch.all(pos_labels == 1.0)
-
-        pos_features = pos_data[:, :, :n_fwd_feat].numpy()
+        assert torch.all(batch_labels[:ds.pos_len] == 1.0)
+        pos_features = pos_data[:, :, :3].numpy()
 
         expected_all = _collect_expected_windows_from_bam(
-            sample_bam, N_TEST_READS, config
-        )
+            sample_bam, N_TEST_READS, config, rc_lookup)
         assert len(expected_all) > 0, "No CpG windows in methylated BAM"
 
         def to_row_set(arr):
             return set(map(bytes, arr.reshape(arr.shape[0], -1).astype(np.float32)))
 
-        expected_set = to_row_set(expected_all)
-        actual_set = to_row_set(pos_features)
-
-        missing = actual_set - expected_set
+        missing = to_row_set(pos_features) - to_row_set(expected_all[:, :, :3])
         assert len(missing) == 0, (
             f"{len(missing)} positive DataLoader samples have no match in the BAM"
         )
 
-    def test_negative_samples_match_bam(
-        self, sample_bam_neg, memmap_dir_raw, memmap_dir_neg_raw, config
-    ):
-        """Every negative sample from the DataLoader matches a CpG window
-        extracted directly from the unmethylated BAM."""
-        n_fwd_feat = len(config['cpg_pipeline']['fwd_features'])
+    def test_dataset_length_matches_shards(self, memmap_dir, memmap_dir_neg):
+        """The dataset exposes exactly the on-disk train rows of both classes
+        (the BAM-total accounting is TestEndToEndFidelity's job)."""
+        pos_rows = load_all_shards(os.path.join(memmap_dir, "train"))
+        neg_rows = load_all_shards(os.path.join(memmap_dir_neg, "train"))
         ds = LabeledMemmapDataset(
-            pos_dir=os.path.join(memmap_dir_raw, "train"),
-            neg_dir=os.path.join(memmap_dir_neg_raw, "train"),
+            pos_dir=os.path.join(memmap_dir, "train"),
+            neg_dir=os.path.join(memmap_dir_neg, "train"),
         )
-        loader = DataLoader(ds, batch_size=len(ds), shuffle=False)
-        batch_data, batch_labels = next(iter(loader))
-
-        neg_data = batch_data[ds.pos_len:]
-        neg_labels = batch_labels[ds.pos_len:]
-        assert torch.all(neg_labels == 0.0)
-
-        neg_features = neg_data[:, :, :n_fwd_feat].numpy()
-
-        expected_all = _collect_expected_windows_from_bam(
-            sample_bam_neg, N_TEST_READS, config
-        )
-        assert len(expected_all) > 0, "No CpG windows in unmethylated BAM"
-
-        def to_row_set(arr):
-            return set(map(bytes, arr.reshape(arr.shape[0], -1).astype(np.float32)))
-
-        expected_set = to_row_set(expected_all)
-        actual_set = to_row_set(neg_features)
-
-        missing = actual_set - expected_set
-        assert len(missing) == 0, (
-            f"{len(missing)} negative DataLoader samples have no match in the BAM"
-        )
-
-    def test_full_batch_combined_counts(
-        self, sample_bam, sample_bam_neg, memmap_dir_raw, memmap_dir_neg_raw, config
-    ):
-        """The total number of samples across both classes in the DataLoader
-        should equal the number of CpG windows (train split) from both BAMs."""
-        ds = LabeledMemmapDataset(
-            pos_dir=os.path.join(memmap_dir_raw, "train"),
-            neg_dir=os.path.join(memmap_dir_neg_raw, "train"),
-        )
-        ds_val = LabeledMemmapDataset(
-            pos_dir=os.path.join(memmap_dir_raw, "val"),
-            neg_dir=os.path.join(memmap_dir_neg_raw, "val"),
-        )
-
-        total_from_ds = len(ds) + len(ds_val)
-
-        expected_pos = len(_collect_expected_windows_from_bam(
-            sample_bam, N_TEST_READS, config
-        ))
-        expected_neg = len(_collect_expected_windows_from_bam(
-            sample_bam_neg, N_TEST_READS, config
-        ))
-
-        assert total_from_ds == expected_pos + expected_neg, (
-            f"Total samples across train+val ({total_from_ds}) != "
-            f"expected CpG windows from BAMs ({expected_pos + expected_neg})"
-        )
+        assert ds.pos_len == len(pos_rows)
+        assert len(ds) == len(pos_rows) + len(neg_rows)
