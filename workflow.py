@@ -289,6 +289,13 @@ def resolve_init(init_spec, arch_name):
     return path, path, None
 
 
+def combo_out_dir(exp_dir, init_name, arch_name, train_size):
+    """One combo's run dir. The single definition, shared by register_finetune
+    (declared outputs) and register_analysis (declared inputs): gwf edges form
+    on byte-identical paths, so the join must not be duplicated."""
+    return os.path.join(exp_dir, init_name, arch_name, f'n{train_size}')
+
+
 def register_finetune(config_path):
     """Register one fine-tune target per (arch, init, train_size).
 
@@ -305,6 +312,10 @@ def register_finetune(config_path):
     exp_dir = os.path.dirname(config_path)
     exp_name = os.path.basename(exp_dir)
     resources = config.get('resources', {})
+    # Memmap roots (the data targets' declared outputs); train + val2 subdirs
+    # hang off these. Declared explicitly so the data -> finetune edge forms.
+    data_inputs = [os.path.dirname(config['pos_data_train']),
+                   os.path.dirname(config['neg_data_train'])]
 
     needs_reprobe = {}
     for arch_name in config['architectures']:
@@ -314,7 +325,7 @@ def register_finetune(config_path):
                 needs_reprobe[ssl_dir] = config
 
             for train_size in config['train_sizes']:
-                out_dir = os.path.join(exp_dir, init_name, arch_name, f'n{train_size}')
+                out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size)
                 gwf.target_from_template(
                     name=f'ft_{exp_name}_{init_name}_{arch_name}_n{train_size}',
                     template=templates.finetune_combo(
@@ -327,6 +338,7 @@ def register_finetune(config_path):
                         out_dir=out_dir,
                         resources=resources,
                         group='finetune',
+                        data_inputs=data_inputs,
                     ),
                 )
     return needs_reprobe
@@ -349,6 +361,59 @@ def register_reprobe(ssl_dir, config):
             neg_val1=config['neg_data_val1'],
             resources=config.get('resources', {}),
             group='finetune',
+        ),
+    )
+
+
+def register_analysis(config_path):
+    """Register the analysis half for one fine-tune experiment: one predict
+    target per combo (val3 + own-training-subset dumps) and one ft_eval
+    evaluate target for the experiment's held-out val3 inter-SSL CSV.
+
+    Mirrors register_finetune's grid walk. Predict inputs name each combo's
+    best_ckpt.pt via the shared combo_out_dir join, so the finetune -> predict
+    edges form structurally. Legacy s53/54 prediction dumps stay ad-hoc
+    predict.py runs, not targets.
+    """
+    config_path = os.path.abspath(config_path)
+    with open(config_path) as fh:
+        config = yaml.safe_load(fh)
+
+    exp_dir = os.path.dirname(config_path)
+    exp_name = os.path.basename(exp_dir)
+    # The memmap roots (the data targets' declared outputs); the split subdirs
+    # hang off these in the specs.
+    pos_root = os.path.dirname(config['pos_data_train'])
+    neg_root = os.path.dirname(config['neg_data_train'])
+
+    combo_files = []
+    for arch_name in config['architectures']:
+        for init_name in config['inits']:
+            for train_size in config['train_sizes']:
+                out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size)
+                combo_files += [os.path.join(out_dir, 'results.csv'),
+                                os.path.join(out_dir, 'best_ckpt.pt')]
+                gwf.target_from_template(
+                    name=f'pred_{exp_name}_{init_name}_{arch_name}_n{train_size}',
+                    template=templates.predict_combo(
+                        out_dir=out_dir,
+                        pos_root=pos_root,
+                        neg_root=neg_root,
+                        train_size=train_size,
+                        group='analysis',
+                        data_inputs=[pos_root, neg_root],
+                    ),
+                )
+
+    gwf.target_from_template(
+        name=f'fteval_{exp_name}',
+        template=templates.ft_evaluate(
+            exp_dir=exp_dir,
+            combo_files=combo_files,
+            pos_root=pos_root,
+            neg_root=neg_root,
+            group='analysis',
+            data_inputs=[pos_root, neg_root],
         ),
     )
 
@@ -383,6 +448,10 @@ for _cfg in FINETUNE_EXPERIMENTS:
 
 for _ssl_dir, _ssl_cfg in _needs_reprobe.items():
     register_reprobe(_ssl_dir, _ssl_cfg)
+
+# Analysis half: prediction dumps + the held-out val3 eval, per experiment.
+for _cfg in FINETUNE_EXPERIMENTS:
+    register_analysis(templates.abs_path(_cfg))
 
 for _cfg in SSL_EXPERIMENTS:
     register_ssl(templates.abs_path(_cfg))

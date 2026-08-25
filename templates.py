@@ -461,7 +461,7 @@ python -m scripts.ft_eval reprobe \\
 
 
 def finetune_combo(config_path, arch_name, init_name, ckpt_arg, ckpt_input,
-                   train_size, out_dir, resources, *, group):
+                   train_size, out_dir, resources, *, group, data_inputs=()):
     """One single-GPU fine-tune run: one (arch, init, train_size) combo.
 
     For `auto_best` inits, `ckpt_input` is the SSL dir's probe_history_val1.csv,
@@ -469,8 +469,14 @@ def finetune_combo(config_path, arch_name, init_name, ckpt_arg, ckpt_input,
     resolved at RUN time from the `auto_best:<dir>` token, i.e. after reprobe has
     written the fresh curve -- so the SSL ArgMax is part of the DAG, not a manual
     prerequisite.
+
+    `data_inputs` declares the memmap ROOT dirs the run reads (train + val2 live
+    under them). Roots, not split subdirs: only the roots are data targets'
+    declared outputs, so only they form the DAG edge. The reprobe template
+    deliberately declares no such inputs (its CSVs predate the 2026-08-14
+    rebuild by design); do not share this parameter's wiring with it.
     """
-    inputs = [ckpt_input] if ckpt_input else []
+    inputs = ([ckpt_input] if ckpt_input else []) + list(data_inputs)
     outputs = [os.path.join(out_dir, 'best_ckpt.pt'), os.path.join(out_dir, 'results.csv')]
     spec = f"""
 {venv_prelude()}
@@ -523,16 +529,79 @@ touch {sentinel}
 
 
 ############################# ANALYSIS #########################################
-#
-# Reserved for the report-generation half of the DAG, currently run by hand:
-#
-#   ft_eval evaluate   scripts/ft_eval.py, held-out val3 inter-SSL eval. Consumes
-#                      each fine-tune target's results.csv + best_ckpt.pt and
-#                      emits inter_ssl_eval.csv. Blocked on confirming the val3
-#                      memmaps are present on GenomeDK (docs/status.md).
-#   analyze            report/finetune_analysis/analyze.py, CSV -> tables/figures.
-#                      Pure CPU, no model loading; consumes the eval CSVs.
-#
-# Wiring these as targets (group 'analysis') makes `gwf run -g analysis`
-# regenerate every number in the report from the checkpoints. Deliberately left
-# out of the workflow consolidation so that change is separately reviewable.
+# The report-generation half of the DAG: per-combo prediction dumps and the
+# held-out val3 inter-SSL eval, both single-GPU forward passes. They ride the
+# gpu-short L40S queue for the same reason as partition_reprobe_test_1: they
+# underuse a GPU and should not occupy an H200; gpu-short schedules immediately
+# but caps walltime at its 2h partition limit.
+# report/finetune_analysis/analyze.py stays a by-hand CPU step: it consumes the
+# CSVs these targets produce, not the checkpoints.
+
+# gpu-short partition walltime cap (sinfo TIMELIMIT 2:00:00, checked 2026-08-24).
+ANALYSIS_WALLTIME = '02:00:00'
+
+
+def predict_combo(out_dir, pos_root, neg_root, train_size, *, group,
+                  data_inputs=()):
+    """Per-window prediction dumps for one fine-tuned combo.
+
+    Two `scripts.predict` runs against the combo's best_ckpt.pt: val3 capped at
+    200k rows, and the run's own training subset (train_size capped at 200k, so
+    the 8M runs dump a prefix of their training rows). The input path is built
+    with the same `combo_out_dir` join as the finetune target's declared output
+    (workflow.py), which is what forms the finetune -> predict edge.
+
+    `data_inputs` declares the memmap ROOT dirs this target reads (the data
+    targets' declared outputs); the split subdirs are no target's output and
+    would leave the edge silently unformed.
+    """
+    ckpt = os.path.join(out_dir, 'best_ckpt.pt')
+    preds_val3 = os.path.join(out_dir, 'preds_val3.parquet')
+    preds_train = os.path.join(out_dir, 'preds_train.parquet')
+    train_limit = min(train_size, 200_000)
+    inputs = [ckpt] + list(data_inputs)
+    outputs = [preds_val3, preds_train]
+    options = gpu_options({'walltime': ANALYSIS_WALLTIME, 'partition': 'gpu-short'})
+    spec = f"""
+{venv_prelude()}
+python -m scripts.predict \\
+    --checkpoint {ckpt} \\
+    --pos-data {os.path.join(pos_root, 'val3')} \\
+    --neg-data {os.path.join(neg_root, 'val3')} \\
+    --split-name val3 --limit 200000 \\
+    --out {preds_val3}
+python -m scripts.predict \\
+    --checkpoint {ckpt} \\
+    --pos-data {os.path.join(pos_root, 'train')} \\
+    --neg-data {os.path.join(neg_root, 'train')} \\
+    --split-name train --limit {train_limit} \\
+    --out {preds_train}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options=options,
+                           spec=spec, group=group)
+
+
+def ft_evaluate(exp_dir, combo_files, pos_root, neg_root, *, group,
+                data_inputs=()):
+    """Held-out val3 inter-SSL eval for one fine-tune experiment.
+
+    `ft_eval evaluate` picks each (init, arch, size)'s best results.csv row,
+    loads the matching best_ckpt.pt, scores it on val3, and writes
+    <exp_dir>/inter_ssl_eval.csv. `combo_files` is every combo's declared
+    results.csv + best_ckpt.pt, so this target runs after the whole sweep.
+    `data_inputs` as in predict_combo.
+    """
+    out_csv = os.path.join(exp_dir, 'inter_ssl_eval.csv')
+    inputs = list(combo_files) + list(data_inputs)
+    outputs = [out_csv]
+    options = gpu_options({'walltime': ANALYSIS_WALLTIME, 'partition': 'gpu-short'})
+    spec = f"""
+{venv_prelude()}
+python -m scripts.ft_eval evaluate \\
+    --ft_exp_dir {exp_dir} \\
+    --pos_data_test {os.path.join(pos_root, 'val3')} \\
+    --neg_data_test {os.path.join(neg_root, 'val3')} \\
+    --out {out_csv}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options=options,
+                           spec=spec, group=group)

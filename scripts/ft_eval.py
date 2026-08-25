@@ -11,11 +11,13 @@ exp_dir. The auto-prefer logic in `scripts.utils.select_best_ssl_checkpoint`
 picks it up downstream so `ds_grid_v3.py:421`'s `auto_best` resolution uses the
 val1 winner.
 
-`evaluate` walks one FT experiment dir
-(`<ft_exp_dir>/<recipe>/<init>/<arch>/n<size>/results.csv`), selects the recipe
-with max val_accuracy per (init, arch, size), loads the corresponding
-`best_ckpt.pt`, runs a single forward pass over val3, and emits
-`inter_ssl_eval.csv` with test_top1/auroc/auprc/f1/loss per artifact.
+`evaluate` walks one FT experiment dir, handling both run layouts (legacy
+`<ft_exp_dir>/<recipe>/<init>/<arch>/n<size>/results.csv` and finetune.py's
+flat `<ft_exp_dir>/<init>/<arch>/n<size>/results.csv`, recorded as
+recipe='flat'), selects the best row per (init, arch, size) on val_accuracy,
+loads the corresponding `best_ckpt.pt` (either checkpoint generation, via
+scripts.utils.load_classifier), runs a single forward pass over val3, and
+emits `inter_ssl_eval.csv` with test_top1/auroc/auprc/f1/loss per artifact.
 
 Orchestration (submit reprobe → wait → submit FT → wait → submit evaluate, with
 Slurm `--dependency=afterok` chaining) is deliberately NOT in this file — it's
@@ -49,7 +51,7 @@ if str(_ROOT) not in sys.path:
 from smrt_foundation.dataset import LabeledMemmapDataset
 from smrt_foundation.model import SmrtEncoder, SmrtEncoderSmallRF
 from smrt_foundation.normalization import KineticsNorm
-from scripts.ds_grid_v3 import _build_model
+from scripts.utils.load_classifier import load_classifier_ckpt, load_norm
 
 DEFAULT_POS_TRAIN = 'data/01_processed/val_sets/cpg_pos_v2.memmap/train'
 DEFAULT_NEG_TRAIN = 'data/01_processed/val_sets/cpg_neg_v2.memmap/train'
@@ -87,15 +89,6 @@ def _build_encoder(ssl_cfg: dict, cnn_variant: str) -> nn.Module:
     return SmrtEncoder(**common)
 
 
-def _load_norm(ckpt: dict) -> KineticsNorm:
-    """Restore KineticsNorm; tolerate older unprefixed key formats."""
-    try:
-        return KineticsNorm.load_stats(ckpt)
-    except AssertionError:
-        # Pre-2026-04 ssl_58 format used unprefixed 'means' / 'stds'.
-        return KineticsNorm.from_stats(ckpt['means'], ckpt['stds'])
-
-
 def _load_encoder_from_ckpt(ckpt_path: Path) -> tuple[nn.Module, KineticsNorm]:
     ckpt = torch.load(ckpt_path, map_location='cpu', weights_only=False)
     ssl_cfg = ckpt['config']['smrt2vec']
@@ -104,7 +97,7 @@ def _load_encoder_from_ckpt(ckpt_path: Path) -> tuple[nn.Module, KineticsNorm]:
     enc_sd = {k: v for k, v in ckpt['encoder_state_dict'].items()
               if not (k == 'pe.pe' and v.shape != enc.pe.pe.shape)}
     enc.load_state_dict(enc_sd, strict=False)
-    return enc, _load_norm(ckpt)
+    return enc, load_norm(ckpt)
 
 
 def _train_probe(
@@ -259,35 +252,42 @@ def cmd_reprobe(args) -> None:
 # ---------- Subcommand: evaluate (B + C combined) ---------------------------
 
 def _collect_results(ft_exp_dir: Path, recipes: list[str]) -> pl.DataFrame:
-    """Walk every recipe/init/arch/n<size>/results.csv into a single DataFrame.
+    """Walk every results.csv under ft_exp_dir into a single DataFrame.
 
-    Path shape: ft_exp_dir / recipe / init_name / arch / n<size> / results.csv
+    Dispatches on path depth relative to ft_exp_dir:
+
+        5 parts  recipe / init / arch / n<size> / results.csv
+                 legacy ds_grid_v3 layout (supervised_53/54); kept only when
+                 the recipe is in `recipes`.
+        4 parts  init / arch / n<size> / results.csv
+                 finetune.py layout; recorded with recipe='flat'.
     """
     frames = []
-    for recipe in recipes:
-        recipe_dir = ft_exp_dir / recipe
-        if not recipe_dir.is_dir():
-            print(f"  skip {recipe}: not found", file=sys.stderr)
-            continue
-        for csv_path in recipe_dir.rglob('results.csv'):
-            rel = csv_path.relative_to(recipe_dir)
-            if len(rel.parts) != 4:
+    for csv_path in sorted(ft_exp_dir.rglob('results.csv')):
+        rel = csv_path.relative_to(ft_exp_dir)
+        if len(rel.parts) == 5:
+            recipe, init_name, arch, n_size, _ = rel.parts
+            if recipe not in recipes:
                 continue
+        elif len(rel.parts) == 4:
+            recipe = 'flat'
             init_name, arch, n_size, _ = rel.parts
-            if not n_size.startswith('n'):
-                continue
-            try:
-                size = int(n_size[1:])
-            except ValueError:
-                continue
-            df = pl.read_csv(csv_path).with_columns([
-                pl.lit(recipe).alias('recipe'),
-                pl.lit(init_name).alias('init_name'),
-                pl.lit(arch).alias('arch'),
-                pl.lit(size).alias('size'),
-                pl.lit(str(csv_path.parent / 'best_ckpt.pt')).alias('ckpt_path'),
-            ])
-            frames.append(df)
+        else:
+            continue
+        if not n_size.startswith('n'):
+            continue
+        try:
+            size = int(n_size[1:])
+        except ValueError:
+            continue
+        df = pl.read_csv(csv_path).with_columns([
+            pl.lit(recipe).alias('recipe'),
+            pl.lit(init_name).alias('init_name'),
+            pl.lit(arch).alias('arch'),
+            pl.lit(size).alias('size'),
+            pl.lit(str(csv_path.parent / 'best_ckpt.pt')).alias('ckpt_path'),
+        ])
+        frames.append(df)
     if not frames:
         sys.exit(f"No results.csv found under {ft_exp_dir} for recipes {recipes}")
     return pl.concat(frames, how='diagonal_relaxed')
@@ -344,14 +344,10 @@ def cmd_evaluate(args) -> None:
         if not ckpt_path.exists():
             print(f"  SKIP {ckpt_path}: file not found", file=sys.stderr)
             continue
-        ckpt = torch.load(ckpt_path, map_location='cpu', weights_only=False)
-        arch_cfg = ckpt['arch_cfg']
-        model = _build_model(arch_cfg)
-        model.load_state_dict(ckpt['model_state_dict'])
+        model, norm, _ = load_classifier_ckpt(ckpt_path)
         params = sum(p.numel() for p in model.parameters())
         print(f"  params={params:,}")
         model = model.to(device)
-        norm = KineticsNorm.load_stats(ckpt)
 
         ds = LabeledMemmapDataset(
             args.pos_data_test, args.neg_data_test,

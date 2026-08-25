@@ -522,6 +522,23 @@ Last run: 2026-08-24, 26 passed in 112s on GenomeDK (CPU, `.venv`).
 
 ---
 
+### `test_predict_eval.py`
+
+Covers the analysis step (Phase D): `scripts/predict.py`, `scripts/utils/load_classifier.py`, and the `ft_eval.py` results walker. The two checkpoint tests use real artifacts (the Phase C smoke checkpoint in `scratch/ft_smoke/` and a legacy supervised_53 d128 checkpoint) and skip when those are absent.
+
+| Class | Test | Verifies |
+|---|---|---|
+| `TestIdentityRoundTrip` | `test_round_trip[0/20/7]` | `predict.identity_columns`'s vectorised (label, shard, row, shard_file) mapping returns exactly the tensor `LabeledMemmapDataset.__getitem__` yields at that index, across limit settings including an odd split |
+|  | `test_balance_truncates_neg` | `balance=True` truncates the surplus negative shard before the limit arithmetic, as in training |
+| `TestCollectResults` | `test_both_layouts_collected` | `_collect_results` walks 5-level legacy (`recipe/init/arch/n<size>`) and 4-level finetune.py (`recipe='flat'`) layouts in one pass; other depths ignored |
+|  | `test_recipe_filter_only_hits_legacy_layout` | The recipes filter excludes legacy recipes but never the flat layout |
+| `TestLoadClassifierCkpt` | `test_finetune_arch_key` | `load_classifier_ckpt` rebuilds a finetune.py checkpoint (`arch` key): correct metadata, KineticsNorm restored, forward pass shape (B, 1) |
+|  | `test_legacy_arch_cfg_key` | Same for a legacy ds_grid_v3 checkpoint (`arch_cfg` key) via the lazy import |
+
+Last run: 2026-08-24, 8 passed in 92s on GenomeDK (CPU, `.venv`).
+
+---
+
 ### `test_legacy_leakage.py`
 
 Checks whether the legacy parquet train/test split leaks windows from the same reads across splits. Read-level overlap would inflate evaluation metrics because CpG sites on the same read share kinetics context. Requires legacy parquet files on disk; skips if not found.
