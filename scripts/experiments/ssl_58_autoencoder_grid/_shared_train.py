@@ -186,12 +186,22 @@ def linear_probe_eval(encoder, probe_config, config, accelerator, norm_fn):
 
     Center-latent pooling matches DirectClassifier convention and is shared
     across the entire SSL family (ssl_21 → ssl_57 → ssl_58).
+
+    The encoder is frozen for the whole probe, so center latents are
+    extracted in a single pass per split and the head is trained on the
+    cached embeddings. The pre-2026-08-25 version re-ran the encoder (and
+    re-read the probe sets from faststorage through a 2-worker loader) once
+    per head epoch; that made the probe dataloader-bound and was the main
+    idle-GPU component of the eval block (measured on job 59496809: ~110s
+    of a ~130s block, vs ~10s of encoder compute). Worst-case cache size is
+    2 x 500k x d_model fp32 = 4 GB at d1024, held on the GPU.
     """
     device = accelerator.device
     encoder.eval()
 
     pc = probe_config
     probe_limit = pc.get('ds_limit', 500000)
+    bs = pc.get('batch_size', 512)
 
     train_ds = LabeledMemmapDataset(
         config.get('probe_pos_train'), config.get('probe_neg_train'),
@@ -202,23 +212,35 @@ def linear_probe_eval(encoder, probe_config, config, accelerator, norm_fn):
         limit=probe_limit, norm_fn=norm_fn, balance=True
     )
 
-    train_dl = DataLoader(train_ds, batch_size=pc.get('batch_size', 512), shuffle=True, num_workers=2)
-    val_dl = DataLoader(val_ds, batch_size=pc.get('batch_size', 512), shuffle=False, num_workers=2)
+    def _extract_centers(ds):
+        # Sequential order; the head-training loop shuffles indices instead.
+        dl = DataLoader(ds, batch_size=bs, shuffle=False,
+                        num_workers=8, pin_memory=True)
+        centers, labels = [], []
+        with torch.no_grad():
+            for x, y in dl:
+                x = x.to(device, non_blocking=True)
+                c = encoder.forward(x)
+                centers.append(c[:, c.shape[1] // 2, :].float())
+                labels.append(y.to(device))
+        return torch.cat(centers), torch.cat(labels)
+
+    train_c, train_y = _extract_centers(train_ds)
+    val_c, val_y = _extract_centers(val_ds)
 
     d_model = encoder.d_model
     probe_head = nn.Linear(d_model, 1).to(device)
     probe_opt = torch.optim.Adam(probe_head.parameters(), lr=float(pc.get('lr', 3e-3)))
     criterion = nn.BCEWithLogitsLoss()
 
+    n_train = train_c.shape[0]
     for _ in range(pc.get('epochs', 3)):
         probe_head.train()
-        for x, y in train_dl:
-            x, y = x.to(device), y.to(device)
-            with torch.no_grad():
-                c = encoder.forward(x)
-                center = c[:, c.shape[1] // 2, :]
-            logits = probe_head(center).squeeze(-1)
-            loss = criterion(logits, y)
+        perm = torch.randperm(n_train, device=device)
+        for i in range(0, n_train, bs):
+            idx = perm[i:i + bs]
+            logits = probe_head(train_c[idx]).squeeze(-1)
+            loss = criterion(logits, train_y[idx])
             probe_opt.zero_grad()
             loss.backward()
             probe_opt.step()
@@ -227,19 +249,17 @@ def linear_probe_eval(encoder, probe_config, config, accelerator, norm_fn):
     acc_metric = BinaryAccuracy().to(device)
     auroc_metric = BinaryAUROC().to(device)
 
-    for x, y in val_dl:
-        x, y = x.to(device), y.to(device)
-        with torch.no_grad():
-            c = encoder.forward(x)
-            center = c[:, c.shape[1] // 2, :]
-            logits = probe_head(center).squeeze(-1)
-        acc_metric.update(logits > 0, y.long())
-        auroc_metric.update(logits, y.long())
+    with torch.no_grad():
+        for i in range(0, val_c.shape[0], bs):
+            logits = probe_head(val_c[i:i + bs]).squeeze(-1)
+            y = val_y[i:i + bs]
+            acc_metric.update(logits > 0, y.long())
+            auroc_metric.update(logits, y.long())
 
     top1 = acc_metric.compute().item()
     auroc = auroc_metric.compute().item()
 
-    del probe_head, probe_opt, train_ds, val_ds, train_dl, val_dl
+    del probe_head, probe_opt, train_ds, val_ds, train_c, train_y, val_c, val_y
     torch.cuda.empty_cache()
 
     return top1, auroc
@@ -588,6 +608,7 @@ def main():
     nonfinite_skip_count = 0
 
     def _save_latest(epoch_idx, step_in_epoch_count, global_step_count):
+        _t0 = time.perf_counter()
         progress_state.epoch = epoch_idx
         progress_state.step_in_epoch = step_in_epoch_count
         progress_state.global_step = global_step_count
@@ -597,7 +618,8 @@ def main():
                 yaml.dump(config, f)
             torch.save(ssl_norm.save_stats(), os.path.join(latest_dir, 'norm_stats.pt'))
             log(f"[resume] saved latest/ at global_step {global_step_count} "
-                f"(epoch {epoch_idx+1}, step_in_epoch {step_in_epoch_count}/{len(dl)})")
+                f"(epoch {epoch_idx+1}, step_in_epoch {step_in_epoch_count}/{len(dl)}) "
+                f"in {time.perf_counter() - _t0:.1f}s")
         accelerator.wait_for_everyone()
 
     def _save_milestone(step, epoch_idx, step_in_epoch_count):
@@ -871,10 +893,12 @@ def main():
                 unwrapped = accelerator.unwrap_model(model)
 
                 if tick_probe:
+                    _t_eval0 = time.perf_counter()
                     probe_top1, probe_auroc = linear_probe_eval(
                         unwrapped.encoder, config.get('probe', {}),
                         config, accelerator, ssl_norm,
                     )
+                    _t_probe_done = time.perf_counter()
                     if accelerator.is_main_process:
                         probe_history.append((global_step, probe_top1, probe_auroc))
                         accelerator.log({
@@ -934,7 +958,13 @@ def main():
                     #   # Use ckpt['means'] / ckpt['stds'] with KineticsNorm.
                     _log_eval_csv(global_step, probe_top1, probe_auroc, combined_metrics)
                     _log_pair_val_long(global_step, combined_metrics)
+                    _t_pair_done = time.perf_counter()
                     _save_milestone(global_step, epoch, step_in_epoch_done)
+                    _t_milestone_done = time.perf_counter()
+                    log(f"[eval] step {global_step} timings: "
+                        f"probe {_t_probe_done - _t_eval0:.1f}s | "
+                        f"pair_val {_t_pair_done - _t_probe_done:.1f}s | "
+                        f"milestone {_t_milestone_done - _t_pair_done:.1f}s")
 
                     accelerator.wait_for_everyone()
                     model.train()
