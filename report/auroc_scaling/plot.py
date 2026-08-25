@@ -12,7 +12,7 @@ y = AUROC, color = init, one facet per architecture. Sources:
                        drawn as open diamonds when the file exists
 
 Self-contained: plain python + polars + altair, no repo imports. Outputs
-(auroc_scaling.html / .png) are written beside this script.
+(auroc_scaling.svg / .png) are written beside this script.
 
   python report/auroc_scaling/plot.py [--s53-overlay]
 """
