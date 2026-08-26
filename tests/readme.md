@@ -431,6 +431,25 @@ Can also run standalone: `python tests/test_legacy_leakage.py [train_path] [test
 
 ---
 
+### `test_npy_to_m6a_memmap.py`
+
+End-to-end tests for the fiberseq m6A conversion (`scripts/npy_to_m6a_memmap.py`) and its reverse-translation audit (`scripts/audit_m6a_memmap.py`): synthetic fibertools-format source dir (one-hot + /255 kinetics, fibers grouped, forced center T, ~13% positive) &rarr; shards &rarr; `LabeledMemmapDataset` &rarr; DataLoader, with the audit mapping every shard row back to its source row and re-checking the encoding. The real-file smoke converts a 20k-row prefix of the actual Revio train dir and audits it against the source mmap as oracle; it skips when that data is absent.
+
+| Class | Verifies |
+|---|---|
+| `TestExtraction` | Tokens == argmax over the source one-hot per routed row; center token T at offset 15; converter raises on two-hot and non-T-center malformations |
+| `TestKinetics` | Shard kinetics == round(source * 255), float16-exact; /255 round-trips to the source domain exactly |
+| `TestPaddingGeometry` | Offsets 0-7 and 23-31: seq 0, kin 0, mask 1; mask 0 inside the window |
+| `TestPartitionAndShards` | partition.csv covers all fibers once and matches an independent re-derivation of fiber_permutation_v1; per-leaf row/label counts match the source; fiber assignments consistent across rows; schema.json fields in all leaves; shard shape/dtype/naming |
+| `TestRoundTripAudit` | Audit passes on a clean conversion (full scan and sampled); flipping one token, one kinetics value, or one mask bit each fails it under the right counter |
+| `TestDataLoaderIntegration` | `LabeledMemmapDataset` shapes and dir-derived labels; `KineticsNorm` fit leaves seq/mask untouched; DataLoader smoke |
+| `TestEmptyDirRaises` | `LabeledMemmapDataset` raises `FileNotFoundError` on a missing pos/neg shard dir (the loud-error hardening from docs/status.md to-do #4) |
+| `TestRealFileSmoke` | 20k-row prefix of `Revio.GM12878.244.ec.6_train_npy` converts and audits with zero mismatches |
+
+Last run: 2026-08-26, 25 passed in 35s on GenomeDK (CPU, `.venv`).
+
+---
+
 ## Adding new tests
 
 - Place new test modules in this directory, named `test_*.py`. They are automatically picked up by the gwf workflow &mdash; no changes to `workflow.py` needed.

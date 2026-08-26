@@ -142,7 +142,13 @@ class LabeledMemmapDataset(Dataset):
     def __init__(self, pos_dir, neg_dir, norm_fn=None, cache_size=100, limit=0, balance=True):
         self.pos_paths = sorted(glob.glob(os.path.join(os.path.expandvars(pos_dir), "*.npy")))
         self.neg_paths = sorted(glob.glob(os.path.join(os.path.expandvars(neg_dir), "*.npy")))
-        
+        # A wrong path must fail loudly: a silently empty dataset trains and
+        # evaluates on nothing and only surfaces at metric compute.
+        if not self.pos_paths:
+            raise FileNotFoundError(f"No .npy shards in pos_dir: {pos_dir}")
+        if not self.neg_paths:
+            raise FileNotFoundError(f"No .npy shards in neg_dir: {neg_dir}")
+
         def get_stats(p):
             if not p: return 0, 0
             sz = np.load(p[0], mmap_mode='r').shape[0]
