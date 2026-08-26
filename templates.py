@@ -346,6 +346,71 @@ python -m scripts.bam_to_labeled_memmap \
                            spec=spec, group=group)
 
 
+def npy_to_m6a_memmap_conversion(source_dir, output_root, config_path,
+                                 split_spec, chemistry, label_provenance,
+                                 context=32, shard_size=16384, seed=42,
+                                 *, group):
+    """Unpacked fibertools npy dir -> m6A labeled memmap (fiber-level split).
+
+    Sentinel: `<output_root>/partition.csv` is written last by the converter,
+    so its existence implies all shards + schema.json are on disk. The pos/neg
+    roots are declared as outputs too: they are byte-identical to the
+    `data_inputs` that register_finetune/register_analysis derive from an
+    experiment config's `pos_data_train`/`neg_data_train`, which is what forms
+    the data -> finetune DAG edges.
+
+    `--overwrite` is passed so a rerun after a partial failure replaces the
+    stale root instead of refusing.
+    """
+    inputs = {'features': os.path.join(source_dir, 'features.npy')}
+    outputs = {'partition': os.path.join(output_root, 'partition.csv'),
+               'pos_root': os.path.join(output_root, 'pos'),
+               'neg_root': os.path.join(output_root, 'neg')}
+
+    spec = f"""
+{conda_prelude()}
+
+python -m scripts.npy_to_m6a_memmap \
+    --input_path {source_dir} \
+    --output_path {output_root} \
+    --config_path {config_path} \
+    --context {context} \
+    --shard_size {shard_size} \
+    --seed {seed} \
+    --split_spec "{split_spec}" \
+    --chemistry {chemistry} \
+    --label_provenance "{label_provenance}" \
+    --overwrite
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
+                           spec=spec, group=group)
+
+
+def m6a_memmap_audit(memmap_root, source_dir, config_path, *, group):
+    """Reverse-translation audit of an m6A memmap against its source arrays.
+
+    Full scan (`--sample 0`): every shard row is mapped back to its source row
+    and the encoding is reversed and compared (tokens -> one-hot, kinetics ->
+    /255, padding geometry). Nonzero exit on any mismatch, so a failed audit
+    leaves the target failed and no audit_report.json behind.
+    """
+    inputs = {'partition': os.path.join(memmap_root, 'partition.csv'),
+              'features': os.path.join(source_dir, 'features.npy')}
+    outputs = {'report': os.path.join(memmap_root, 'audit_report.json')}
+
+    spec = f"""
+{conda_prelude()}
+
+python -m scripts.audit_m6a_memmap \
+    --memmap_root {memmap_root} \
+    --source_dir {source_dir} \
+    --config_path {config_path} \
+    --sample 0
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
+                           spec=spec, group=group)
+
+
 ############################# TRAINING #########################################
 
 def stage_cmd(stage, ssl_dataset):

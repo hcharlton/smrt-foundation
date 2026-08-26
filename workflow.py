@@ -132,6 +132,49 @@ CONFIG = {
             'seed': 42,
         },
     },
+    # Fiberseq m6A datasets (train-m6A-calling / Zenodo 7809229), converted
+    # from the unpacked npy dirs by `scripts/npy_to_m6a_memmap.py` under a
+    # fiber-level split, then verified row-for-row by the reverse-translation
+    # audit. Sources NOT converted, and why (all verified 2026-08-26, see
+    # docs/fiberseq_m6a_dataset.md):
+    #   - Revio *_val / *_semi_val: 100% of their fibers appear in Revio
+    #     train (row-level partition of the same molecules) -- leaky.
+    #   - PS00109_2_semi_train: pure 15% row-subsample of PS00109_2 with
+    #     identical labels -- redundant.
+    #   - PS00109_3_semi_val: independent window draw from the same cell-2
+    #     BAM as PS00109_3_val, identical labels on shared windows -- redundant.
+    #   - PS00243*: 3.2 chemistry, out of scope for the report.
+    #   - Revio_train_npy: byte-duplicate of Revio.GM12878.244.ec.6_train_npy.
+    'm6a_datasets': {
+        'm6a_2_2': {
+            'source': 'data/00_raw/labeled/m6a/PS00109_2_npy',
+            'output': 'data/01_processed/val_sets/m6a_2_2.memmap',
+            'split_spec': 'train:0.70,val1:0.10,val2:0.10,val3:0.10',
+            'chemistry': 'sequel_ii_2.2',
+            'label_provenance': ('ipdSummary GMM MM/ML tags, min_ml 200 presumed '
+                                 '(m6adata defaults); not semi-supervised-refined '
+                                 '(verified 2026-08-26)'),
+        },
+        # Different SMRT cell of the same 2.2 run: external test set.
+        'm6a_2_2_cell2': {
+            'source': 'data/00_raw/labeled/m6a/PS00109_3_val_npy',
+            'output': 'data/01_processed/val_sets/m6a_2_2_cell2.memmap',
+            'split_spec': 'test:1.0',
+            'chemistry': 'sequel_ii_2.2',
+            'label_provenance': ('ipdSummary GMM MM/ML tags, min_ml 200 presumed '
+                                 '(m6adata defaults); not semi-supervised-refined '
+                                 '(verified 2026-08-26)'),
+        },
+        'm6a_revio': {
+            'source': 'data/00_raw/labeled/m6a/Revio.GM12878.244.ec.6_train_npy',
+            'output': 'data/01_processed/val_sets/m6a_revio.memmap',
+            'split_spec': 'train:0.70,val1:0.10,val2:0.10,val3:0.10',
+            'chemistry': 'revio',
+            'label_provenance': ('ipdSummary GMM MM/ML tags, min_ml 244 / ec 6 '
+                                 '(encoded in source filename); not '
+                                 'semi-supervised-refined (verified 2026-08-26)'),
+        },
+    },
 }
 
 # Fine-tune sweeps. Each entry expands to one single-GPU target per
@@ -241,6 +284,33 @@ def register_dataset(name, data):
                 **CONFIG['ssl_pair_val'],
             ),
         )
+
+
+def register_m6a_dataset(name, data):
+    """Unpacked fibertools npy dir -> labeled memmap, plus its full-scan
+    reverse-translation audit. The audit's inputs name the conversion's
+    partition.csv sentinel, so the conversion -> audit edge forms."""
+    gwf.target_from_template(
+        name=name,
+        template=templates.npy_to_m6a_memmap_conversion(
+            source_dir=data['source'],
+            output_root=data['output'],
+            config_path=CONFIG['data_config'],
+            split_spec=data['split_spec'],
+            chemistry=data['chemistry'],
+            label_provenance=data['label_provenance'],
+            group='data',
+        ),
+    )
+    gwf.target_from_template(
+        name=f'{name}_audit',
+        template=templates.m6a_memmap_audit(
+            memmap_root=data['output'],
+            source_dir=data['source'],
+            config_path=CONFIG['data_config'],
+            group='data',
+        ),
+    )
 
 
 def register_tissue_dataset(name, data):
@@ -446,6 +516,9 @@ for _name, _data in CONFIG['datasets'].items():
 
 for _name, _data in CONFIG.get('tissue_datasets', {}).items():
     register_tissue_dataset(_name, _data)
+
+for _name, _data in CONFIG.get('m6a_datasets', {}).items():
+    register_m6a_dataset(_name, _data)
 
 # Fine-tune combos first; each experiment reports the encoders it needs reprobed.
 # setdefault dedups across experiments, first one wins.
