@@ -1,0 +1,59 @@
+{
+    "datasets": {
+        "m6a_2_2 (train cell)": {
+            "t95": 0.62742656,
+            "suspect_rates": [
+                {
+                    "split": "train",
+                    "n": 63837073,
+                    "n_pos": 8243025,
+                    "suspect_pos": 1727913,
+                    "suspect_neg": 293112,
+                    "suspect_pos_rate": 0.20962122521768403,
+                    "suspect_neg_rate": 0.0052723629695034975
+                },
+                {
+                    "split": "val1",
+                    "n": 9092512,
+                    "n_pos": 1169482,
+                    "suspect_pos": 246630,
+                    "suspect_neg": 41839,
+                    "suspect_pos_rate": 0.21088823940855866,
+                    "suspect_neg_rate": 0.00528068175937741
+                },
+                {
+                    "split": "val2",
+                    "n": 9116700,
+                    "n_pos": 1181429,
+                    "suspect_pos": 247639,
+                    "suspect_neg": 41338,
+                    "suspect_pos_rate": 0.20960971840034398,
+                    "suspect_neg_rate": 0.00520939990581292
+                },
+                {
+                    "split": "val3",
+                    "n": 9110848,
+                    "n_pos": 1176515,
+                    "suspect_pos": 247173,
+                    "suspect_neg": 41314,
+                    "suspect_pos_rate": 0.21008911913575262,
+                    "suspect_neg_rate": 0.005206990934209592
+                }
+            ]
+        },
+        "m6a_2_2_cell2 (external test)": {
+            "t95": 0.62742656,
+            "suspect_rates": [
+                {
+                    "split": "test",
+                    "n": 5027799,
+                    "n_pos": 647286,
+                    "suspect_pos": 145778,
+                    "suspect_neg": 22248,
+                    "suspect_pos_rate": 0.22521420206832837,
+                    "suspect_neg_rate": 0.005078857202341369
+                }
+            ]
+        }
+    }
+}

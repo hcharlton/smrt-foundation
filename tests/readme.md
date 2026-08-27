@@ -410,12 +410,14 @@ Covers the analysis step (Phase D): `scripts/predict.py`, `scripts/utils/load_cl
 |---|---|---|
 | `TestIdentityRoundTrip` | `test_round_trip[0/20/7]` | `predict.identity_columns`'s vectorised (label, shard, row, shard_file) mapping returns exactly the tensor `LabeledMemmapDataset.__getitem__` yields at that index, across limit settings including an odd split |
 |  | `test_balance_truncates_neg` | `balance=True` truncates the surplus negative shard before the limit arithmetic, as in training |
+|  | `test_no_balance_dumps_every_row` | `predict --no-balance` (the m6A natural-prevalence path): no truncation, class counts equal the leaf totals, and the (label, shard, row) identity mapping still addresses the right tensor |
 | `TestCollectResults` | `test_both_layouts_collected` | `_collect_results` walks 5-level legacy (`recipe/init/arch/n<size>`) and 4-level finetune.py (`recipe='flat'`) layouts in one pass; other depths ignored |
 |  | `test_recipe_filter_only_hits_legacy_layout` | The recipes filter excludes legacy recipes but never the flat layout |
 | `TestLoadClassifierCkpt` | `test_finetune_arch_key` | `load_classifier_ckpt` rebuilds a finetune.py checkpoint (`arch` key): correct metadata, KineticsNorm restored, forward pass shape (B, 1) |
 |  | `test_legacy_arch_cfg_key` | Same for a legacy ds_grid_v3 checkpoint (`arch_cfg` key) via the lazy import |
 
-Last run: 2026-08-24, 8 passed in 92s on GenomeDK (CPU, `.venv`).
+Last run: 2026-08-27, 9 passed on GenomeDK (CPU, `.venv`), together with
+test_npy_to_m6a_memmap (41 total, 48s).
 
 ---
 

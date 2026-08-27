@@ -198,6 +198,10 @@ CONFIG = {
 # arch x init x train_size combo, plus a shared reprobe target per SSL encoder.
 FINETUNE_EXPERIMENTS = [
     'scripts/experiments/finetune_example/config.yaml',
+    # m6A pilot (docs/fiberseq_m6a_dataset.md): d768_L8 x {random, ssl_58_best}
+    # x {10k, 100k, 8M}. Submit BY NAME - group sweeps would also submit the
+    # unrun 8M tier. Its d768 reprobe dir dedups against finetune_example's.
+    'scripts/experiments/m6a_pilot_2_2/config.yaml',
 ]
 
 # SSL pretraining runs. One multi-GPU accelerate target each.
@@ -491,6 +495,12 @@ def register_analysis(config_path):
     # hang off these in the specs.
     pos_root = os.path.dirname(config['pos_data_train'])
     neg_root = os.path.dirname(config['neg_data_train'])
+    # Optional per-experiment analysis knobs. natural_val3 switches the pred
+    # targets' val3 dump to full rows at natural prevalence (the m6A path,
+    # where AUPR must be commensurable with floor/reference numbers); absent
+    # or false leaves the CpG specs byte-identical.
+    analysis_cfg = config.get('analysis') or {}
+    natural_val3 = bool(analysis_cfg.get('natural_val3', False))
 
     combo_files = []
     for arch_name in config['architectures']:
@@ -508,6 +518,7 @@ def register_analysis(config_path):
                         train_size=train_size,
                         group='analysis',
                         data_inputs=[pos_root, neg_root],
+                        natural_val3=natural_val3,
                     ),
                 )
 

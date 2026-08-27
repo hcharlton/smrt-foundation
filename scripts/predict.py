@@ -19,6 +19,15 @@ The shard file basename is recorded too, so ids stay stable if shards are ever
 added. Read names do not survive into the memmaps; this is the finest stable
 identifier available.
 
+--no-balance skips the equal-shard-count truncation. Natural prevalence needs
+--limit 0 as well: a nonzero --limit is still split between the classes by
+the dataset's limit arithmetic, so the dump comes out ~50/50 regardless of
+balance (the script warns when the two are combined). This is the m6A
+evaluation path: AUPR is prevalence-dependent, so numbers meant to sit in one
+table with the center-IPD floor and the fibertools reference CNN must come
+from `--limit 0 --no-balance` dumps. The identity mapping is unchanged: it
+mirrors __getitem__ in either balance mode.
+
 Reproducing a run's training subset: subset selection in finetune.py is
 deterministic first-N per class (LabeledMemmapDataset with balance=True), so
 `--split-name train --limit <train_size>` on the training dirs re-selects
@@ -103,7 +112,14 @@ def main():
     ap.add_argument('--gpu', type=int, default=0, help='cuda device index; -1 for CPU')
     ap.add_argument('--no-features', action='store_true',
                     help='skip the per-window model-input columns (KB-scale dump)')
+    ap.add_argument('--no-balance', action='store_true',
+                    help='no shard-count truncation: dump at natural prevalence')
     args = ap.parse_args()
+
+    if args.no_balance and args.limit > 0:
+        print("WARNING: --no-balance with --limit > 0 still splits the limit "
+              "between classes (~50/50 dump); only --limit 0 is "
+              "natural-prevalence.")
 
     device = torch.device(f'cuda:{args.gpu}') if args.gpu >= 0 else torch.device('cpu')
     model, norm, meta = load_classifier_ckpt(args.checkpoint)
@@ -112,7 +128,8 @@ def main():
           f"train_size={meta.get('train_size')} step={meta.get('step')}")
 
     ds = LabeledMemmapDataset(args.pos_data, args.neg_data,
-                              limit=args.limit, norm_fn=norm, balance=True)
+                              limit=args.limit, norm_fn=norm,
+                              balance=not args.no_balance)
     print(f"split {args.split_name}: {len(ds):,} rows "
           f"({ds.pos_len:,} pos + {ds.neg_len:,} neg), limit={args.limit:,}")
 

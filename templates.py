@@ -641,14 +641,23 @@ ANALYSIS_WALLTIME = '02:00:00'
 
 
 def predict_combo(out_dir, pos_root, neg_root, train_size, *, group,
-                  data_inputs=()):
+                  data_inputs=(), val3_limit=200_000, natural_val3=False):
     """Per-window prediction dumps for one fine-tuned combo.
 
     Two `scripts.predict` runs against the combo's best_ckpt.pt: val3 capped at
-    200k rows, and the run's own training subset (train_size capped at 200k, so
-    the 8M runs dump a prefix of their training rows). The input path is built
-    with the same `combo_out_dir` join as the finetune target's declared output
-    (workflow.py), which is what forms the finetune -> predict edge.
+    `val3_limit` rows, and the run's own training subset (train_size capped at
+    200k, so the 8M runs dump a prefix of their training rows). The input path
+    is built with the same `combo_out_dir` join as the finetune target's
+    declared output (workflow.py), which is what forms the finetune -> predict
+    edge.
+
+    `natural_val3` is the m6A evaluation path (docs/fiberseq_m6a_dataset.md):
+    the val3 dump becomes `--limit 0 --no-balance --no-features` - every val3
+    row at the natural class prevalence, feature columns dropped - so AUPR is
+    commensurable with the center-IPD floor and the fibertools reference CNN.
+    The train-subset dump stays balanced/limited either way: it reproduces the
+    training selection semantics. Defaults render the exact pre-existing spec
+    text, so the CpG targets are byte-identical to before these params existed.
 
     `data_inputs` declares the memmap ROOT dirs this target reads (the data
     targets' declared outputs); the split subdirs are no target's output and
@@ -658,6 +667,9 @@ def predict_combo(out_dir, pos_root, neg_root, train_size, *, group,
     preds_val3 = os.path.join(out_dir, 'preds_val3.parquet')
     preds_train = os.path.join(out_dir, 'preds_train.parquet')
     train_limit = min(train_size, 200_000)
+    if natural_val3:
+        val3_limit = 0
+    natural_flags = ' --no-balance --no-features' if natural_val3 else ''
     inputs = [ckpt] + list(data_inputs)
     outputs = [preds_val3, preds_train]
     options = gpu_options({'walltime': ANALYSIS_WALLTIME, 'partition': 'gpu-short'})
@@ -667,7 +679,7 @@ python -m scripts.predict \\
     --checkpoint {ckpt} \\
     --pos-data {os.path.join(pos_root, 'val3')} \\
     --neg-data {os.path.join(neg_root, 'val3')} \\
-    --split-name val3 --limit 200000 \\
+    --split-name val3 --limit {val3_limit}{natural_flags} \\
     --out {preds_val3}
 python -m scripts.predict \\
     --checkpoint {ckpt} \\

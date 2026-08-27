@@ -134,8 +134,13 @@ folder, run after the refscores land:
 - `report/m6a_reference_scores_dist/` -- per-class score distributions;
   t95 should cut a low-density region, not a shoulder.
 - `report/m6a_reference_line/` -- their CNN's AUROC/AUPR on our val2/val3 +
-  cell2 test vs the center-IPD floor: the reference line and the
-  overparameterization check for d128_L4 (449x their size).
+  cell2 test vs the center-IPD floor, both computed exactly per split at
+  natural prevalence (floor read straight from the shards): the reference
+  line and the overparameterization check for the pilot classifiers, which
+  dwarf their 2,737 parameters.
+- `report/m6a_pilot_vs_floor/` -- the pilot combos between those two lines:
+  AUPR/AUROC vs train size, discovery-driven over the experiment dir,
+  balanced dumps auto-excluded.
 
 Robustness re-eval (after Phase 3 preds land): join each combo's
 preds_val3.parquet with the sidecar on (shard, row), recompute AUROC/AUPR on
@@ -154,23 +159,56 @@ is a robustness check and not the primary metric.
 
 - shard_size 16384: at 12.9% positives, LabeledMemmapDataset balance=True
   (equal shard counts) lands within ~0.2% of 1:1 on train, ~1.4% on val splits.
-- Baseline experiment (Phase 3): `scripts/experiments/m6a_baseline_2_2`,
-  d128_L4 random init, n in {100k, 8M}; pred/fteval evaluate on m6A val3
-  automatically via register_analysis path derivation.
-- Manual cross-cell eval on the cell-2 test set:
+- Pilot experiment (Phase 3): `scripts/experiments/m6a_pilot_2_2` - d768_L8
+  (h12) x {random, ssl_58_best} x n {10k, 100k, 8M}. SSL checkpoints frozen
+  on the CpG val1 probe (auto_best, task-blind). pred/fteval targets land on
+  m6A val3 automatically via register_analysis path derivation; the config's
+  `analysis: {natural_val3: true}` makes the val3 dumps full-row,
+  natural-prevalence (`predict --limit 0 --no-balance --no-features`).
+  Extension is config-only; SUBMIT BY NAME (group sweeps also submit the
+  unrun 8M tier).
+
+```bash
+# cheap tier first (gpu-short; d768@10k is the CpG-headline delta point)
+gwf run ft_m6a_pilot_2_2_random_d768_L8_n10000 ft_m6a_pilot_2_2_ssl_58_best_d768_L8_n10000 \
+        ft_m6a_pilot_2_2_random_d768_L8_n100000 ft_m6a_pilot_2_2_ssl_58_best_d768_L8_n100000
+# heavy tier when gpu-h200 clears
+gwf run ft_m6a_pilot_2_2_random_d768_L8_n8000000 ft_m6a_pilot_2_2_ssl_58_best_d768_L8_n8000000
+# per-combo natural-prevalence dumps as combos land, then the figure
+gwf run pred_m6a_pilot_2_2_random_d768_L8_n10000   # ... one per finished combo
+python report/m6a_pilot_vs_floor/plot.py
+```
+
+## Metrics (pre-registered 2026-08-27, methodology.md)
+
+- Primary: AUPR at natural 12.9% prevalence on FULL val3. Secondary: AUROC
+  (expected ~0.98-0.99 everywhere; never the headline).
+- One table = one row set and prevalence: floor, reference CNN, and combos
+  are all full-split natural-prevalence. fteval's balanced test_auprc never
+  enters the table.
+- A combo counts only where it clears the per-split floor; report position
+  in the floor -> reference window and the SSL-random gap per n.
+- Measured window on val3 (report/m6a_reference_line): floor -> their CNN
+  in AUPR, exact per split, natural prevalence.
+- Manual cross-cell eval on the cell-2 test set (natural prevalence):
 
 ```bash
 python -m scripts.predict \
     --pos-data data/01_processed/val_sets/m6a_2_2_cell2.memmap/pos/test \
     --neg-data data/01_processed/val_sets/m6a_2_2_cell2.memmap/neg/test \
-    --ckpt <combo>/best_ckpt.pt --out <combo>/preds_cell2_test.parquet
+    --split-name test --limit 0 --no-balance --no-features \
+    --checkpoint <combo>/best_ckpt.pt --out <combo>/preds_cell2_test.parquet
 ```
 
 ## Caveats for the report
 
-- Label noise: ~82% of 2.2 label-positives are confirmable at 95% estimated
-  precision by their converged model; expect a ceiling well below 1.0 and do
-  not compare absolute numbers to their (fiber-leaky) 0.9996 AUPR.
+- Label noise (measured 2026-08-27, report/m6a_label_noise): 79% of 2.2
+  label-positives are confirmable at t95 (suspect positives ~21.0% on every
+  split, split-invariant; ~22.5% on cell2; suspect negatives ~0.5%). Above
+  the ~10-18% band their iteration curves implied, but split-invariance plus
+  the byte-exact audits point at label noise, not conversion error. Expect a
+  ceiling well below 1.0 and do not compare absolute numbers to their
+  (fiber-leaky) 0.9996 AUPR.
 - The floor and the sequence shortcut mean a large share of any model's score
   is center IPD plus chromatin composition; the benchmark's discriminative
   range is the ~10 AUPR points above the floor.

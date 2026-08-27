@@ -82,6 +82,27 @@ class TestIdentityRoundTrip:
         assert len(ds) == 2 * 2 * SHARD_SZ
         assert shard.max() == 1
 
+    def test_no_balance_dumps_every_row(self, shard_dirs):
+        """predict --no-balance: no truncation, natural prevalence, ids valid.
+
+        The m6A natural-prevalence evaluation path (docs/fiberseq_m6a_dataset.md):
+        every row of both dirs survives, class counts equal the leaf totals, and
+        the (label, shard, row) mapping still addresses the right tensor."""
+        pos, neg = shard_dirs
+        ds = LabeledMemmapDataset(pos, neg, limit=0, balance=False)
+        label, shard, row, shard_file = identity_columns(ds)
+        assert len(ds) == (2 + 3) * SHARD_SZ
+        assert int((label == 1).sum()) == 2 * SHARD_SZ
+        assert int((label == 0).sum()) == 3 * SHARD_SZ
+        assert shard.max() == 2  # the third neg shard survives
+        for idx in range(len(ds)):
+            x, y = ds[idx]
+            src_dir = pos if label[idx] == 1 else neg
+            direct = np.load(os.path.join(src_dir, shard_file[idx]),
+                             mmap_mode='r')[row[idx]]
+            assert torch.equal(x, torch.from_numpy(np.array(direct)).float()), idx
+            assert y.item() == float(label[idx]), idx
+
 
 class TestCollectResults:
     """ft_eval._collect_results: both layouts in one walk."""
