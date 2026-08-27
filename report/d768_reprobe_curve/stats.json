@@ -1,0 +1,8 @@
+{
+    "milestones": 571,
+    "best_probe_top1": 0.713256,
+    "best_probe_top1_step": 3520000,
+    "best_probe_auroc": 0.791703,
+    "best_probe_auroc_step": 5290000,
+    "auto_best_step": 3520000
+}

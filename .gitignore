@@ -11,6 +11,8 @@ training_logs/
 *.sentinel
 *.csv
 *.jpg
+*.png
+*.svg
 *.tsv
 march2026update/
 notebooks/scratch.ipynb
