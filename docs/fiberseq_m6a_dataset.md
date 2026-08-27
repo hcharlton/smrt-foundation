@@ -108,6 +108,48 @@ for root in glob.glob('data/01_processed/val_sets/m6a_*.memmap'):
 PY
 ```
 
+## Reference scoring (Phase 2b)
+
+`scripts/score_m6a_reference.py` runs the shipped fibertools final 2.2 CNN
+(TorchScript, 2,737 params, `torch.jit.load`, no dependency on their package)
+over every SOURCE window and writes `<root>/reference_scores.parquet`:
+source_row, split, label, leaf, shard, shard_row, score. Routing re-derived
+via the converter's own helpers, so (split, label, shard, shard_row) joins
+against `predict.py` dumps on (split, label, shard, row). t95 = their min
+score with estimated precision >= 0.95 (semi_2_2_score_precision.tsv,
+t95 = 0.6274) is stored in the parquet metadata.
+
+```bash
+gwf run m6a_2_2_refscores m6a_2_2_cell2_refscores   # any time after conversions
+# manual: python -m scripts.score_m6a_reference --source_dir <npy dir> --memmap_root <root>
+```
+
+Model + table paths live in `CONFIG['m6a_datasets']` (both 2.2 roots share
+the 2.2 model; Revio's own model deferred). Analysis probes, one figure per
+folder, run after the refscores land:
+
+- `report/m6a_label_noise/` -- suspect rates per split at t95. Expected
+  ~10-18% suspect positives, <1% suspect negatives; deviations flag a
+  conversion or threshold problem.
+- `report/m6a_reference_scores_dist/` -- per-class score distributions;
+  t95 should cut a low-density region, not a shoulder.
+- `report/m6a_reference_line/` -- their CNN's AUROC/AUPR on our val2/val3 +
+  cell2 test vs the center-IPD floor: the reference line and the
+  overparameterization check for d128_L4 (449x their size).
+
+Robustness re-eval (after Phase 3 preds land): join each combo's
+preds_val3.parquet with the sidecar on (shard, row), recompute AUROC/AUPR on
+(a) all rows -- the primary, reported numbers -- and (b) the confirmed subset
+(suspect positives dropped).
+
+Decision rule: if orderings and gap signs hold on the confirmed subset, the
+noisy-label conclusions stand (one-line robustness statement in the report).
+If gaps flip or shrink beyond ~half, escalate to `m6a_2_2_clean.memmap`
+(distilled labels, separate provenance root, never mixed with the GMM-label
+roots) and rerun the baseline there. Caveat: confirmed-subset metrics are
+biased toward their CNN's decision function (circularity), which is why this
+is a robustness check and not the primary metric.
+
 ## Consumers
 
 - shard_size 16384: at 12.9% positives, LabeledMemmapDataset balance=True
@@ -132,6 +174,7 @@ python -m scripts.predict \
 - The floor and the sequence shortcut mean a large share of any model's score
   is center IPD plus chromatin composition; the benchmark's discriminative
   range is the ~10 AUPR points above the floor.
-- Phase 2b sensitivity plan (reference scoring with their shipped CNN,
-  confirmed-subset re-eval) is in the project plan; escalation path is a
-  separate distilled-label root, never mixed with these GMM-label roots.
+- The Phase 2b sensitivity machinery (reference scoring, confirmed-subset
+  re-eval, decision rule) is in the Reference scoring section above; the
+  escalation path is a separate distilled-label root, never mixed with these
+  GMM-label roots.

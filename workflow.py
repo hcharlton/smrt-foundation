@@ -145,6 +145,11 @@ CONFIG = {
     #     BAM as PS00109_3_val, identical labels on shared windows -- redundant.
     #   - PS00243*: 3.2 chemistry, out of scope for the report.
     #   - Revio_train_npy: byte-duplicate of Revio.GM12878.244.ec.6_train_npy.
+    # Entries with a `reference_model` also get a `<name>_refscores` target:
+    # every source window scored with the shipped fibertools final CNN
+    # (reference line + label-noise sensitivity, Phase 2b). The 2.2 datasets
+    # share the 2.2 model; Revio has its own shipped model, deferred until
+    # a Revio baseline needs it.
     'm6a_datasets': {
         'm6a_2_2': {
             'source': 'data/00_raw/labeled/m6a/PS00109_2_npy',
@@ -154,6 +159,12 @@ CONFIG = {
             'label_provenance': ('ipdSummary GMM MM/ML tags, min_ml 200 presumed '
                                  '(m6adata defaults); not semi-supervised-refined '
                                  '(verified 2026-08-26)'),
+            'reference_model': ('/faststorage/project/mutationalscanning/Workspaces/'
+                                'chcharlton/train-m6A-calling/paper_v1/models/'
+                                'm6A_2_2_semi_supervised_cnn.best.torch.pickle.pt'),
+            'reference_precision_table': ('/faststorage/project/mutationalscanning/'
+                                          'Workspaces/chcharlton/train-m6A-calling/'
+                                          'paper_v1/results/semi_2_2_score_precision.tsv'),
         },
         # Different SMRT cell of the same 2.2 run: external test set.
         'm6a_2_2_cell2': {
@@ -164,6 +175,12 @@ CONFIG = {
             'label_provenance': ('ipdSummary GMM MM/ML tags, min_ml 200 presumed '
                                  '(m6adata defaults); not semi-supervised-refined '
                                  '(verified 2026-08-26)'),
+            'reference_model': ('/faststorage/project/mutationalscanning/Workspaces/'
+                                'chcharlton/train-m6A-calling/paper_v1/models/'
+                                'm6A_2_2_semi_supervised_cnn.best.torch.pickle.pt'),
+            'reference_precision_table': ('/faststorage/project/mutationalscanning/'
+                                          'Workspaces/chcharlton/train-m6A-calling/'
+                                          'paper_v1/results/semi_2_2_score_precision.tsv'),
         },
         'm6a_revio': {
             'source': 'data/00_raw/labeled/m6a/Revio.GM12878.244.ec.6_train_npy',
@@ -311,6 +328,17 @@ def register_m6a_dataset(name, data):
             group='data',
         ),
     )
+    if 'reference_model' in data:
+        gwf.target_from_template(
+            name=f'{name}_refscores',
+            template=templates.m6a_reference_scores(
+                memmap_root=data['output'],
+                source_dir=data['source'],
+                model_pt=data['reference_model'],
+                precision_table=data['reference_precision_table'],
+                group='data',
+            ),
+        )
 
 
 def register_tissue_dataset(name, data):

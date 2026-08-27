@@ -34,6 +34,14 @@ from scripts.npy_to_m6a_memmap import (
     DEFAULT_SPLIT_SPEC,
 )
 from scripts.audit_m6a_memmap import run_audit
+from scripts.score_m6a_reference import (
+    DEFAULT_MODEL,
+    DEFAULT_PRECISION_TABLE,
+    build_score_frame,
+    load_reference_model,
+    read_t95,
+    score_source_rows,
+)
 from smrt_foundation.dataset import LabeledMemmapDataset
 from smrt_foundation.normalization import KineticsNorm
 
@@ -44,6 +52,8 @@ from smrt_foundation.normalization import KineticsNorm
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), '..', 'configs', 'data.yaml')
 REAL_NPY_DIR = os.path.join(os.path.dirname(__file__), '..', 'data', '00_raw',
                             'labeled', 'm6a', 'Revio.GM12878.244.ec.6_train_npy')
+REAL_2_2_NPY_DIR = os.path.join(os.path.dirname(__file__), '..', 'data', '00_raw',
+                                'labeled', 'm6a', 'PS00109_2_npy')
 
 CONTEXT = 32
 WINDOW = 15
@@ -415,3 +425,89 @@ class TestRealFileSmoke:
         report = run_audit(out, REAL_NPY_DIR, config, sample=0)
         assert report["ok"], report
         assert report["rows_checked"] == 20000
+
+
+# ---------------------------------------------------------------------------
+# Stage 8: reference-scorer sidecar mapping (synthetic fixture)
+# ---------------------------------------------------------------------------
+
+class TestReferenceMapping:
+
+    @pytest.fixture(scope="class")
+    def frame(self, converted, source):
+        """Sidecar frame with scores = source-row index, the gather oracle."""
+        scores = np.arange(N_ROWS, dtype=np.float32)
+        return build_score_frame(converted, source["dir"], scores)
+
+    def test_covers_every_source_row_once(self, frame):
+        assert frame.height == N_ROWS
+        np.testing.assert_array_equal(
+            np.sort(frame["source_row"].to_numpy()), np.arange(N_ROWS))
+
+    def test_score_gathered_by_source_row(self, frame):
+        """scores was arange, so the score column must equal source_row."""
+        np.testing.assert_array_equal(frame["score"].to_numpy(),
+                                      frame["source_row"].to_numpy())
+
+    def test_leaf_order_matches_audit_definition(self, frame, source, routing):
+        """Per leaf, source rows appear in leaf_source_indices order - the
+        same write-order contract run_audit maps shard rows back through."""
+        for is_pos, _, name, src_idx in iter_leaves(routing, source):
+            leaf = f"{'pos' if is_pos else 'neg'}/{name}"
+            got = frame.filter(pl.col("leaf") == leaf)
+            np.testing.assert_array_equal(got["source_row"].to_numpy(), src_idx)
+            assert (got["split"] == name).all()
+            assert (got["label"] == int(is_pos)).all()
+
+    def test_shard_coords_address_the_source_row(self, frame, converted, source):
+        """The shard file at (leaf, shard, shard_row) holds the conversion of
+        source_row: kinetics and tokens must match column for column."""
+        for (leaf,), group in frame.group_by("leaf"):
+            paths = sorted(glob.glob(os.path.join(
+                converted, leaf, "shard_*.npy")))
+            shards = [np.load(p) for p in paths]
+            rows = np.stack([shards[s][r] for s, r in
+                             zip(group["shard"], group["shard_row"])])
+            src = group["source_row"].to_numpy()
+            win = rows[:, WINDOW_OFFSET:WINDOW_OFFSET + WINDOW, :]
+            np.testing.assert_array_equal(win[:, :, 0], source["tokens"][src])
+            np.testing.assert_array_equal(win[:, :, 1], source["kin_ints"][src, 0, :])
+            np.testing.assert_array_equal(win[:, :, 2], source["kin_ints"][src, 1, :])
+
+    def test_raises_on_score_count_mismatch(self, converted, source):
+        with pytest.raises(ValueError, match="scores"):
+            build_score_frame(converted, source["dir"],
+                              np.zeros(N_ROWS - 1, dtype=np.float32))
+
+
+# ---------------------------------------------------------------------------
+# Stage 9: reference scorer on real files (skipped when absent)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.skipif(
+    not (os.path.exists(DEFAULT_MODEL) and os.path.isdir(REAL_2_2_NPY_DIR)),
+    reason="fibertools model or PS00109_2 npy dir not on this machine")
+class TestReferenceScorerReal:
+
+    def test_jit_load_and_score_2k(self):
+        """Their final 2.2 CNN scores matched-chemistry rows well above the
+        floor: probabilities in [0, 1] and a loose AUPR floor vs labels."""
+        from sklearn.metrics import average_precision_score
+        model = load_reference_model(DEFAULT_MODEL)
+        features = np.load(os.path.join(REAL_2_2_NPY_DIR, "features.npy"),
+                           mmap_mode="r")
+        labels = np.load(os.path.join(REAL_2_2_NPY_DIR, "labels.npy"),
+                         mmap_mode="r")[:2000]
+        scores = score_source_rows(model, features, 2000, batch=512)
+        assert scores.shape == (2000,)
+        assert scores.dtype == np.float32
+        assert np.isfinite(scores).all()
+        assert scores.min() >= 0.0 and scores.max() <= 1.0
+        assert average_precision_score(np.asarray(labels), scores) > 0.7
+
+    def test_read_t95(self):
+        t95 = read_t95(DEFAULT_PRECISION_TABLE)
+        assert 0.0 < t95 < 1.0
+        tbl = pl.read_csv(DEFAULT_PRECISION_TABLE, separator="\t")
+        at_t95 = tbl.filter(pl.col("cnn_score") == t95)["precision"]
+        assert (at_t95 >= 0.95).all()

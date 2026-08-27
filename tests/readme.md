@@ -433,7 +433,7 @@ Can also run standalone: `python tests/test_legacy_leakage.py [train_path] [test
 
 ### `test_npy_to_m6a_memmap.py`
 
-End-to-end tests for the fiberseq m6A conversion (`scripts/npy_to_m6a_memmap.py`) and its reverse-translation audit (`scripts/audit_m6a_memmap.py`): synthetic fibertools-format source dir (one-hot + /255 kinetics, fibers grouped, forced center T, ~13% positive) &rarr; shards &rarr; `LabeledMemmapDataset` &rarr; DataLoader, with the audit mapping every shard row back to its source row and re-checking the encoding. The real-file smoke converts a 20k-row prefix of the actual Revio train dir and audits it against the source mmap as oracle; it skips when that data is absent.
+End-to-end tests for the fiberseq m6A conversion (`scripts/npy_to_m6a_memmap.py`), its reverse-translation audit (`scripts/audit_m6a_memmap.py`), and the reference scorer (`scripts/score_m6a_reference.py`): synthetic fibertools-format source dir (one-hot + /255 kinetics, fibers grouped, forced center T, ~13% positive) &rarr; shards &rarr; `LabeledMemmapDataset` &rarr; DataLoader, with the audit mapping every shard row back to its source row and re-checking the encoding. The real-file smokes convert a 20k-row prefix of the actual Revio train dir (audited against the source mmap as oracle) and jit-load the shipped fibertools 2.2 CNN against PS00109_2 rows; both skip when their data is absent.
 
 | Class | Verifies |
 |---|---|
@@ -445,8 +445,10 @@ End-to-end tests for the fiberseq m6A conversion (`scripts/npy_to_m6a_memmap.py`
 | `TestDataLoaderIntegration` | `LabeledMemmapDataset` shapes and dir-derived labels; `KineticsNorm` fit leaves seq/mask untouched; DataLoader smoke |
 | `TestEmptyDirRaises` | `LabeledMemmapDataset` raises `FileNotFoundError` on a missing pos/neg shard dir (the loud-error hardening from docs/status.md to-do #4) |
 | `TestRealFileSmoke` | 20k-row prefix of `Revio.GM12878.244.ec.6_train_npy` converts and audits with zero mismatches |
+| `TestReferenceMapping` | `build_score_frame` covers every source row once, gathers scores by source row, orders each leaf exactly as `leaf_source_indices` (the audit's write-order contract), and its (leaf, shard, shard_row) coordinates address shard data that matches the source row column for column; raises on a score-count mismatch |
+| `TestReferenceScorerReal` | `torch.jit.load` of the shipped fibertools 2.2 CNN; 2k PS00109_2 rows score in [0, 1] with AUPR > 0.7 vs labels; t95 from their precision table is in (0, 1) with precision >= 0.95 at that score. Skips when the train-m6A-calling clone or PS00109_2 is absent |
 
-Last run: 2026-08-26, 25 passed in 35s on GenomeDK (CPU, `.venv`).
+Last run: 2026-08-27, 32 passed in 8s on GenomeDK (CPU, `.venv`).
 
 ---
 

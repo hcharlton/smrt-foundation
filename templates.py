@@ -386,6 +386,40 @@ python -m scripts.npy_to_m6a_memmap \
                            spec=spec, group=group)
 
 
+def m6a_reference_scores(memmap_root, source_dir, model_pt, precision_table,
+                         *, group):
+    """Score every m6A source window with the shipped fibertools CNN.
+
+    Streams the SOURCE features.npy through their TorchScript model (CPU;
+    2,737 params, IO-bound) and writes <memmap_root>/reference_scores.parquet:
+    one row per source window with its routed (leaf, shard, shard_row)
+    coordinates and the reference m6A probability. The sidecar is the
+    reference line for every m6A figure and the input to the label-noise
+    sensitivity analysis (report/m6a_label_noise). Blocks nothing downstream.
+
+    The partition.csv sentinel is the declared input, so this runs only after
+    the conversion has finalized the shards the row mapping addresses.
+    """
+    inputs = {'partition': os.path.join(memmap_root, 'partition.csv'),
+              'features': os.path.join(source_dir, 'features.npy'),
+              'model': model_pt}
+    outputs = {'scores': os.path.join(memmap_root, 'reference_scores.parquet')}
+
+    spec = f"""
+{conda_prelude()}
+
+python -m scripts.score_m6a_reference \
+    --source_dir {source_dir} \
+    --memmap_root {memmap_root} \
+    --model_pt {model_pt} \
+    --precision_table {precision_table} \
+    --batch 8192 \
+    --device cpu
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
+                           spec=spec, group=group)
+
+
 def m6a_memmap_audit(memmap_root, source_dir, config_path, *, group):
     """Reverse-translation audit of an m6A memmap against its source arrays.
 
