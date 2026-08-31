@@ -204,6 +204,13 @@ FINETUNE_EXPERIMENTS = [
     # sweeps pull stale targets. Its d768 reprobe dir dedups against
     # finetune_example's.
     'scripts/experiments/m6a_pilot_2_2/config.yaml',
+    # Frozen-encoder anchor for the low-n 5mC grid (d128 negative-transfer
+    # mechanism check, 2026-08-31): d128+d768, ssl init only, n {1k, 5k}.
+    # Its reprobe dirs dedup against finetune_example's.
+    'scripts/experiments/finetune_lown_frozen/config.yaml',
+    # Uniform-3e-4 low-n arm (LR-instability fix candidate, 2026-08-31):
+    # 4 archs x 2 inits x n {1k, 5k}, one factor changed vs finetune_example.
+    'scripts/experiments/finetune_lown_sane_lr/config.yaml',
 ]
 
 # SSL pretraining runs. One multi-GPU accelerate target each.

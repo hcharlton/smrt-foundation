@@ -1,0 +1,68 @@
+experiment_type: 'supervised'
+experiment_name: 'finetune_lown_frozen'
+run_message: >-
+  Frozen-encoder anchor for the low-n 5mC grid. Confirms the mechanism behind
+  the d128_L4 negative transfer at n {1k, 5k} (fteval 2026-08-31: -0.023/-0.022
+  val3 AUROC vs random init): a local frozen-feature logistic probe showed the
+  d128 SSL features BEAT random features on the same subsets (0.614/0.682 vs
+  0.578/0.636), so the standard unfrozen recipe, not feature quality, destroys
+  the advantage. This experiment reruns the exact pipeline with
+  freeze_encoder: true (linear-probe anchor, head only) at the two low-n sizes
+  for the failing arch (d128_L4) and the reference arch (d768_L8, where
+  unfrozen finetuning HELPS: 0.689 vs 0.664 frozen-probe at 1k). Expectation:
+  frozen d128@1k lands ~0.61, above both its unfrozen ssl result (0.560) and
+  the random baseline (0.583); frozen d768 lands below its unfrozen result.
+
+resources:
+  cores: 8
+  memory: 64gb
+  walltime: "02:00:00"
+  gpus: 1
+  partition: gpu-short
+
+pos_data_train: 'data/01_processed/val_sets/cpg_pos_v2.memmap/train'
+neg_data_train: 'data/01_processed/val_sets/cpg_neg_v2.memmap/train'
+pos_data_val1: 'data/01_processed/val_sets/cpg_pos_v2.memmap/val1'
+neg_data_val1: 'data/01_processed/val_sets/cpg_neg_v2.memmap/val1'
+pos_data_val: 'data/01_processed/val_sets/cpg_pos_v2.memmap/val2'
+neg_data_val: 'data/01_processed/val_sets/cpg_neg_v2.memmap/val2'
+
+# Only the failing arch and the reference arch; n_head matches pretraining.
+architectures:
+  d128_L4: { d_model: 128, n_layers: 4, n_head: 2 }
+  d768_L8: { d_model: 768, n_layers: 8, n_head: 12 }
+
+# ssl init only: the random-frozen control is covered by the local probe
+# (report/5mc_lown_frozen_probe) and adds nothing to the claim.
+inits:
+  ssl_58_best:
+    checkpoint: 'auto_best'
+    ssl_exp_dirs:
+      d128_L4:  'scripts/experiments/ssl_58_autoencoder_grid/size_d128_L4_long'
+      d768_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'
+
+train_sizes: [1000, 5000]
+
+# Verbatim finetune_example except freeze_encoder: head-only training makes
+# head_lr the operative LR; encoder_lr is inert.
+classifier:
+  context: 32
+  weight_decay: 0.02
+  pct_start: 0.1
+  batch_size: 512
+  max_lr: 3e-3
+  head_lr: 3e-3
+  encoder_lr: 3e-4
+  label_smoothing: 0.0
+  freeze_encoder: true
+  select_metric: accuracy
+
+scaling:
+  val_limit: 1000000
+  max_epochs: 20
+  min_steps: 100
+  max_steps: 400000
+  n_evals: 40
+  first_eval_step: 100
+  early_stop_patience: 8
+  early_stop_min_evals: 10

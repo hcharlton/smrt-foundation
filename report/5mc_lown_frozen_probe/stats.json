@@ -1,0 +1,122 @@
+{
+  "val_limit": 20000,
+  "seed": 42,
+  "ckpts": {
+    "d128_L4": "scripts/experiments/ssl_58_autoencoder_grid/size_d128_L4_long/checkpoints/step_2280000.pt",
+    "d768_L8": "scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long/checkpoints/step_3520000.pt"
+  },
+  "rows": [
+    {
+      "arch": "d128_L4",
+      "init_name": "random",
+      "size": 1000,
+      "encoder": "finetuned",
+      "auroc": 0.5829209685325623
+    },
+    {
+      "arch": "d128_L4",
+      "init_name": "random",
+      "size": 1000,
+      "encoder": "frozen",
+      "auroc": 0.5782518
+    },
+    {
+      "arch": "d128_L4",
+      "init_name": "ssl_58_best",
+      "size": 1000,
+      "encoder": "finetuned",
+      "auroc": 0.5595220327377319
+    },
+    {
+      "arch": "d128_L4",
+      "init_name": "ssl_58_best",
+      "size": 1000,
+      "encoder": "frozen",
+      "auroc": 0.6138684400000001
+    },
+    {
+      "arch": "d128_L4",
+      "init_name": "random",
+      "size": 5000,
+      "encoder": "finetuned",
+      "auroc": 0.6644834280014038
+    },
+    {
+      "arch": "d128_L4",
+      "init_name": "random",
+      "size": 5000,
+      "encoder": "frozen",
+      "auroc": 0.6355912
+    },
+    {
+      "arch": "d128_L4",
+      "init_name": "ssl_58_best",
+      "size": 5000,
+      "encoder": "finetuned",
+      "auroc": 0.6427178382873535
+    },
+    {
+      "arch": "d128_L4",
+      "init_name": "ssl_58_best",
+      "size": 5000,
+      "encoder": "frozen",
+      "auroc": 0.6823815
+    },
+    {
+      "arch": "d768_L8",
+      "init_name": "random",
+      "size": 1000,
+      "encoder": "finetuned",
+      "auroc": 0.5915009379386902
+    },
+    {
+      "arch": "d768_L8",
+      "init_name": "random",
+      "size": 1000,
+      "encoder": "frozen",
+      "auroc": 0.57093609
+    },
+    {
+      "arch": "d768_L8",
+      "init_name": "ssl_58_best",
+      "size": 1000,
+      "encoder": "finetuned",
+      "auroc": 0.6890652179718018
+    },
+    {
+      "arch": "d768_L8",
+      "init_name": "ssl_58_best",
+      "size": 1000,
+      "encoder": "frozen",
+      "auroc": 0.66424824
+    },
+    {
+      "arch": "d768_L8",
+      "init_name": "random",
+      "size": 5000,
+      "encoder": "finetuned",
+      "auroc": 0.6710653901100159
+    },
+    {
+      "arch": "d768_L8",
+      "init_name": "random",
+      "size": 5000,
+      "encoder": "frozen",
+      "auroc": 0.61990985
+    },
+    {
+      "arch": "d768_L8",
+      "init_name": "ssl_58_best",
+      "size": 5000,
+      "encoder": "finetuned",
+      "auroc": 0.7444936633110046
+    },
+    {
+      "arch": "d768_L8",
+      "init_name": "ssl_58_best",
+      "size": 5000,
+      "encoder": "frozen",
+      "auroc": 0.7128349199999999
+    }
+  ]
+}
