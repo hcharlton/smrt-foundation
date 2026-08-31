@@ -9,9 +9,11 @@ d128_L4 is 4 layers deep while the other archs are 8, so d_model is a size
 proxy, not a parameter count.
 
 Self-contained: plain python + polars + altair, no repo imports. Outputs
-(auroc_vs_model_size.svg / .png) are written beside this script.
+(5mc_auroc_vs_model_size_n<train-size>.svg / .png) are written beside this
+script; the size suffix keeps cross-sections at different train sizes from
+overwriting each other.
 
-  python report/model_size_scaling/plot.py [--train-size 10000] [--exp-dir DIR]
+  python report/5mc_model_size_scaling/plot.py [--train-size 10000] [--exp-dir DIR]
 """
 
 import argparse
@@ -113,7 +115,7 @@ def main():
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for ext in ('svg', 'png'):
-        out = args.out_dir / f'auroc_vs_model_size.{ext}'
+        out = args.out_dir / f'5mc_auroc_vs_model_size_n{args.train_size}.{ext}'
         chart.save(out)
         print(f'saved {out}')
 

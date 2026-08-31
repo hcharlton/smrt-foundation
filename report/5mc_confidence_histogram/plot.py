@@ -11,7 +11,7 @@ Self-contained: plain python + polars + altair, no repo imports. Feature list
 columns are never read (scan + select keeps IO to the small columns). Facet
 cells are downsampled to at most MAX_ROWS_PER_FACET rows, seeded.
 
-  python report/confidence_histogram/plot.py [--exp-dir DIR] [--out-dir DIR]
+  python report/5mc_confidence_histogram/plot.py [--exp-dir DIR] [--out-dir DIR]
 """
 
 import argparse

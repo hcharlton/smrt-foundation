@@ -12,9 +12,9 @@ y = AUROC, color = init, one facet per architecture. Sources:
                        drawn as open diamonds when the file exists
 
 Self-contained: plain python + polars + altair, no repo imports. Outputs
-(auroc_scaling.svg / .png) are written beside this script.
+(5mc_auroc_scaling.svg / .png) are written beside this script.
 
-  python report/auroc_scaling/plot.py [--s53-overlay]
+  python report/5mc_auroc_scaling/plot.py [--s53-overlay]
 """
 
 import argparse
@@ -133,8 +133,13 @@ def main():
         print(f'{src[0]}: {len(sub)} combos')
 
     line_sources = [s for s in df['source'].unique() if 'val2' in s]
+    # Explicit ticks at the observed sizes: the five-size ladder crowds the
+    # auto log ticks at facet width 210 (idiom from report/m6a_pilot_vs_floor).
+    sizes = sorted(df['size'].unique())
     base = alt.Chart(df).encode(
-        alt.X('size:Q').scale(type='log').title('labelled training examples'),
+        alt.X('size:Q').scale(type='log')
+           .axis(values=sizes, format='~s', labelAngle=-35)
+           .title('labelled training examples'),
         alt.Y('auroc:Q').scale(zero=False).title('AUROC'),
         alt.Color('init_name:N').title('init'),
     )
@@ -155,7 +160,7 @@ def main():
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for ext in ('svg', 'png'):
-        out = args.out_dir / f'auroc_scaling.{ext}'
+        out = args.out_dir / f'5mc_auroc_scaling.{ext}'
         chart.save(out)
         print(f'saved {out}')
 

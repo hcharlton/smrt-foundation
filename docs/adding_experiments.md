@@ -126,11 +126,14 @@ altair, no gwf, no shared helper modules, no repo imports; a path dict at the
 top of the file names the inputs. Downsample by default when reading
 prediction dumps (never load the feature list columns for histograms).
 
-Current folders: `report/auroc_scaling/` (headline AUROC vs train size,
-`--s53-overlay` for the legacy grid, val3 points from `inter_ssl_eval.csv`
-when present), `report/model_size_scaling/` (AUROC vs d_model at a fixed
-train size, random vs ssl_58_best) and `report/confidence_histogram/`
-(logit distributions by class from the `pred_*` parquet dumps).
+Folder names carry the benchmark: `5mc_*` for the CpG methylation grid,
+`m6a_*` for the fiberseq m6A task (renamed 2026-08-31; unprefixed names are
+pre-rename history). CpG folders: `report/5mc_auroc_scaling/` (headline
+AUROC vs train size, `--s53-overlay` for the legacy grid, val3 points from
+`inter_ssl_eval.csv` when present), `report/5mc_model_size_scaling/` (AUROC
+vs d_model at a fixed `--train-size`, size-suffixed outputs) and
+`report/5mc_confidence_histogram/` (logit distributions by class from the
+`pred_*` parquet dumps).
 
 ## Research record (required, per CLAUDE.md)
 
