@@ -199,8 +199,10 @@ CONFIG = {
 FINETUNE_EXPERIMENTS = [
     'scripts/experiments/finetune_example/config.yaml',
     # m6A pilot (docs/fiberseq_m6a_dataset.md): d768_L8 x {random, ssl_58_best}
-    # x {10k, 100k, 8M}. Submit BY NAME - group sweeps would also submit the
-    # unrun 8M tier. Its d768 reprobe dir dedups against finetune_example's.
+    # x {1k, 5k, 10k, 100k, 8M}. Both grids now share the five-size ladder
+    # (finetune_example low-n extension 2026-08-31). Submit BY NAME - group
+    # sweeps pull stale targets. Its d768 reprobe dir dedups against
+    # finetune_example's.
     'scripts/experiments/m6a_pilot_2_2/config.yaml',
 ]
 

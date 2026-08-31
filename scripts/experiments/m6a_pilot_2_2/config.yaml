@@ -65,8 +65,10 @@ inits:
 
 # 1k/5k added 2026-08-28 (post-hoc extension after the 10k/100k results, to
 # map the low-n regime where the SSL lift is largest). Caveats recorded in
-# the experiment log: n=1000 hits min_steps (100 steps, a SINGLE eval point,
-# so no checkpoint selection at that size), and first-N-per-class subsetting
+# the experiment log: n=1000 hits min_steps (100 total steps; correction
+# 2026-08-31: the geomspace schedule still gave 24 eval points per its
+# n1000 results.csv, so checkpoint selection DID operate - the original
+# "single eval point" note here was wrong), and first-N-per-class subsetting
 # over fiber-grouped shards makes the 1k subset ~10 fibers per class - the
 # same subset for both inits, so the paired comparison stands.
 train_sizes: [1000, 5000, 10000, 100000, 8000000]

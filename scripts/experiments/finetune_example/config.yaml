@@ -23,6 +23,8 @@ resources:
 # the n=8M runs that need the 12h allocation. Keys are train_sizes entries;
 # values shallow-override `resources` (workflow.py:register_finetune).
 resources_by_train_size:
+  1000:   { partition: gpu-short, walltime: "02:00:00" }
+  5000:   { partition: gpu-short, walltime: "02:00:00" }
   10000:  { partition: gpu-short, walltime: "02:00:00" }
   100000: { partition: gpu-short, walltime: "02:00:00" }
 
@@ -65,7 +67,15 @@ inits:
       d512_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d512_L8_long'
       d768_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'
 
-train_sizes: [10000, 100000, 8000000]
+# 1k/5k added 2026-08-31, mirroring the m6a_pilot_2_2 low-n extension
+# (a2a9836): map the regime below 10k where the SSL lift is largest.
+# Caveats: n=1000 hits min_steps (100 total steps at bs 512; the geomspace
+# schedule still yields ~24 dedup'd eval points, so checkpoint selection
+# operates - the m6A config's "single eval point" note was wrong, verified
+# against its n1000 results.csv). Subsets are first-N-per-class prefixes
+# over shard order (window-clustered draw, 500/2500 per class), identical
+# for both inits, so the paired comparison stands.
+train_sizes: [1000, 5000, 10000, 100000, 8000000]
 
 # Winning recipe from the supervised_54 ablation, now that finetune.py builds the
 # optimizer BEFORE torch.compile so the head/encoder split actually engages
