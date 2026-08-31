@@ -20,6 +20,8 @@ resources:
 # Small combos ride gpu-short (L40S, 2h cap, schedules immediately), exactly
 # as in finetune_example; the n=8M pair needs the gpu-h200 12h allocation.
 resources_by_train_size:
+  1000:   { partition: gpu-short, walltime: "02:00:00" }
+  5000:   { partition: gpu-short, walltime: "02:00:00" }
   10000:  { partition: gpu-short, walltime: "02:00:00" }
   100000: { partition: gpu-short, walltime: "02:00:00" }
 
@@ -61,7 +63,13 @@ inits:
       d512_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d512_L8_long'
       d768_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'
 
-train_sizes: [10000, 100000, 8000000]
+# 1k/5k added 2026-08-28 (post-hoc extension after the 10k/100k results, to
+# map the low-n regime where the SSL lift is largest). Caveats recorded in
+# the experiment log: n=1000 hits min_steps (100 steps, a SINGLE eval point,
+# so no checkpoint selection at that size), and first-N-per-class subsetting
+# over fiber-grouped shards makes the 1k subset ~10 fibers per class - the
+# same subset for both inits, so the paired comparison stands.
+train_sizes: [1000, 5000, 10000, 100000, 8000000]
 
 # Classifier and scaling blocks are verbatim finetune_example for cross-
 # benchmark comparability. select_metric stays accuracy on balanced val2.

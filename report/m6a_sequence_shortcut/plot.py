@@ -115,13 +115,13 @@ def main():
             })
     comp = pl.DataFrame(rows)
 
-    stats_text = (f"seq-only logistic (60 one-hot feats, fiber-disjoint split)\n"
+    stats_text = (f"seq-only logistic: 60 one-hot feats, fiber-disjoint split\n"
                   f"AUROC {auroc:.4f}   AUPR {aupr:.4f}\n"
                   f"train {int(train.sum()):,} rows / val {int(val.sum()):,} rows"
                   f"   val pos {y[val].mean():.1%}")
 
     diff_lines = alt.Chart(comp).mark_line(point=True).encode(
-        x=alt.X("offset:Q", title="offset from center T (their revcomp frame)",
+        x=alt.X("offset:Q", title="offset from center T",
                 axis=alt.Axis(values=list(range(-7, 8)))),
         y=alt.Y("diff:Q", title="P(base | m6A) - P(base | not m6A)"),
         color=alt.Color("base:N", title=None),
@@ -152,10 +152,7 @@ def main():
     chart = alt.hconcat(comp_panel, bar_panel).resolve_scale(
         color="independent").properties(
         title=alt.TitleParams(
-            "m6A sequence shortcut: what a model can score without kinetics",
-            subtitle=[f"PS00109_2, seeded sample (seed {SEED}), "
-                      f"{len(y):,} rows; negatives are nucleosome-interior A/T "
-                      "so composition differences are chromatin, not chemistry"],
+            "m6A sequence shortcut",
         )
     )
 

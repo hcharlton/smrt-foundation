@@ -68,7 +68,7 @@ def collect_best(exp_dir, source):
             .with_columns(
                 pl.lit(init_name).alias('init_name'),
                 pl.lit(arch).alias('arch'),
-                pl.lit(size).alias('size'),
+                pl.lit(size, dtype=pl.Int64).alias('size'),  # match the csv's Int64 for the val3 concat
             )
         )
     if not frames:
