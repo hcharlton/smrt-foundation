@@ -27,9 +27,13 @@ neg_data_val1: 'data/01_processed/val_sets/cpg_neg_v2.memmap/val1'
 pos_data_val: 'data/01_processed/val_sets/cpg_pos_v2.memmap/val2'
 neg_data_val: 'data/01_processed/val_sets/cpg_neg_v2.memmap/val2'
 
-# Only the failing arch and the reference arch; n_head matches pretraining.
+# 2026-08-31 initially d128 (failing) + d768 (reference); d256/d512 added
+# 2026-08-31 same day to complete the frozen-anchor line across all four
+# capacities for the headline model-size figure. n_head matches pretraining.
 architectures:
   d128_L4: { d_model: 128, n_layers: 4, n_head: 2 }
+  d256_L8: { d_model: 256, n_layers: 8, n_head: 4 }
+  d512_L8: { d_model: 512, n_layers: 8, n_head: 8 }
   d768_L8: { d_model: 768, n_layers: 8, n_head: 12 }
 
 # ssl init only: the random-frozen control is covered by the local probe
@@ -39,6 +43,8 @@ inits:
     checkpoint: 'auto_best'
     ssl_exp_dirs:
       d128_L4:  'scripts/experiments/ssl_58_autoencoder_grid/size_d128_L4_long'
+      d256_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d256_L8_long'
+      d512_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d512_L8_long'
       d768_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'
 
 train_sizes: [1000, 5000]

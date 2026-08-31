@@ -37,38 +37,39 @@ pre-extension rows reproduce the backup exactly):
   Random-init AUROC is arch-invariant at 1k (0.577-0.592).
 - d768@1k is the largest SSL lift on either benchmark; 10k/100k/8M rows
   unchanged (+0.079..+0.102 / +0.022..+0.046 / +0.002..+0.004).
-- d128_L4 NEGATIVE transfer at 1k/5k: NOT feature quality. Frozen-feature
-  probe on identical subsets (report/5mc_lown_frozen_probe): frozen-ssl
-  0.614/0.682 beats random-features 0.578/0.636 AND unfrozen-ssl
-  0.560/0.643. Mechanism nailed by scramble diagnostics
-  (report/5mc_finetune_feature_drift): pre->post probe at n=1k is
-  capacity-ordered, d128 0.619->0.566 (DAMAGED at 0.5% weight drift),
-  d256/d512 flat, d768 +0.021; at 10k all archs improve. Functional
-  feature distortion from random-head gradients at peak LR (LP-FT
-  phenomenon), plus an undertrained head (classifier < own-features
-  probe). Dynamics view: report/5mc_lown_trajectories - every n=1k run
-  dies at step 13-16 of 100 (dense geomspace evals make patience ~8
-  STEPS; cosine phase never runs). Methodology entry 2026-08-31.
-  negative_results.md entry DEFERRED until finetune_lown_frozen confirms
-  in-pipeline. Single seed (finetune.py pins 42) - signs over magnitudes.
-  Recipe fixes (patience in steps, LP-FT arm) would be NEW arms; the grid
-  stays the fixed-recipe comparison. Expected recipe headroom: large at
-  low n for small archs, ~1-2pp for d768 at 1k-5k, none at 8M.
-- LR diagnosis (CPU scratch runs, log row 2026-08-31): head_lr is the
-  destabilizer - 3e-3 and 1e-3 both thrash d128-ssl@1k; UNIFORM 3e-4 is
-  stable and recovers the frozen-feature level (0.623 vs baseline 0.591).
-  Provenance: the decoupled head-3e-3 default was never ablated (the
-  supervised_54 "decoupled" arms were uniform-LR via the compile bug; the
-  validated result was uniform 3e-4 > 3e-3). Candidate arm: uniform-3e-4
-  low-n experiment, config-only.
+- d128_L4 NEGATIVE transfer at 1k/5k: recipe-induced feature destruction,
+  NOT feature quality - CLOSED 2026-08-31, both negative_results entries
+  written. Evidence chain: frozen-feature probe (5mc_lown_frozen_probe),
+  scramble diagnostics (5mc_finetune_feature_drift: at n=1k pre->post
+  probe capacity-ordered, d128 0.619->0.566 damaged at 0.5% weight
+  drift), dynamics (5mc_lown_trajectories: every n=1k run dies at step
+  13-16, patience ~8 STEPS under dense geomspace evals).
+- Recipe arms, both landed 2026-08-31 (fteval val3):
+  FROZEN (finetune_lown_frozen): d128 0.6245 (1k) / 0.6810 (5k), d768
+  0.7013 / 0.7348. At n=1k freezing BEATS joint FT for both archs (d768
+  0.7013 vs 0.6891); joint FT overtakes at 5k for d768 only. Frozen
+  restores d128's positive lift (+0.042 over random-ft at 1k). Local
+  probe understated the anchor (MLP head > logistic) - pipeline anchors
+  supersede probe numbers.
+  UNIFORM 3e-4 (finetune_lown_sane_lr): NEGATIVE - d128@1k lift -0.051
+  (not rescued; GPU run still oscillates, val loss 0.73->0.87, dies step
+  14), non-d128 lifts within +-0.016 of baseline (recipe-robust). The
+  CPU diagnostic's smooth 0.623 did not transfer (device-bound RNG =
+  different batch draw; bf16 vs fp32): LR reduces but does not remove
+  the instability. Selection note: accuracy-selection costs 1-3pp AUROC
+  at n=1k. Report framing: fixed-recipe grid primary; frozen anchor =
+  the low-n reference line; d256-d768 conclusions recipe-robust.
 
 Figures renamed 2026-08-31 with explicit 5mc_ prefix (m6a_ symmetry):
 report/5mc_auroc_scaling (40 val2 curves + 40 val3 diamonds),
-report/5mc_model_size_scaling (size-suffixed cross-sections, n10000 +
-n1000), report/5mc_confidence_histogram (logits_n* incl. 1k/5k),
+report/5mc_model_size_scaling (HEADLINE; reworked 2026-08-31 to fteval
+val3 endpoints only + frozen-anchor series, methodology entry of same
+date - no selection-split numbers; size-suffixed outputs + stats_n*.json),
+report/5mc_confidence_histogram (logits_n* incl. 1k/5k),
 report/5mc_lown_frozen_probe (frozen-anchor dumbbells),
 report/5mc_lown_trajectories (low-n dynamics, text-free),
-report/5mc_finetune_feature_drift (pre/post probe + weight drift).
+report/5mc_finetune_feature_drift (pre/post probe + weight drift),
+report/5mc_lown_recipe_trajectories (3 recipes overlaid, text-free).
 Outputs untracked; naming convention in docs/adding_experiments.md.
 
 ## m6A benchmark - COMPLETE
@@ -97,25 +98,24 @@ m6a_reference_scores_dist, m6a_center_class_density. Phrasing rule:
 
 ## To do (next session)
 
-1. Freeze anchor SUBMITTED (fteval_finetune_lown_frozen in flight). On
-   results: fill the pending log row; if frozen-d128@1k lands ~0.61 >
-   0.583, write the negative_results.md entry (recipe failure at small
-   capacity) and add the anchor line to figures where useful.
-2. SUBMIT the uniform-3e-4 arm (one block, terminal targets):
-   `gwf run pred_finetune_lown_sane_lr_{random,ssl_58_best}_{d128_L4,d256_L8,d512_L8,d768_L8}_n{1000,5000} fteval_finetune_lown_sane_lr`
-   (33 jobs incl. pulled ft closure, all gpu-short). On results: fill the
-   pending row; decision rule - if d128 lift turns positive and the other
-   archs hold, the report gets a "recipe sensitivity at low n" subsection
-   with the fixed-recipe grid as primary and this arm as the fix.
-3. Report writing. Ready to cite: both five-size scaling stories (CpG log
+1. Both recipe arms DONE and closed (log rows + 2 negative_results
+   entries 2026-08-31). IN FLIGHT: frozen-anchor completion d256/d512
+   (submit `gwf run pred_finetune_lown_frozen_ssl_58_best_d256_L8_n1000
+   pred_finetune_lown_frozen_ssl_58_best_d256_L8_n5000
+   pred_finetune_lown_frozen_ssl_58_best_d512_L8_n1000
+   pred_finetune_lown_frozen_ssl_58_best_d512_L8_n5000
+   fteval_finetune_lown_frozen`; on results fill the pending row and
+   re-render report/5mc_model_size_scaling --train-size 1000 and 5000 +
+   report/5mc_lown_recipe_trajectories).
+2. Report writing. Ready to cite: both five-size scaling stories (CpG log
    rows 2026-08-25/31, m6A 2026-08-27/28), floor/reference framing, bracket
    robustness, AUPR metric defense, frozen-anchor methodology, figures above.
-4. Optional extras: seed repeats at n=1k (needs a --seed flag in
-   finetune.py - hardcoded 42 today); cross-cell m6A eval; multi-arch m6A
-   grid (config-only).
-5. Relaunch the gdk SSL long run when ready (raise walltime in its config
+3. Optional extras: seed repeats at n=1k + fp32/no-autocast arm (both
+   need a --seed flag in finetune.py - hardcoded 42, RNG device-bound);
+   cross-cell m6A eval; multi-arch m6A grid (config-only).
+4. Relaunch the gdk SSL long run when ready (raise walltime in its config
    first; resumes from checkpoints/latest).
-6. Cleanup: data/tmp fibertools tar/npz + Revio_train_npy duplicate (~45
+5. Cleanup: data/tmp fibertools tar/npz + Revio_train_npy duplicate (~45
    GB, re-derivable); retire or build the 13 stale data targets; one full
    `python -m pytest tests/` for a clean record.
 
@@ -133,7 +133,7 @@ test_npy_to_m6a_memmap 32, test_predict_eval 9. Details: tests/readme.md.
 | Autoencoder is the only SSL family with positive transfer | ssl_24-58 | contrastive variants failed |
 | ssl_58 d768 best probe 0.7133 top1 | ssl_58 d768_L8_long | auto_best = step 3.52M |
 | CpG: SSL lift capacity-ordered at n=1k (+0.076..+0.098, d128 NEGATIVE); +0.05-0.10 at 10k; ~+0.003 at 8M | finetune_example 40-combo grid | val3-confirmed (fteval) |
-| CpG d128 low-n deficit = recipe failure, not features | report/5mc_lown_frozen_probe | frozen-ssl 0.614 > random-ft 0.583 @1k; in-pipeline confirmation pending |
+| CpG low n: freezing beats joint FT at n=1k (both tested archs); d128 deficit = recipe-induced feature destruction | finetune_lown_frozen + finetune_lown_sane_lr | frozen d128 0.625 / d768 0.701 @1k; uniform 3e-4 does NOT rescue d128 (negative_results 2026-08-31) |
 | m6A: SSL lift +0.057 AUPR at n=1k (random below floor), decaying; robust to label cleaning | m6a_pilot_2_2 | natural prevalence, full val3 |
 | m6A honest-split window: floor 0.864 -> their CNN 0.965 AUPR (val3) | report/m6a_reference_line | ssl@8M exceeds their CNN on both brackets |
 | m6A label noise: ~21% suspect positives at t95; both inits FIT them | report/m6a_label_noise + bracket | 79% confirmable = ceiling |

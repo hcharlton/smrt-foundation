@@ -1,0 +1,66 @@
+{
+  "train_size": 10000,
+  "metric": "test_auroc (fteval: val2-selected ckpt, balanced val3, limit 1M)",
+  "sources": {
+    "joint": "scripts/experiments/finetune_example/inter_ssl_eval.csv",
+    "frozen": "scripts/experiments/finetune_lown_frozen/inter_ssl_eval.csv"
+  },
+  "rows": [
+    {
+      "series": "random",
+      "arch": "d128_L4",
+      "size": 10000,
+      "auroc": 0.6902086138725281,
+      "d_model": 128
+    },
+    {
+      "series": "random",
+      "arch": "d256_L8",
+      "size": 10000,
+      "auroc": 0.6997709274291992,
+      "d_model": 256
+    },
+    {
+      "series": "random",
+      "arch": "d512_L8",
+      "size": 10000,
+      "auroc": 0.6752127408981323,
+      "d_model": 512
+    },
+    {
+      "series": "random",
+      "arch": "d768_L8",
+      "size": 10000,
+      "auroc": 0.6955856084823608,
+      "d_model": 768
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d128_L4",
+      "size": 10000,
+      "auroc": 0.7690135836601257,
+      "d_model": 128
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d256_L8",
+      "size": 10000,
+      "auroc": 0.7497595548629761,
+      "d_model": 256
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d512_L8",
+      "size": 10000,
+      "auroc": 0.7769806385040283,
+      "d_model": 512
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d768_L8",
+      "size": 10000,
+      "auroc": 0.7766388654708862,
+      "d_model": 768
+    }
+  ]
+}
