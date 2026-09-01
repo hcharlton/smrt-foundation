@@ -10,6 +10,12 @@ exactly the low-n ssl trajectories. This matches the m6A benchmark's
 discipline (selection on val2, endpoints on held-out val3; one figure =
 one row set and one eval semantics).
 
+Replicates (2026-09-01): fteval emits one row per (init, arch, size, rep);
+rep r trains on a disjoint chunk with seed 42+r. Cells with several reps
+draw the mean with min-max whiskers plus faint per-rep points; a cell with
+one rep stays a bare point (single run - the fteval `rep` column is absent
+entirely in pre-replicate CSVs, read as rep 0). No CIs at n <= 5.
+
 Series: random and ssl_58_best under the shared joint-FT recipe
 (finetune_example), plus the frozen-encoder anchor (finetune_lown_frozen,
 ssl features + trained head only) where rows exist at the requested size -
@@ -58,16 +64,16 @@ SERIES_COLORS = {  # matches init colors elsewhere; frozen green as in the traje
 
 
 def load_fteval(path, series_suffix=''):
-    """fteval rows -> (series, arch, size, auroc); None when the CSV is absent."""
+    """fteval rows -> (series, arch, size, rep, auroc); None when the CSV is absent."""
     if not path.exists():
         return None
-    return (
-        pl.read_csv(path)
-        .select(
-            (pl.col('init_name') + pl.lit(series_suffix)).alias('series'),
-            'arch', 'size',
-            pl.col('test_auroc').alias('auroc'),
-        )
+    df = pl.read_csv(path)
+    if 'rep' not in df.columns:  # pre-replicate CSV: every row is the single run
+        df = df.with_columns(pl.lit(0).alias('rep'))
+    return df.select(
+        (pl.col('init_name') + pl.lit(series_suffix)).alias('series'),
+        'arch', 'size', 'rep',
+        pl.col('test_auroc').alias('auroc'),
     )
 
 
@@ -109,27 +115,64 @@ def main():
         sub = df.filter(pl.col('size') == train_size)
         if sub.is_empty():
             sys.exit(f'no fteval rows at train_size={train_size}')
-        for series, rows in sorted(sub.group_by('series'), key=lambda kv: kv[0]):
-            print(f'n={train_size}: {series[0]}: {len(rows)} archs '
-                  f'({", ".join(rows["arch"])})')
+        agg = (
+            sub.group_by(['series', 'arch', 'd_model'])
+            .agg(
+                pl.col('auroc').mean().alias('auroc'),
+                pl.col('auroc').std().alias('auroc_sd'),
+                pl.col('auroc').min().alias('auroc_min'),
+                pl.col('auroc').max().alias('auroc_max'),
+                pl.len().alias('n_reps'),
+            )
+            .sort(['series', 'd_model'])
+        )
+        for series, rows in sorted(agg.group_by('series'), key=lambda kv: kv[0]):
+            reps = ', '.join(f'{a}x{n}' for a, n in rows.select('arch', 'n_reps').iter_rows())
+            print(f'n={train_size}: {series[0]}: {len(rows)} archs ({reps})')
 
-        domain = [s for s in SERIES_COLORS if s in sub['series'].unique()]
+        domain = [s for s in SERIES_COLORS if s in agg['series'].unique()]
+        color = (
+            alt.Color('series:N', sort=domain)
+               .scale(domain=domain, range=[SERIES_COLORS[s] for s in domain])
+               .title('series')
+        )
+        x = (
+            alt.X('d_model:Q')
+               .scale(type='log')
+               .axis(values=sorted(agg['d_model'].unique()), labelAngle=-35)
+               .title('model size (d_model)')
+        )
         lines = (
-            alt.Chart(sub)
+            alt.Chart(agg)
             .mark_line(point=True)
             .encode(
-                alt.X('d_model:Q')
-                   .scale(type='log')
-                   .axis(values=sorted(sub['d_model'].unique()), labelAngle=-35)
-                   .title('model size (d_model)'),
-                alt.Y('auroc:Q').scale(zero=False).title('AUROC (held-out val3, fteval)'),
-                alt.Color('series:N', sort=domain)
-                   .scale(domain=domain, range=[SERIES_COLORS[s] for s in domain])
-                   .title('series'),
-                tooltip=['arch', 'series', 'auroc:Q'],
+                x,
+                alt.Y('auroc:Q').scale(zero=False)
+                   .title('AUROC (held-out val3, fteval)'),
+                color,
+                tooltip=['arch', 'series', alt.Tooltip('auroc:Q', format='.4f'),
+                         'n_reps:Q'],
             )
         )
-        layers = [lines]
+        replicated = agg.filter(pl.col('n_reps') > 1)
+        rep_points = sub.join(
+            replicated.select('series', 'arch'), on=['series', 'arch'], how='inner'
+        )
+        y_title = 'AUROC (held-out val3, fteval)'
+        whiskers = (
+            alt.Chart(replicated)
+            .mark_rule(strokeWidth=1.6)
+            .encode(x, alt.Y('auroc_min:Q').title(y_title),
+                    alt.Y2('auroc_max:Q'), color)
+        )
+        points = (
+            alt.Chart(rep_points)
+            .mark_point(size=14, opacity=0.45, filled=True)
+            .encode(x, alt.Y('auroc:Q').title(y_title), color,
+                    tooltip=['arch', 'series', 'rep:Q',
+                             alt.Tooltip('auroc:Q', format='.4f')])
+        )
+        layers = [whiskers, points, lines] if replicated.height else [lines]
         if floor is not None:
             fdf = pl.DataFrame({'y': [floor['auroc']], 'label': ['IPD floor']})
             layers = [
@@ -138,7 +181,7 @@ def main():
                 alt.Chart(fdf).mark_text(align='left', baseline='bottom', dy=-3,
                                          fontSize=9, color='#9c9c9c')
                    .encode(x=alt.value(6), y='y:Q', text='label:N'),
-                lines,
+                *layers,
             ]
         chart = alt.layer(*layers).properties(
             width=340, height=280,
@@ -151,9 +194,12 @@ def main():
             print(f'saved {out}')
         stats = {'train_size': train_size,
                  'metric': 'test_auroc (fteval: val2-selected ckpt, balanced val3, limit 1M)',
+                 'replicates': ('mean over reps; whiskers = min-max; a cell with '
+                                'n_reps 1 is a single run (rep 0)'),
                  'sources': {k: str(v.relative_to(ROOT)) for k, v in PATHS.items()},
                  'ipd_floor': floor,
-                 'rows': sub.sort(['series', 'd_model']).to_dicts()}
+                 'rows': agg.to_dicts(),
+                 'rep_rows': sub.sort(['series', 'd_model', 'rep']).to_dicts()}
         stats_out = args.out_dir / f'stats_n{train_size}.json'
         stats_out.write_text(json.dumps(stats, indent=2))
         print(f'saved {stats_out}')

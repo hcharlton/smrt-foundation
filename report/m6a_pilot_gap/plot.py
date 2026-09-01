@@ -2,6 +2,8 @@
 of the CpG lift curve. Metrics from the pilot's natural-prevalence
 preds_val3.parquet dumps (full val3, 12.9% pos); balanced dumps are skipped,
 and a size appears only when both inits have a dump. Gap > 0 = SSL ahead.
+Single-run per point by design: dumps exist only for rep 0, so replicate
+spread is not visible here - see the fteval-based collection parquet.
 
   python report/m6a_pilot_gap/plot.py
 """

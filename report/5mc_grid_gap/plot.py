@@ -5,10 +5,16 @@ reads its own pre-registered val3 endpoint artifact: m6A globs the full
 natural-prevalence preds_val3 dumps; here the endpoints are the fteval
 rows (inter_ssl_eval.csv - val2-selected checkpoint evaluated on held-out
 val3, balanced, limit 1M; headline-figure discipline, methodology
-2026-08-31). Fixed path, no glob. A (arch, size) point is emitted only
-when BOTH inits have a row (the m6a_pilot_gap guard). Dashed rule at zero:
-d128 sits below it at n {1k, 5k} (negative transfer, negative_results
-2026-08-31).
+2026-08-31). Fixed path, no glob. Dashed rule at zero: d128 sits below it
+at n {1k, 5k} (negative transfer, negative_results 2026-08-31).
+
+Replicates (2026-09-01): the gap is PAIRED per replicate - both inits at
+rep r train on the same disjoint chunk, so the pivot runs per (arch, size,
+rep) and a gap is emitted only when BOTH inits have that rep (the
+m6a_pilot_gap both-inits guard, one level finer). Cells with several reps
+draw the mean gap with min-max whiskers and faint per-rep points; stats
+carry sd and sign consistency (n_pos of n_reps). A pre-replicate CSV has
+no rep column and reads as rep 0 throughout.
 
 Outputs (5mc_grid_gap.svg / .png, stats.json) land beside this script.
 
@@ -33,33 +39,67 @@ def arch_order(archs):
 
 if not FTEVAL.exists():
     sys.exit(f'{FTEVAL} absent - run fteval_finetune_example first')
-df = (
-    pl.read_csv(FTEVAL)
-    .pivot(values='test_auroc', index=['arch', 'size'], on='init_name')
+raw = pl.read_csv(FTEVAL)
+if 'rep' not in raw.columns:  # pre-replicate CSV: every row is the single run
+    raw = raw.with_columns(pl.lit(0).alias('rep'))
+per_rep = (
+    raw.pivot(values='test_auroc', index=['arch', 'size', 'rep'], on='init_name')
     .filter(pl.col('ssl_58_best').is_not_null() & pl.col('random').is_not_null())
     .with_columns((pl.col('ssl_58_best') - pl.col('random')).alias('gap'))
+    .sort(['arch', 'size', 'rep'])
+)
+agg = (
+    per_rep.group_by(['arch', 'size'])
+    .agg(
+        pl.col('gap').mean().alias('gap'),
+        pl.col('gap').std().alias('gap_sd'),
+        pl.col('gap').min().alias('gap_min'),
+        pl.col('gap').max().alias('gap_max'),
+        (pl.col('gap') > 0).sum().alias('n_pos'),
+        pl.len().alias('n_reps'),
+    )
     .sort(['arch', 'size'])
 )
-sizes = sorted(df['size'].unique())
-order = arch_order(df['arch'].unique())
-print(df.select('arch', 'size', pl.col('gap').round(4)))
+sizes = sorted(agg['size'].unique())
+order = arch_order(agg['arch'].unique())
+print(agg.select('arch', 'size', pl.col('gap').round(4), 'n_pos', 'n_reps'))
 
+y_title = 'AUROC gap (ssl_58_best - random), val3'
+x = (
+    alt.X('size:Q').scale(type='log')
+       .axis(values=sizes, format='~s', labelAngle=-35)
+       .title('labelled training examples')
+)
+color = alt.Color('arch:N', sort=order).title('architecture')
 zero = alt.Chart(pl.DataFrame({'y': [0.0]})).mark_rule(
     strokeDash=[5, 4], color='#9c9c9c').encode(y='y:Q')
 lines = (
-    alt.Chart(df)
+    alt.Chart(agg)
     .mark_line(point=True)
     .encode(
-        alt.X('size:Q').scale(type='log')
-           .axis(values=sizes, format='~s', labelAngle=-35)
-           .title('labelled training examples'),
-        alt.Y('gap:Q').title('AUROC gap (ssl_58_best - random), val3'),
-        alt.Color('arch:N', sort=order).title('architecture'),
-        tooltip=['arch', 'size', alt.Tooltip('gap:Q', format='.4f')],
+        x,
+        alt.Y('gap:Q').title(y_title),
+        color,
+        tooltip=['arch', 'size', alt.Tooltip('gap:Q', format='.4f'),
+                 'n_pos:Q', 'n_reps:Q'],
     )
 )
+replicated = agg.filter(pl.col('n_reps') > 1)
+whiskers = (
+    alt.Chart(replicated)
+    .mark_rule(strokeWidth=1.6)
+    .encode(x, alt.Y('gap_min:Q').title(y_title), alt.Y2('gap_max:Q'), color)
+)
+points = (
+    alt.Chart(per_rep.join(replicated.select('arch', 'size'),
+                           on=['arch', 'size'], how='inner'))
+    .mark_point(size=14, opacity=0.45, filled=True)
+    .encode(x, alt.Y('gap:Q').title(y_title), color,
+            tooltip=['arch', 'size', 'rep:Q', alt.Tooltip('gap:Q', format='.4f')])
+)
+layers = [zero, whiskers, points, lines] if replicated.height else [zero, lines]
 chart = (
-    alt.layer(zero, lines)
+    alt.layer(*layers)
     .properties(width=360, height=280,
                 title='CpG methylation: SSL lift vs labelled data size')
 )
@@ -68,6 +108,10 @@ for ext in ('svg', 'png'):
     print(f'saved 5mc_grid_gap.{ext}')
 stats = {'source': str(FTEVAL.relative_to(ROOT)),
          'metric': 'test_auroc gap (fteval: val2-selected ckpt, balanced val3, limit 1M)',
-         'rows': df.to_dicts()}
+         'replicates': ('gap paired per rep (both inits share the chunk); mean over '
+                        'reps, whiskers = min-max, n_pos = reps with positive gap; '
+                        'n_reps 1 = single run'),
+         'rows': agg.to_dicts(),
+         'rep_rows': per_rep.to_dicts()}
 (OUT_DIR / 'stats.json').write_text(json.dumps(stats, indent=2))
 print('saved stats.json')

@@ -44,6 +44,21 @@ cp -r scripts/experiments/finetune_example scripts/experiments/<name>
 the reprobed val1 curve), or a literal path. A missing `ssl_exp_dirs` entry for an
 arch is a `KeyError` at graph build, not a silent skip.
 
+Replicates (error bars) are config data -- no code edits per size or count:
+```yaml
+replicates_by_train_size:   # unlisted sizes run once
+  1000: 5
+  5000: 5
+```
+Rep r trains on a disjoint chunk (per-class offset r * n, sorted shard order)
+with seed 42 + r; rep 0 = the bare `n<size>` run, so adding the block re-runs
+nothing. Extra reps get targets `ft_..._n<size>_r<rep>` and out-dir leaves
+`n<size>_r<rep>` (leaf suffix, never a subdirectory -- ft_eval dispatches on
+path depth). Prediction dumps stay rep-0 only; fteval writes one row per rep
+(plus `*_aurocsel` columns from the auroc-selected sibling checkpoint) and
+`ft_collect` joins every experiment's CSV into
+`data/02_analysis/ft_metrics.parquet`. Methodology entry: 2026-09-01.
+
 Register in `workflow.py` (`FINETUNE_EXPERIMENTS` list):
 ```python
 FINETUNE_EXPERIMENTS = [
@@ -107,7 +122,11 @@ Each entry in `FINETUNE_EXPERIMENTS` also registers an analysis half
   run dir. Columns: row identity (label, shard, shard_file, row), logit, prob,
   the exact post-norm model input features, run metadata.
 - `fteval_<name>` -- `scripts/ft_eval.py evaluate` over every combo.
-  Writes `<exp_dir>/inter_ssl_eval.csv`: held-out val3 metrics per combo.
+  Writes `<exp_dir>/inter_ssl_eval.csv`: held-out val3 metrics, one row per
+  (init, arch, size, rep). gpu-h200 / 8h (outgrew gpu-short with replicates).
+- `ft_collect` (one target, registry-wide) -- joins every experiment's
+  fteval CSV into `data/02_analysis/ft_metrics.parquet`, the single by-hand
+  analysis artifact. Submitting it by name chains the whole closure.
 
 ```bash
 gwf run -g analysis          # after the finetune combos have produced ckpts

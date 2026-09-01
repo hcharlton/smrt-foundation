@@ -9,6 +9,13 @@ tables (docs/fiberseq_m6a_dataset.md). A dump whose positive rate looks
 balanced (0.35-0.65) is skipped with a note. AUROC is recorded in the
 stats files but not plotted (secondary, near-saturated).
 
+Replicates: prediction dumps exist only for rep 0 (the canonical runs), so
+this figure stays SINGLE-RUN per cell by design; the replicate spread lives
+in the fteval-based collection (data/02_analysis/ft_metrics.parquet) as a
+run-stability measure, not as this figure's pre-registered endpoint. The
+n* glob never matches replicate dirs (n<size>_r<rep>) because they hold no
+parquets.
+
 Dashed rules: the no-model IPD floor (report/m6a_ipd_floor: best single
 window position, which for m6A is the center T; every m6A figure draws
 the floor) and the fibertools reference CNN (from
@@ -106,6 +113,8 @@ for train_size in sorted(frame["size"].unique()):
     stats = {"train_size": train_size,
              "metric": "AUPR at natural prevalence on full val3 "
                        "(preds_val3 dumps; AUROC secondary)",
+             "replicates": "single run per cell (rep-0 dumps only); "
+                           "replicate spread lives in the fteval collection",
              "sources": {"preds": str(EXP.relative_to(ROOT)) + "/*/*/n*/preds_val3.parquet",
                          "floor": str(FLOOR_STATS.relative_to(ROOT)),
                          "reference": str(REF_STATS.relative_to(ROOT))},
