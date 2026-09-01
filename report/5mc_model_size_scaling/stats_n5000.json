@@ -1,0 +1,99 @@
+{
+  "train_size": 5000,
+  "metric": "test_auroc (fteval: val2-selected ckpt, balanced val3, limit 1M)",
+  "sources": {
+    "joint": "scripts/experiments/finetune_example/inter_ssl_eval.csv",
+    "frozen": "scripts/experiments/finetune_lown_frozen/inter_ssl_eval.csv"
+  },
+  "ipd_floor": {
+    "definition": "best single-position raw codec IPD (argmax of the 32-position AUROC scan)",
+    "position": 18,
+    "auroc": 0.5707990936789868
+  },
+  "rows": [
+    {
+      "series": "random",
+      "arch": "d128_L4",
+      "size": 5000,
+      "auroc": 0.6644834280014038,
+      "d_model": 128
+    },
+    {
+      "series": "random",
+      "arch": "d256_L8",
+      "size": 5000,
+      "auroc": 0.6699819564819336,
+      "d_model": 256
+    },
+    {
+      "series": "random",
+      "arch": "d512_L8",
+      "size": 5000,
+      "auroc": 0.6786162853240967,
+      "d_model": 512
+    },
+    {
+      "series": "random",
+      "arch": "d768_L8",
+      "size": 5000,
+      "auroc": 0.6710653901100159,
+      "d_model": 768
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d128_L4",
+      "size": 5000,
+      "auroc": 0.6427178382873535,
+      "d_model": 128
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d256_L8",
+      "size": 5000,
+      "auroc": 0.7310519814491272,
+      "d_model": 256
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d512_L8",
+      "size": 5000,
+      "auroc": 0.741255521774292,
+      "d_model": 512
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d768_L8",
+      "size": 5000,
+      "auroc": 0.7444936633110046,
+      "d_model": 768
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d128_L4",
+      "size": 5000,
+      "auroc": 0.6809589862823486,
+      "d_model": 128
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d256_L8",
+      "size": 5000,
+      "auroc": 0.7027287483215332,
+      "d_model": 256
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d512_L8",
+      "size": 5000,
+      "auroc": 0.7367818355560303,
+      "d_model": 512
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d768_L8",
+      "size": 5000,
+      "auroc": 0.7348379492759705,
+      "d_model": 768
+    }
+  ]
+}

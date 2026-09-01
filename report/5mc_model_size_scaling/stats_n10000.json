@@ -5,6 +5,11 @@
     "joint": "scripts/experiments/finetune_example/inter_ssl_eval.csv",
     "frozen": "scripts/experiments/finetune_lown_frozen/inter_ssl_eval.csv"
   },
+  "ipd_floor": {
+    "definition": "best single-position raw codec IPD (argmax of the 32-position AUROC scan)",
+    "position": 18,
+    "auroc": 0.5707990936789868
+  },
   "rows": [
     {
       "series": "random",

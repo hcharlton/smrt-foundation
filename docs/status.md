@@ -1,6 +1,6 @@
 # Research Status
 
-*Last updated: 2026-08-31 (session end; freeze-anchor jobs awaiting submission)*
+*Last updated: 2026-09-01 (model-size cross-sections completed for both benchmarks; CpG IPD floor measured)*
 
 ## Objective
 
@@ -46,25 +46,33 @@ pre-extension rows reproduce the backup exactly):
   13-16, patience ~8 STEPS under dense geomspace evals).
 - Recipe arms, both landed 2026-08-31 (fteval val3):
   FROZEN (finetune_lown_frozen): d128 0.6245 (1k) / 0.6810 (5k), d768
-  0.7013 / 0.7348. At n=1k freezing BEATS joint FT for both archs (d768
-  0.7013 vs 0.6891); joint FT overtakes at 5k for d768 only. Frozen
-  restores d128's positive lift (+0.042 over random-ft at 1k). Local
-  probe understated the anchor (MLP head > logistic) - pipeline anchors
-  supersede probe numbers.
+  0.7013 / 0.7348. At n=1k freezing BEATS joint FT for both archs; joint
+  FT overtakes at 5k for d768 only. Frozen restores d128's positive lift
+  (+0.042 over random-ft at 1k). Pipeline anchors supersede probe
+  numbers (MLP head > logistic).
   UNIFORM 3e-4 (finetune_lown_sane_lr): NEGATIVE - d128@1k lift -0.051
-  (not rescued; GPU run still oscillates, val loss 0.73->0.87, dies step
-  14), non-d128 lifts within +-0.016 of baseline (recipe-robust). The
-  CPU diagnostic's smooth 0.623 did not transfer (device-bound RNG =
-  different batch draw; bf16 vs fp32): LR reduces but does not remove
-  the instability. Selection note: accuracy-selection costs 1-3pp AUROC
-  at n=1k. Report framing: fixed-recipe grid primary; frozen anchor =
-  the low-n reference line; d256-d768 conclusions recipe-robust.
+  (still oscillates on GPU, dies step 14; the CPU diagnostic's smooth
+  0.623 did not transfer - device-bound RNG, bf16 vs fp32), non-d128
+  lifts within +-0.016 (recipe-robust). Accuracy-selection costs 1-3pp
+  AUROC at n=1k. Report framing: fixed-recipe grid primary; frozen
+  anchor = the low-n reference line; d256-d768 recipe-robust.
+
+IPD floors 2026-09-01 (report/5mc_ipd_floor + m6a_ipd_floor: the same
+per-position scan on both benchmarks, full val3, exact histogram
+metrics; methodology entry same date): FLOOR = best single position.
+CpG 0.5708 AUROC at idx 18, +3 from the C (the C, index 15 NOT 16,
+gives 0.5449; rev rows carry the signal). m6A best = the center T,
+0.8643 AUPR / 0.9843 AUROC = the pre-registered floor. Dashed rules in
+the cross-sections; ssl-d128@1k joint FT (0.5595) sits BELOW the floor.
 
 Figures renamed 2026-08-31 with explicit 5mc_ prefix (m6a_ symmetry):
 report/5mc_auroc_scaling (40 val2 curves + 40 val3 diamonds),
-report/5mc_model_size_scaling (HEADLINE; reworked 2026-08-31 to fteval
-val3 endpoints only + frozen-anchor series, methodology entry of same
-date - no selection-split numbers; size-suffixed outputs + stats_n*.json),
+report/5mc_model_size_scaling (HEADLINE; fteval val3 endpoints only +
+frozen-anchor series, methodology 2026-08-31; 2026-09-01: all five sizes
+by default + IPD floor rule; size-suffixed outputs + stats_n*.json),
+report/5mc_ipd_floor (per-position IPD scan + best-position floor),
+report/5mc_grid_gap (SSL lift per arch vs n, m6a_pilot_gap counterpart,
+fteval val3 endpoints, no glob),
 report/5mc_confidence_histogram (logits_n* incl. 1k/5k),
 report/5mc_lown_frozen_probe (frozen-anchor dumbbells),
 report/5mc_lown_trajectories (low-n dynamics, text-free),
@@ -93,20 +101,19 @@ selection operates at every size on both benchmarks.
 
 Figures: report/m6a_pilot_vs_floor, m6a_pilot_gap, m6a_confirmed_bracket,
 m6a_reference_trainsets, m6a_reference_line, m6a_label_noise,
-m6a_reference_scores_dist, m6a_center_class_density. Phrasing rule:
-"shipped-label benchmark", never m6A ground truth.
+m6a_reference_scores_dist, m6a_center_class_density,
+m6a_model_size_scaling (2026-09-01: per-size AUPR cross-section from
+preds_val3 dumps NOT fteval, floor + reference rules; d768-only,
+discovery-driven), m6a_ipd_floor (2026-09-01: per-position IPD scan,
+5mc_ipd_floor twin; best = center T). Phrasing rule: "shipped-label
+benchmark", never m6A ground truth.
 
 ## To do (next session)
 
-1. Both recipe arms DONE and closed (log rows + 2 negative_results
-   entries 2026-08-31). IN FLIGHT: frozen-anchor completion d256/d512
-   (submit `gwf run pred_finetune_lown_frozen_ssl_58_best_d256_L8_n1000
-   pred_finetune_lown_frozen_ssl_58_best_d256_L8_n5000
-   pred_finetune_lown_frozen_ssl_58_best_d512_L8_n1000
-   pred_finetune_lown_frozen_ssl_58_best_d512_L8_n5000
-   fteval_finetune_lown_frozen`; on results fill the pending row and
-   re-render report/5mc_model_size_scaling --train-size 1000 and 5000 +
-   report/5mc_lown_recipe_trajectories).
+1. Low-n recipe investigation FULLY CLOSED 2026-08-31 (all arms landed;
+   frozen matches-or-beats joint FT at n=1k for 3 of 4 capacities, d256
+   the marginal exception; d512 frozen 0.7111 = best n=1k number).
+   Nothing pending on the cluster.
 2. Report writing. Ready to cite: both five-size scaling stories (CpG log
    rows 2026-08-25/31, m6A 2026-08-27/28), floor/reference framing, bracket
    robustness, AUPR metric defense, frozen-anchor methodology, figures above.
@@ -133,7 +140,7 @@ test_npy_to_m6a_memmap 32, test_predict_eval 9. Details: tests/readme.md.
 | Autoencoder is the only SSL family with positive transfer | ssl_24-58 | contrastive variants failed |
 | ssl_58 d768 best probe 0.7133 top1 | ssl_58 d768_L8_long | auto_best = step 3.52M |
 | CpG: SSL lift capacity-ordered at n=1k (+0.076..+0.098, d128 NEGATIVE); +0.05-0.10 at 10k; ~+0.003 at 8M | finetune_example 40-combo grid | val3-confirmed (fteval) |
-| CpG low n: freezing beats joint FT at n=1k (both tested archs); d128 deficit = recipe-induced feature destruction | finetune_lown_frozen + finetune_lown_sane_lr | frozen d128 0.625 / d768 0.701 @1k; uniform 3e-4 does NOT rescue d128 (negative_results 2026-08-31) |
+| CpG low n: frozen readout matches-or-beats joint FT at n=1k for 3 of 4 archs; d128 deficit = recipe-induced feature destruction | finetune_lown_frozen (4 archs) + finetune_lown_sane_lr | frozen @1k 0.625/0.645/0.711/0.701 (d512 best, non-monotone; d256 = marginal exception, early auto_best ckpt); uniform 3e-4 does NOT rescue d128 (negative_results 2026-08-31) |
 | m6A: SSL lift +0.057 AUPR at n=1k (random below floor), decaying; robust to label cleaning | m6a_pilot_2_2 | natural prevalence, full val3 |
 | m6A honest-split window: floor 0.864 -> their CNN 0.965 AUPR (val3) | report/m6a_reference_line | ssl@8M exceeds their CNN on both brackets |
 | m6A label noise: ~21% suspect positives at t95; both inits FIT them | report/m6a_label_noise + bracket | 79% confirmable = ceiling |

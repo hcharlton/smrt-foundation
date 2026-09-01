@@ -5,6 +5,11 @@
     "joint": "scripts/experiments/finetune_example/inter_ssl_eval.csv",
     "frozen": "scripts/experiments/finetune_lown_frozen/inter_ssl_eval.csv"
   },
+  "ipd_floor": {
+    "definition": "best single-position raw codec IPD (argmax of the 32-position AUROC scan)",
+    "position": 18,
+    "auroc": 0.5707990936789868
+  },
   "rows": [
     {
       "series": "random",
@@ -68,6 +73,20 @@
       "size": 1000,
       "auroc": 0.6245068311691284,
       "d_model": 128
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d256_L8",
+      "size": 1000,
+      "auroc": 0.6449604034423828,
+      "d_model": 256
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d512_L8",
+      "size": 1000,
+      "auroc": 0.7111405730247498,
+      "d_model": 512
     },
     {
       "series": "ssl_58_best (frozen)",

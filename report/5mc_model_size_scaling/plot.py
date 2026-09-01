@@ -19,10 +19,17 @@ label budget. A missing CSV or an empty size just drops the series.
 Note d128_L4 is 4 layers deep while the other archs are 8, so d_model is
 a size proxy, not a parameter count.
 
+The dashed rule is the no-model IPD floor (report/5mc_ipd_floor: rank
+val3 rows by the raw codec IPD at the best single window position;
+AUROC is prevalence-invariant so the full-split floor is commensurable
+with the balanced fteval endpoints) - the same anchor bar the m6A
+figures carry. Omitted with a note if the floor stats are absent.
+
 Self-contained: plain python + polars + altair, no repo imports. Outputs
 (5mc_auroc_vs_model_size_n<train-size>.svg / .png, stats_n<train-size>.json)
 are written beside this script; the size suffix keeps cross-sections at
-different train sizes from overwriting each other.
+different train sizes from overwriting each other. By default every train
+size present in the fteval rows is rendered; --train-size restricts to one.
 
   python report/5mc_model_size_scaling/plot.py [--train-size 10000]
 """
@@ -42,6 +49,7 @@ PATHS = {
     'joint': ROOT / 'scripts/experiments/finetune_example/inter_ssl_eval.csv',
     'frozen': ROOT / 'scripts/experiments/finetune_lown_frozen/inter_ssl_eval.csv',
 }
+FLOOR_STATS = ROOT / 'report/5mc_ipd_floor/stats.json'
 SERIES_COLORS = {  # matches init colors elsewhere; frozen green as in the trajectory figure
     'random': '#4c78a8',
     'ssl_58_best': '#f58518',
@@ -65,7 +73,8 @@ def load_fteval(path, series_suffix=''):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--train-size', type=int, default=10000)
+    parser.add_argument('--train-size', type=int, default=None,
+                        help='render only this size (default: every size present)')
     parser.add_argument('--out-dir', type=Path, default=OUT_DIR)
     args = parser.parse_args()
 
@@ -82,50 +91,72 @@ def main():
 
     df = (
         pl.concat(parts)
-        .filter(pl.col('size') == args.train_size)
         .with_columns(
             pl.col('arch').str.extract(r'^d(\d+)').cast(pl.Int64).alias('d_model')
         )
         .sort('d_model')
     )
-    if df.is_empty():
-        sys.exit(f'no fteval rows at train_size={args.train_size}')
-    for series, sub in sorted(df.group_by('series'), key=lambda kv: kv[0]):
-        print(f'{series[0]}: {len(sub)} archs ({", ".join(sub["arch"])})')
+    sizes = [args.train_size] if args.train_size else sorted(df['size'].unique())
 
-    domain = [s for s in SERIES_COLORS if s in df['series'].unique()]
-    chart = (
-        alt.Chart(df)
-        .mark_line(point=True)
-        .encode(
-            alt.X('d_model:Q')
-               .scale(type='log')
-               .axis(values=sorted(df['d_model'].unique()), labelAngle=-35)
-               .title('model size (d_model)'),
-            alt.Y('auroc:Q').scale(zero=False).title('AUROC (held-out val3, fteval)'),
-            alt.Color('series:N', sort=domain)
-               .scale(domain=domain, range=[SERIES_COLORS[s] for s in domain])
-               .title('series'),
-            tooltip=['arch', 'series', 'auroc:Q'],
-        )
-        .properties(
-            width=340, height=280,
-            title=f'CpG methylation AUROC vs model size, n_train = {args.train_size:,}',
-        )
-    )
+    floor = None
+    if FLOOR_STATS.exists():
+        floor = json.loads(FLOOR_STATS.read_text())['floor']
+    else:
+        print(f'note: {FLOOR_STATS} absent, no floor rule')
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    for ext in ('svg', 'png'):
-        out = args.out_dir / f'5mc_auroc_vs_model_size_n{args.train_size}.{ext}'
-        chart.save(out)
-        print(f'saved {out}')
-    stats = {'train_size': args.train_size,
-             'metric': 'test_auroc (fteval: val2-selected ckpt, balanced val3, limit 1M)',
-             'sources': {k: str(v.relative_to(ROOT)) for k, v in PATHS.items()},
-             'rows': df.sort(['series', 'd_model']).to_dicts()}
-    stats_out = args.out_dir / f'stats_n{args.train_size}.json'
-    stats_out.write_text(json.dumps(stats, indent=2))
-    print(f'saved {stats_out}')
+    for train_size in sizes:
+        sub = df.filter(pl.col('size') == train_size)
+        if sub.is_empty():
+            sys.exit(f'no fteval rows at train_size={train_size}')
+        for series, rows in sorted(sub.group_by('series'), key=lambda kv: kv[0]):
+            print(f'n={train_size}: {series[0]}: {len(rows)} archs '
+                  f'({", ".join(rows["arch"])})')
+
+        domain = [s for s in SERIES_COLORS if s in sub['series'].unique()]
+        lines = (
+            alt.Chart(sub)
+            .mark_line(point=True)
+            .encode(
+                alt.X('d_model:Q')
+                   .scale(type='log')
+                   .axis(values=sorted(sub['d_model'].unique()), labelAngle=-35)
+                   .title('model size (d_model)'),
+                alt.Y('auroc:Q').scale(zero=False).title('AUROC (held-out val3, fteval)'),
+                alt.Color('series:N', sort=domain)
+                   .scale(domain=domain, range=[SERIES_COLORS[s] for s in domain])
+                   .title('series'),
+                tooltip=['arch', 'series', 'auroc:Q'],
+            )
+        )
+        layers = [lines]
+        if floor is not None:
+            fdf = pl.DataFrame({'y': [floor['auroc']], 'label': ['IPD floor']})
+            layers = [
+                alt.Chart(fdf).mark_rule(strokeDash=[4, 4], color='#9c9c9c')
+                   .encode(y='y:Q'),
+                alt.Chart(fdf).mark_text(align='left', baseline='bottom', dy=-3,
+                                         fontSize=9, color='#9c9c9c')
+                   .encode(x=alt.value(6), y='y:Q', text='label:N'),
+                lines,
+            ]
+        chart = alt.layer(*layers).properties(
+            width=340, height=280,
+            title=f'CpG methylation AUROC vs model size, n_train = {train_size:,}',
+        )
+
+        for ext in ('svg', 'png'):
+            out = args.out_dir / f'5mc_auroc_vs_model_size_n{train_size}.{ext}'
+            chart.save(out)
+            print(f'saved {out}')
+        stats = {'train_size': train_size,
+                 'metric': 'test_auroc (fteval: val2-selected ckpt, balanced val3, limit 1M)',
+                 'sources': {k: str(v.relative_to(ROOT)) for k, v in PATHS.items()},
+                 'ipd_floor': floor,
+                 'rows': sub.sort(['series', 'd_model']).to_dicts()}
+        stats_out = args.out_dir / f'stats_n{train_size}.json'
+        stats_out.write_text(json.dumps(stats, indent=2))
+        print(f'saved {stats_out}')
 
 
 if __name__ == '__main__':

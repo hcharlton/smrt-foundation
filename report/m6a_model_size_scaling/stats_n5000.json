@@ -1,0 +1,31 @@
+{
+  "train_size": 5000,
+  "metric": "AUPR at natural prevalence on full val3 (preds_val3 dumps; AUROC secondary)",
+  "sources": {
+    "preds": "scripts/experiments/m6a_pilot_2_2/*/*/n*/preds_val3.parquet",
+    "floor": "report/m6a_ipd_floor/stats.json",
+    "reference": "report/m6a_pilot_vs_floor/stats.json"
+  },
+  "anchors": {
+    "IPD floor": 0.864267862574613,
+    "their CNN": 0.9653781460778618
+  },
+  "rows": [
+    {
+      "series": "random",
+      "arch": "d768_L8",
+      "size": 5000,
+      "d_model": 768,
+      "aupr": 0.9330802689445947,
+      "auroc": 0.9912943954251736
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d768_L8",
+      "size": 5000,
+      "d_model": 768,
+      "aupr": 0.9476385872573918,
+      "auroc": 0.9932437986693629
+    }
+  ]
+}
