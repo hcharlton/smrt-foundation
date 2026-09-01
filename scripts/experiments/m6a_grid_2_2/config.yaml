@@ -77,6 +77,19 @@ inits:
 # same subset for both inits, so the paired comparison stands.
 train_sizes: [1000, 5000, 10000, 100000, 8000000]
 
+# Replicates per train size (error bars); unlisted sizes run once. Rep r
+# trains on a disjoint chunk of the train pool (per-class offset r * n) with
+# seed 42 + r; rep 0 = the original run, so adding this block re-runs nothing.
+# Same block as finetune_example for cross-benchmark comparability. Note the
+# fiber-grouped shards: each rep's 1k chunk is a different ~10 fibers/class
+# draw, which is exactly the draw variance the error bars should carry.
+replicates_by_train_size:
+  1000: 5
+  5000: 5
+  10000: 3
+  100000: 1   # stable as a single run so far; raise to 3 to put bars on it
+  # 8000000 unlisted: single run (12h H200 per combo)
+
 # Classifier and scaling blocks are verbatim finetune_example for cross-
 # benchmark comparability. select_metric stays accuracy on balanced val2.
 classifier:

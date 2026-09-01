@@ -77,6 +77,17 @@ inits:
 # for both inits, so the paired comparison stands.
 train_sizes: [1000, 5000, 10000, 100000, 8000000]
 
+# Replicates per train size (error bars); unlisted sizes run once. Rep r
+# trains on a disjoint chunk of the train pool (per-class offset r * n) with
+# seed 42 + r; rep 0 = the original run, so adding this block re-runs nothing.
+# Counts are config data: changing them or adding a size needs no code edit.
+replicates_by_train_size:
+  1000: 5
+  5000: 5
+  10000: 3
+  100000: 1   # stable as a single run so far; raise to 3 to put bars on it
+  # 8000000 unlisted: single run (12h H200 per combo; lift is +0.002..0.004)
+
 # Winning recipe from the supervised_54 ablation, now that finetune.py builds the
 # optimizer BEFORE torch.compile so the head/encoder split actually engages
 # (v3 built it after compile, which silently collapsed both groups -- see

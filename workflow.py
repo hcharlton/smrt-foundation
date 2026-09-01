@@ -400,11 +400,18 @@ def resolve_init(init_spec, arch_name):
     return path, path, None
 
 
-def combo_out_dir(exp_dir, init_name, arch_name, train_size):
+def combo_out_dir(exp_dir, init_name, arch_name, train_size, rep=0):
     """One combo's run dir. The single definition, shared by register_finetune
     (declared outputs) and register_analysis (declared inputs): gwf edges form
-    on byte-identical paths, so the join must not be duplicated."""
-    return os.path.join(exp_dir, init_name, arch_name, f'n{train_size}')
+    on byte-identical paths, so the join must not be duplicated.
+
+    Replicates land in a LEAF SUFFIX (`n1000_r1`), never a subdirectory:
+    ft_eval._collect_results dispatches on path depth, and an extra level would
+    hit the legacy-recipe branch and be silently dropped. rep 0 keeps the bare
+    `n<size>` leaf so every pre-replicate run stays byte-identical (nothing
+    completed goes stale)."""
+    leaf = f'n{train_size}' if rep == 0 else f'n{train_size}_r{rep}'
+    return os.path.join(exp_dir, init_name, arch_name, leaf)
 
 
 def register_finetune(config_path):
@@ -436,6 +443,11 @@ def register_finetune(config_path):
     data_inputs = [os.path.dirname(config['pos_data_train']),
                    os.path.dirname(config['neg_data_train'])]
 
+    # Replicates per train size (error bars): rep 0 is the original run, extra
+    # reps get `_r<rep>` names and leaf suffixes. Sizes without an entry run
+    # once; finetune.py owns the rep -> (seed, chunk) mapping.
+    reps_by_size = config.get('replicates_by_train_size') or {}
+
     needs_reprobe = {}
     for arch_name in config['architectures']:
         for init_name, init_spec in config['inits'].items():
@@ -444,22 +456,25 @@ def register_finetune(config_path):
                 needs_reprobe[ssl_dir] = config
 
             for train_size in config['train_sizes']:
-                out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size)
-                gwf.target_from_template(
-                    name=f'ft_{exp_name}_{init_name}_{arch_name}_n{train_size}',
-                    template=templates.finetune_combo(
-                        config_path=config_path,
-                        arch_name=arch_name,
-                        init_name=init_name,
-                        ckpt_arg=ckpt_arg,
-                        ckpt_input=ckpt_input,
-                        train_size=train_size,
-                        out_dir=out_dir,
-                        resources=size_resources.get(train_size, resources),
-                        group='finetune',
-                        data_inputs=data_inputs,
-                    ),
-                )
+                for rep in range(reps_by_size.get(train_size, 1)):
+                    out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size, rep)
+                    rep_suffix = '' if rep == 0 else f'_r{rep}'
+                    gwf.target_from_template(
+                        name=f'ft_{exp_name}_{init_name}_{arch_name}_n{train_size}{rep_suffix}',
+                        template=templates.finetune_combo(
+                            config_path=config_path,
+                            arch_name=arch_name,
+                            init_name=init_name,
+                            ckpt_arg=ckpt_arg,
+                            ckpt_input=ckpt_input,
+                            train_size=train_size,
+                            out_dir=out_dir,
+                            resources=size_resources.get(train_size, resources),
+                            group='finetune',
+                            data_inputs=data_inputs,
+                            rep=rep,
+                        ),
+                    )
     return needs_reprobe
 
 
@@ -511,25 +526,34 @@ def register_analysis(config_path):
     analysis_cfg = config.get('analysis') or {}
     natural_val3 = bool(analysis_cfg.get('natural_val3', False))
 
+    # Mirrors register_finetune's rep loop so fteval's declared inputs span
+    # every replicate. Prediction dumps stay rep-0 only: the parquets feed
+    # figure-specific analyses, not the error bars, which come from fteval's
+    # per-rep val3 rows.
+    reps_by_size = config.get('replicates_by_train_size') or {}
+
     combo_files = []
     for arch_name in config['architectures']:
         for init_name in config['inits']:
             for train_size in config['train_sizes']:
-                out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size)
-                combo_files += [os.path.join(out_dir, 'results.csv'),
-                                os.path.join(out_dir, 'best_ckpt.pt')]
-                gwf.target_from_template(
-                    name=f'pred_{exp_name}_{init_name}_{arch_name}_n{train_size}',
-                    template=templates.predict_combo(
-                        out_dir=out_dir,
-                        pos_root=pos_root,
-                        neg_root=neg_root,
-                        train_size=train_size,
-                        group='analysis',
-                        data_inputs=[pos_root, neg_root],
-                        natural_val3=natural_val3,
-                    ),
-                )
+                for rep in range(reps_by_size.get(train_size, 1)):
+                    out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size, rep)
+                    combo_files += [os.path.join(out_dir, 'results.csv'),
+                                    os.path.join(out_dir, 'best_ckpt.pt')]
+                    if rep > 0:
+                        continue
+                    gwf.target_from_template(
+                        name=f'pred_{exp_name}_{init_name}_{arch_name}_n{train_size}',
+                        template=templates.predict_combo(
+                            out_dir=out_dir,
+                            pos_root=pos_root,
+                            neg_root=neg_root,
+                            train_size=train_size,
+                            group='analysis',
+                            data_inputs=[pos_root, neg_root],
+                            natural_val3=natural_val3,
+                        ),
+                    )
 
     gwf.target_from_template(
         name=f'fteval_{exp_name}',
@@ -581,6 +605,22 @@ for _ssl_dir, _ssl_cfg in _needs_reprobe.items():
 # Analysis half: prediction dumps + the held-out val3 eval, per experiment.
 for _cfg in FINETUNE_EXPERIMENTS:
     register_analysis(templates.abs_path(_cfg))
+
+# The analysis interface: every experiment's fteval CSV joined into one parquet
+# (one row per experiment x init x arch x size x rep). Registry-driven off
+# FINETUNE_EXPERIMENTS, so a new experiment joins the parquet with no edit here.
+gwf.target_from_template(
+    name='ft_collect',
+    template=templates.ft_collect(
+        eval_csvs=[
+            (os.path.basename(os.path.dirname(templates.abs_path(_cfg))),
+             os.path.join(os.path.dirname(templates.abs_path(_cfg)), 'inter_ssl_eval.csv'))
+            for _cfg in FINETUNE_EXPERIMENTS
+        ],
+        out_parquet=templates.abs_path('data/02_analysis/ft_metrics.parquet'),
+        group='analysis',
+    ),
+)
 
 for _cfg in SSL_EXPERIMENTS:
     register_ssl(templates.abs_path(_cfg))

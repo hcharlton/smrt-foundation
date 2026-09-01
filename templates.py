@@ -560,8 +560,9 @@ python -m scripts.ft_eval reprobe \\
 
 
 def finetune_combo(config_path, arch_name, init_name, ckpt_arg, ckpt_input,
-                   train_size, out_dir, resources, *, group, data_inputs=()):
-    """One single-GPU fine-tune run: one (arch, init, train_size) combo.
+                   train_size, out_dir, resources, *, group, data_inputs=(),
+                   rep=0):
+    """One single-GPU fine-tune run: one (arch, init, train_size, rep) combo.
 
     For `auto_best` inits, `ckpt_input` is the SSL dir's probe_history_val1.csv,
     which makes gwf order this after the reprobe target. The winning milestone is
@@ -574,16 +575,23 @@ def finetune_combo(config_path, arch_name, init_name, ckpt_arg, ckpt_input,
     declared outputs, so only they form the DAG edge. The reprobe template
     deliberately declares no such inputs (its CSVs predate the 2026-08-14
     rebuild by design); do not share this parameter's wiring with it.
+
+    `rep` is the replicate index; finetune.py owns the rep -> (seed, chunk)
+    mapping. The flag is emitted only when non-zero so the rep-0 specs stay
+    byte-identical to before the parameter existed. The run also writes
+    best_ckpt_auroc.pt, deliberately NOT declared here: declaring it would mark
+    every pre-replicate combo (which lacks the file) stale.
     """
     inputs = ([ckpt_input] if ckpt_input else []) + list(data_inputs)
     outputs = [os.path.join(out_dir, 'best_ckpt.pt'), os.path.join(out_dir, 'results.csv')]
+    rep_flag = f' --rep {rep}' if rep else ''
     spec = f"""
 {venv_prelude()}
 mkdir -p {out_dir}
 python -m scripts.finetune \\
     --config {config_path} \\
     --arch {arch_name} --init {init_name} --checkpoint {ckpt_arg} \\
-    --train-size {train_size} --out-dir {out_dir} --gpu 0
+    --train-size {train_size} --out-dir {out_dir} --gpu 0{rep_flag}
 """
     return AnonymousTarget(inputs=inputs, outputs=outputs,
                            options=gpu_options(resources), spec=spec, group=group)
@@ -638,6 +646,12 @@ touch {sentinel}
 
 # gpu-short partition walltime cap (sinfo TIMELIMIT 2:00:00, checked 2026-08-24).
 ANALYSIS_WALLTIME = '02:00:00'
+
+# The fteval targets outgrew gpu-short once replicates multiplied the
+# checkpoints to score (~200 val3 evals at 1-3 min each for a replicated
+# grid, double-counting the aurocsel siblings), so they get their own
+# walltime on gpu-h200 instead of the 2h-capped L40S queue.
+FTEVAL_WALLTIME = '08:00:00'
 
 
 def predict_combo(out_dir, pos_root, neg_root, train_size, *, group,
@@ -705,7 +719,7 @@ def ft_evaluate(exp_dir, combo_files, pos_root, neg_root, *, group,
     out_csv = os.path.join(exp_dir, 'inter_ssl_eval.csv')
     inputs = list(combo_files) + list(data_inputs)
     outputs = [out_csv]
-    options = gpu_options({'walltime': ANALYSIS_WALLTIME, 'partition': 'gpu-short'})
+    options = gpu_options({'walltime': FTEVAL_WALLTIME, 'partition': 'gpu-h200'})
     spec = f"""
 {venv_prelude()}
 python -m scripts.ft_eval evaluate \\
@@ -715,4 +729,24 @@ python -m scripts.ft_eval evaluate \\
     --out {out_csv}
 """
     return AnonymousTarget(inputs=inputs, outputs=outputs, options=options,
+                           spec=spec, group=group)
+
+
+def ft_collect(eval_csvs, out_parquet, *, group):
+    """Join every fine-tune experiment's inter_ssl_eval.csv into the single
+    analysis parquet -- the non-scattered interface for by-hand analysis.
+
+    `eval_csvs` is [(experiment_name, csv_path), ...]; the CSVs are declared
+    inputs, so this runs after every experiment's fteval. CPU only.
+    """
+    exp_flags = ' \\\n    '.join(f'--exp {name}={csv}' for name, csv in eval_csvs)
+    options = {'cores': 2, 'memory': '16gb', 'walltime': '00:30:00'}
+    spec = f"""
+{venv_prelude()}
+python -m scripts.ft_collect \\
+    {exp_flags} \\
+    --out {out_parquet}
+"""
+    return AnonymousTarget(inputs=[csv for _, csv in eval_csvs],
+                           outputs=[out_parquet], options=options,
                            spec=spec, group=group)
