@@ -392,13 +392,19 @@ The early-stopping tests drive `finetune.finetune()` directly on CPU with `evalu
 |  | `test_disabled_when_knobs_absent` | Absent knobs run the full schedule (backward compatible) |
 |  | `test_patience_zero_disables` | `early_stop_patience: 0` disables stopping |
 |  | `test_no_stop_while_improving` | A monotonically improving val loss never triggers a stop |
-|  | `test_csv_header_unchanged` | Early-stopped runs keep the exact 17-column `results.csv` header (analyze.py / ft_eval compatibility); they just have fewer rows |
+|  | `test_csv_header_unchanged` | The original 17 `results.csv` columns stay in place (analyze.py / ft_eval compatibility); the replicate provenance columns (`rep`, `seed`, `subset_offset`) are appended at the tail |
 | `TestLoadConfigValidation` | `test_rejects_unknown_metric` | `load_config` asserts on a `select_metric` outside accuracy/auroc/auprc/f1/loss instead of silently scoring on accuracy |
 |  | `test_accepts_known_metrics` | All five valid metrics load cleanly |
+| `TestReplicateKnobs` | `test_offset_zero_is_identity` | `LabeledMemmapDataset(offset=0)` selects exactly the same rows as the pre-replicate constructor |
+|  | `test_offset_chunks_are_disjoint` | `offset=limit` yields a chunk disjoint from offset 0, at the expected per-class rows, across a shard boundary |
+|  | `test_offset_pool_exhaustion_raises` | A chunk that would run past the per-class pool raises instead of silently shrinking or overlapping |
+|  | `test_offset_requires_limit` | `offset > 0` without a positive `limit` raises |
+|  | `test_csv_rows_carry_provenance` | Every `results.csv` row carries `rep`/`seed`/`subset_offset` |
+|  | `test_auroc_sibling_checkpoint_saved` | `best_ckpt_auroc.pt` is written with `select_metric: auroc` and the provenance fields, alongside the accuracy-selected `best_ckpt.pt` |
 
 The earlier classes (`TestForwardToLayer`, `TestDirectClassifierMidLayer`, `TestDirectClassifierWithDecoder`, `TestDirectClassifierBigHead`, `TestLPFTOptimizer`, `TestSelectBestCheckpoint`) are documented in the module docstring.
 
-Last run: 2026-08-24, 26 passed in 112s on GenomeDK (CPU, `.venv`).
+Last run: 2026-09-01, 32 passed in 26s on GenomeDK (CPU, `.venv`), after adding `TestReplicateKnobs` for the fine-tune replicate support (`--rep`: disjoint train chunk + derived seed).
 
 ---
 

@@ -8,8 +8,12 @@ Covers:
   - LP-FT + LLDR optimizer wiring produces strictly-decreasing per-layer LRs (F2)
   - select_best_ssl_checkpoint smoke (Phase 3.0) — temp dir with a fake CSV.
   - finetune.py early stopping on stale val loss (patience/min_evals knobs),
-    with the 17-column results.csv header unchanged.
+    with the original 17 results.csv columns unchanged (replicate provenance
+    columns appended at the tail).
   - load_config rejects an unknown select_metric.
+  - Replicate knobs: LabeledMemmapDataset offset (disjoint chunks, offset=0
+    identity, loud pool-exhaustion errors), rep/seed/subset_offset in the
+    results.csv rows, and the auroc-selected sibling checkpoint.
 """
 
 from __future__ import annotations
@@ -343,6 +347,7 @@ def _run_finetune(tmp_path, monkeypatch, val_losses, scaling):
     plan = {
         'train_size': 64, 'train_bs': 8, 'total_steps': n_steps,
         'steps_per_epoch': 8, 'eval_steps': list(range(1, n_steps + 1)),
+        'rep': 0, 'seed': 42, 'subset_offset': 0,
     }
     c = {'batch_size': 16, 'max_lr': 1e-3, 'label_smoothing': 0.0,
          'select_metric': 'accuracy'}
@@ -396,12 +401,23 @@ class TestEarlyStopping:
         assert n_evals == len(losses)
 
     def test_csv_header_unchanged(self, tmp_path, monkeypatch):
-        """Early-stopped runs keep the exact 17-column header analyze.py and
-        ft_eval._collect_results expect; they just have fewer rows."""
+        """Early-stopped runs keep the header analyze.py and
+        ft_eval._collect_results expect; they just have fewer rows. The
+        original 17 columns must stay in place; the replicate provenance
+        columns (rep, seed, subset_offset) are appended at the tail so any
+        positional reader of the first 17 stays valid."""
         import scripts.finetune as ft
         scaling = {'early_stop_patience': 2, 'early_stop_min_evals': 3}
         _, rows = _run_finetune(tmp_path, monkeypatch, self.STALE_AFTER_2, scaling)
-        assert len(ft.CSV_HEADER) == 17
+        assert len(ft.CSV_HEADER) == 20
+        assert ft.CSV_HEADER[:17] == [
+            'arch_name', 'init_name', 'train_size', 'train_bs',
+            'max_lr', 'head_lr', 'encoder_lr', 'label_smoothing',
+            'eval_point', 'step', 'train_loss', 'val_loss',
+            'val_f1', 'val_auroc', 'val_auprc', 'val_accuracy',
+            'epochs_completed',
+        ]
+        assert ft.CSV_HEADER[17:] == ['rep', 'seed', 'subset_offset']
         assert rows[0] == ft.CSV_HEADER
 
 
@@ -431,3 +447,81 @@ class TestLoadConfigValidation:
         for metric in ('accuracy', 'auroc', 'auprc', 'f1', 'loss'):
             config = load_config(self._write_config(tmp_path, metric))
             assert config['classifier']['select_metric'] == metric
+
+
+def _write_labeled_shards(root, n_shards=2, shard_rows=8):
+    """Synthetic pos/neg shard dirs. Every element of a row equals its global
+    per-class row index (neg rows +100), so item values identify rows."""
+    import numpy as np
+    dirs = {}
+    for cls, base in (('pos', 0), ('neg', 100)):
+        d = root / cls
+        d.mkdir()
+        for s in range(n_shards):
+            rows = np.stack([
+                np.full((4, 2), base + s * shard_rows + r, dtype=np.float32)
+                for r in range(shard_rows)
+            ])
+            np.save(d / f'shard_{s:05d}.npy', rows)
+        dirs[cls] = str(d)
+    return dirs['pos'], dirs['neg']
+
+
+def _row_ids(ds):
+    return sorted(ds[i][0][0, 0].item() for i in range(len(ds)))
+
+
+class TestReplicateKnobs:
+    """Replicate support: disjoint train chunks via the dataset offset, the
+    provenance columns in results.csv, and the auroc-selected checkpoint."""
+
+    def test_offset_zero_is_identity(self, tmp_path):
+        from smrt_foundation.dataset import LabeledMemmapDataset
+        pos, neg = _write_labeled_shards(tmp_path)
+        base = LabeledMemmapDataset(pos, neg, limit=8)
+        ds0 = LabeledMemmapDataset(pos, neg, limit=8, offset=0)
+        assert len(base) == len(ds0) == 8
+        assert _row_ids(base) == _row_ids(ds0)
+
+    def test_offset_chunks_are_disjoint(self, tmp_path):
+        from smrt_foundation.dataset import LabeledMemmapDataset
+        pos, neg = _write_labeled_shards(tmp_path)  # 16 rows per class
+        ds0 = LabeledMemmapDataset(pos, neg, limit=8, offset=0)
+        ds1 = LabeledMemmapDataset(pos, neg, limit=8, offset=8)
+        ids0, ids1 = set(_row_ids(ds0)), set(_row_ids(ds1))
+        assert len(ds1) == 8
+        assert not ids0 & ids1
+        # rep 1's chunk starts right where the per-class offset says: rows
+        # 8..11 of each class (offset crosses the 8-row shard boundary).
+        assert ids1 == {8, 9, 10, 11, 108, 109, 110, 111}
+
+    def test_offset_pool_exhaustion_raises(self, tmp_path):
+        from smrt_foundation.dataset import LabeledMemmapDataset
+        pos, neg = _write_labeled_shards(tmp_path)  # 16 rows per class
+        with pytest.raises(ValueError, match='exceeds the pool'):
+            LabeledMemmapDataset(pos, neg, limit=8, offset=14)
+
+    def test_offset_requires_limit(self, tmp_path):
+        from smrt_foundation.dataset import LabeledMemmapDataset
+        pos, neg = _write_labeled_shards(tmp_path)
+        with pytest.raises(ValueError, match='positive limit'):
+            LabeledMemmapDataset(pos, neg, limit=0, offset=8)
+
+    def test_csv_rows_carry_provenance(self, tmp_path, monkeypatch):
+        _, rows = _run_finetune(tmp_path, monkeypatch, [1.0, 0.9, 0.8], {})
+        header, data = rows[0], rows[1:]
+        idx = {k: header.index(k) for k in ('rep', 'seed', 'subset_offset')}
+        for row in data:
+            assert row[idx['rep']] == '0'
+            assert row[idx['seed']] == '42'
+            assert row[idx['subset_offset']] == '0'
+
+    def test_auroc_sibling_checkpoint_saved(self, tmp_path, monkeypatch):
+        _run_finetune(tmp_path, monkeypatch, [1.0, 0.9, 0.8], {})
+        ckpt = torch.load(tmp_path / 'best_ckpt_auroc.pt', weights_only=False)
+        assert ckpt['select_metric'] == 'auroc'
+        for k in ('rep', 'seed', 'subset_offset'):
+            assert k in ckpt
+        # The accuracy-selected checkpoint keeps its select_metric.
+        main = torch.load(tmp_path / 'best_ckpt.pt', weights_only=False)
+        assert main['select_metric'] == 'accuracy'

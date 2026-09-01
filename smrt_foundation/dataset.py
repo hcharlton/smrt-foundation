@@ -139,7 +139,8 @@ class ShardedMemmapDataset(Dataset):
         return torch.from_numpy(np.array(self.memmaps[shard_idx][local_idx])).float()
 
 class LabeledMemmapDataset(Dataset):
-    def __init__(self, pos_dir, neg_dir, norm_fn=None, cache_size=100, limit=0, balance=True):
+    def __init__(self, pos_dir, neg_dir, norm_fn=None, cache_size=100, limit=0, balance=True,
+                 offset=0):
         self.pos_paths = sorted(glob.glob(os.path.join(os.path.expandvars(pos_dir), "*.npy")))
         self.neg_paths = sorted(glob.glob(os.path.join(os.path.expandvars(neg_dir), "*.npy")))
         # A wrong path must fail loudly: a silently empty dataset trains and
@@ -160,13 +161,29 @@ class LabeledMemmapDataset(Dataset):
             
         pos_full, self.pos_sz = get_stats(self.pos_paths)
         neg_full, self.neg_sz = get_stats(self.neg_paths)
-        
+
+        # `offset` skips the first `offset` rows of EACH class (sorted shard
+        # order) before the limit split, so replicate r can train on a chunk
+        # disjoint from replicates 0..r-1. A short pool must fail loudly here:
+        # silently shrinking or redistributing would overlap the chunks.
+        if offset > 0:
+            if limit <= 0:
+                raise ValueError("offset > 0 requires a positive limit")
+            need_pos = limit // 2
+            need_neg = limit - need_pos
+            if offset + need_pos > pos_full or offset + need_neg > neg_full:
+                raise ValueError(
+                    f"offset {offset} + requested {limit} exceeds the pool "
+                    f"(pos {pos_full}, neg {neg_full})")
+        self.offset = offset
+        pos_avail, neg_avail = pos_full - offset, neg_full - offset
+
         if limit > 0:
-            self.pos_len = min(pos_full, limit // 2 + max(0, limit - limit // 2 - neg_full))
-            self.neg_len = min(neg_full, limit - self.pos_len)
-            self.pos_len = min(pos_full, limit - self.neg_len)
+            self.pos_len = min(pos_avail, limit // 2 + max(0, limit - limit // 2 - neg_avail))
+            self.neg_len = min(neg_avail, limit - self.pos_len)
+            self.pos_len = min(pos_avail, limit - self.neg_len)
         else:
-            self.pos_len, self.neg_len = pos_full, neg_full
+            self.pos_len, self.neg_len = pos_avail, neg_avail
             
         self.len = self.pos_len + self.neg_len
         self.cache_size = cache_size
@@ -187,7 +204,7 @@ class LabeledMemmapDataset(Dataset):
 
         is_pos = idx < self.pos_len
         paths, sz = (self.pos_paths, self.pos_sz) if is_pos else (self.neg_paths, self.neg_sz)
-        shard_idx, local_idx = divmod(idx if is_pos else idx - self.pos_len, sz)
+        shard_idx, local_idx = divmod(self.offset + (idx if is_pos else idx - self.pos_len), sz)
         cache_key = (is_pos, shard_idx)
         
         if cache_key not in self.memmaps:

@@ -16,7 +16,12 @@ their own function: build_model, load_encoder, build_optimizer, finetune.
 
     python -m scripts.finetune --config <cfg.yaml> \
         --arch d768_L8 --init ssl_58_best --checkpoint <path|none|auto_best:<ssl_dir>> \
-        --train-size 100000 --out-dir <exp>/<init>/<arch>/n100000 [--gpu 0]
+        --train-size 100000 --out-dir <exp>/<init>/<arch>/n100000 [--gpu 0] [--rep r]
+
+Replicates: `--rep r` trains on a disjoint chunk of the train pool (per-class
+offset r * train_size) with seed 42 + r; rep 0 is byte-identical to the
+original single runs. The mapping is defined here only -- the workflow loops
+rep indices and the out_dir leaf gains an `_r<rep>` suffix for rep > 0.
 
 Winning recipe (supervised_54 'sane_lr'; see docs/experiment_log.md): full
 fine-tune with decoupled LR (head 3e-3, encoder 3e-4), cosine schedule, and
@@ -71,6 +76,7 @@ CSV_HEADER = [
     'eval_point', 'step', 'train_loss', 'val_loss',
     'val_f1', 'val_auroc', 'val_auprc', 'val_accuracy',
     'epochs_completed',
+    'rep', 'seed', 'subset_offset',
 ]
 
 
@@ -288,12 +294,15 @@ def smooth_targets(target, label_smoothing):
 # Data + training loop
 # ---------------------------------------------------------------------------
 
-def prepare_data(config, train_size, device, tag):
+def prepare_data(config, train_size, device, tag, subset_offset=0):
     """Compute the train-derived norm, then preload balanced train/val to `device`.
     Returns (train_x, train_y, val_x, val_y, norm_fn); norm_fn's stats are bundled
-    into the saved checkpoint so inference reproduces the exact normalisation."""
+    into the saved checkpoint so inference reproduces the exact normalisation.
+    `subset_offset` shifts the train chunk (replicates); the norm is derived from
+    the same chunk the replicate trains on. val2 is never offset."""
     norm_ds = LabeledMemmapDataset(
         config['pos_data_train'], config['neg_data_train'], limit=train_size,
+        offset=subset_offset,
     )
     norm_fn = KineticsNorm(norm_ds, log_transform=True)
     del norm_ds
@@ -301,7 +310,7 @@ def prepare_data(config, train_size, device, tag):
 
     train_ds = LabeledMemmapDataset(
         config['pos_data_train'], config['neg_data_train'],
-        limit=train_size, norm_fn=norm_fn, balance=True,
+        limit=train_size, norm_fn=norm_fn, balance=True, offset=subset_offset,
     )
     val_ds = LabeledMemmapDataset(
         config['pos_data_val'], config['neg_data_val'],
@@ -346,7 +355,28 @@ def finetune(model, optimizer, scheduler, criterion, metrics,
     print(f"{tag} eval schedule ({n_evals} pts): {plan['eval_steps'][:5]}"
           f"{'...' if n_evals > 5 else ''}")
 
+    def save_checkpoint(fname, sel_metric, sel_score, step, results):
+        unwrapped = model._orig_mod if hasattr(model, '_orig_mod') else model
+        torch.save({
+            'model_state_dict': unwrapped.state_dict(),
+            'encoder_state_dict': unwrapped.encoder.state_dict(),
+            'config': config,
+            'arch': arch,
+            'arch_name': arch['name'],
+            'init_name': init_name,
+            'train_size': plan['train_size'],
+            'rep': plan['rep'],
+            'seed': plan['seed'],
+            'subset_offset': plan['subset_offset'],
+            'step': step,
+            'select_metric': sel_metric,
+            'best_score': sel_score,
+            'best_val_accuracy': results['accuracy'],
+            **norm_fn.save_stats(),
+        }, os.path.join(out_dir, fname))
+
     best = float('-inf')
+    best_auroc = float('-inf')
     best_val_loss, stale = float('inf'), 0
     interval_loss, since, eval_point = 0.0, 0, 0
     for step in range(1, total_steps + 1):
@@ -384,6 +414,7 @@ def finetune(model, optimizer, scheduler, criterion, metrics,
                 f'{results["f1"]:.6f}', f'{results["auroc"]:.6f}',
                 f'{results["auprc"]:.6f}', f'{results["accuracy"]:.6f}',
                 f'{epochs:.2f}',
+                plan['rep'], plan['seed'], plan['subset_offset'],
             ])
             csv_file.flush()
             print(f"{tag} [{eval_point}/{n_evals}] step={step:,} loss={avg_train:.4f} "
@@ -392,21 +423,13 @@ def finetune(model, optimizer, scheduler, criterion, metrics,
             score = -avg_val if select_metric == 'loss' else results[select_metric]
             if score > best:
                 best = score
-                unwrapped = model._orig_mod if hasattr(model, '_orig_mod') else model
-                torch.save({
-                    'model_state_dict': unwrapped.state_dict(),
-                    'encoder_state_dict': unwrapped.encoder.state_dict(),
-                    'config': config,
-                    'arch': arch,
-                    'arch_name': arch['name'],
-                    'init_name': init_name,
-                    'train_size': plan['train_size'],
-                    'step': step,
-                    'select_metric': select_metric,
-                    'best_score': best,
-                    'best_val_accuracy': results['accuracy'],
-                    **norm_fn.save_stats(),
-                }, os.path.join(out_dir, 'best_ckpt.pt'))
+                save_checkpoint('best_ckpt.pt', select_metric, best, step, results)
+            # AUROC-selected sibling: ft_eval scores it into the *_aurocsel
+            # columns, so the replicate error bars can be checked against an
+            # accuracy-selection artifact (costs 1-3pp AUROC at n=1k).
+            if results['auroc'] > best_auroc:
+                best_auroc = results['auroc']
+                save_checkpoint('best_ckpt_auroc.pt', 'auroc', best_auroc, step, results)
 
             # Early stopping keys on val loss going stale; best-checkpoint
             # selection above stays on select_metric.
@@ -439,6 +462,13 @@ def main():
     ap.add_argument('--train-size', type=int, required=True)
     ap.add_argument('--out-dir', required=True, help='where best_ckpt.pt + results.csv land')
     ap.add_argument('--gpu', type=int, default=0, help='cuda device index; -1 for CPU (smoke tests)')
+    ap.add_argument('--rep', type=int, default=0,
+                    help='replicate index; derives seed 42+rep and a disjoint train chunk '
+                         'at per-class offset rep*train_size (rep 0 == the original run)')
+    ap.add_argument('--seed', type=int, default=None,
+                    help='override the rep-derived RNG seed (decomposition arms only)')
+    ap.add_argument('--subset-offset', type=int, default=None,
+                    help='override the rep-derived per-class train chunk offset (decomposition arms only)')
     args = ap.parse_args()
 
     config = load_config(args.config)
@@ -448,14 +478,23 @@ def main():
     device = torch.device(f'cuda:{args.gpu}') if args.gpu >= 0 else torch.device('cpu')
     if args.gpu >= 0:
         torch.cuda.set_device(args.gpu)
-    set_seed(42)
+    # The rep -> (seed, chunk) mapping lives here and only here; the workflow
+    # just loops rep indices. The explicit flags exist so a decomposition arm
+    # (fixed chunk, varied seed or vice versa) needs no new code.
+    seed = args.seed if args.seed is not None else 42 + args.rep
+    subset_offset = (args.subset_offset if args.subset_offset is not None
+                     else args.rep * args.train_size)
+    set_seed(seed)
 
     os.makedirs(args.out_dir, exist_ok=True)
-    tag = f"[{args.init}/{args.arch}/n{args.train_size:,}]"
+    rep_suffix = '' if args.rep == 0 else f'_r{args.rep}'
+    tag = f"[{args.init}/{args.arch}/n{args.train_size:,}{rep_suffix}]"
     checkpoint = resolve_checkpoint(args.checkpoint)
     print(f"{tag} init={'random' if checkpoint is None else checkpoint}")
+    print(f"{tag} rep={args.rep} seed={seed} subset_offset={subset_offset}")
 
-    train_x, train_y, val_x, val_y, norm_fn = prepare_data(config, args.train_size, device, tag)
+    train_x, train_y, val_x, val_y, norm_fn = prepare_data(
+        config, args.train_size, device, tag, subset_offset)
     n_train = len(train_x)
     if n_train != args.train_size:
         print(f"{tag} WARNING: loaded {n_train:,} train examples, requested "
@@ -467,6 +506,7 @@ def main():
         'train_size': args.train_size, 'train_bs': train_bs,
         'total_steps': total_steps, 'steps_per_epoch': steps_per_epoch,
         'eval_steps': eval_steps,
+        'rep': args.rep, 'seed': seed, 'subset_offset': subset_offset,
     }
     print(f"{tag} bs={train_bs} steps/epoch={steps_per_epoch} total_steps={total_steps:,} "
           f"epochs={total_steps / max(steps_per_epoch, 1):.1f}")

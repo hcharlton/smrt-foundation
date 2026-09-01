@@ -1,6 +1,6 @@
 # Research Status
 
-*Last updated: 2026-09-01 (IPD floors + cross-sections done; m6A renamed to m6a_grid_2_2 and expanded to 4 archs, submission pending)*
+*Last updated: 2026-09-01 (session end; m6A grid expansion SUBMITTED and running, results land async)*
 
 ## Objective
 
@@ -22,9 +22,9 @@ transparently: verify outputs by content, never by jobinfo write counters.
 - Submit BY NAME, terminal targets only (gwf chains the closure): 13 stale
   Gefion-era data targets are shouldrun and group sweeps pull them.
 - m6a_pilot_2_2 RENAMED m6a_grid_2_2 2026-09-01 (dir basename drives names
-  and paths; mv preserves mtimes - the 10 pilot combos must show completed
-  under new names BEFORE submitting). fteval balanced metrics stay barred;
-  back up its 10-row CSV before the 40-row rewrite.
+  and paths; mv preserved mtimes - VERIFIED: all 20 pilot targets completed
+  under new names, nothing rerun). fteval balanced metrics stay barred;
+  10-row CSV backed up at scratch/inter_ssl_eval_m6a_pilot_10row_backup.csv.
 
 ## CpG (5mC) benchmark - grid COMPLETE at 40 combos
 
@@ -86,8 +86,8 @@ Exact val3 anchors: floor 0.8643 AUPR / 0.9843 AUROC; reference CNN 0.9654
 prevalence on FULL val3; one table = one row set and one prevalence.
 
 m6a_grid_2_2 (renamed from m6a_pilot_2_2 2026-09-01; pilot = d768_L8 only,
-now expanded config-only to 4 archs, 30 ft + 30 pred awaiting submission).
-Pilot val3 AUPR random ->
+expanded config-only to 4 archs; 30 ft + 30 pred + fteval SUBMITTED, log
+row [pending], 8M tier running at session end). Pilot val3 AUPR random ->
 ssl: 1k 0.8486 -> 0.9059 (+0.0573; random BELOW floor), 5k +0.0146, 10k
 +0.0069, 100k +0.0015, 8M 0.9735 -> 0.9780. At 8M random MATCHES the
 fibertools CNN on both label brackets; ssl EXCEEDS it. Robustness committed
@@ -107,9 +107,9 @@ ground truth.
 
 ## To do (next session)
 
-1. m6A grid submission: git mv, verify renamed targets completed, gate
-   snapshot, back up fteval CSV, submit 30 pred + fteval BY NAME. After
-   landing: re-render m6A figures, fill the [pending] row, consider a
+1. m6A grid landing (submitted 2026-09-01, 8M tier <= 12h): check
+   `gwf status | grep m6a_grid_2_2` all completed, fill the [pending]
+   log row, re-render the discovery-driven m6A figures, build the
    per-arch m6a_grid_gap (5mc_grid_gap twin).
 2. Low-n recipe investigation FULLY CLOSED 2026-08-31 (all arms landed;
    frozen matches-or-beats joint FT at n=1k for 3 of 4 capacities, d256
