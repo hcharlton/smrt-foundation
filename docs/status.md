@@ -1,15 +1,13 @@
 # Research Status
 
-*Last updated: 2026-09-01 (model-size cross-sections completed for both benchmarks; CpG IPD floor measured)*
+*Last updated: 2026-09-01 (IPD floors + cross-sections done; m6A renamed to m6a_grid_2_2 and expanded to 4 archs, submission pending)*
 
 ## Objective
 
 Part A report. Hand-in 2026-10-09, defense 2026-10-22. Headline: SSL
-pretraining (ssl_58 autoencoder) buys its lift where labels are scarce, on
-BOTH downstream benchmarks; the lift decays as labels grow. Both benchmarks
-now share the five-size ladder {1k, 5k, 10k, 100k, 8M}. One open thread: the
-d128 negative transfer at low n (mechanism identified, in-pipeline
-confirmation pending). Otherwise report writing.
+pretraining (ssl_58 autoencoder) buys its lift where labels are scarce on
+BOTH benchmarks; the lift decays as labels grow. Shared five-size ladder
+{1k, 5k, 10k, 100k, 8M}; m6A grid expansion in flight. Report writing.
 
 ## Compute
 
@@ -17,20 +15,20 @@ GenomeDK: 2 nodes x 4 H200 (`gpu-h200`), L40S (`gpu-short` = gn-1001, 2h
 cap, schedules immediately; `gpu-l40s` deep-queued). faststorage compresses
 transparently: verify outputs by content, never by jobinfo write counters.
 
-## Workflow: 157-target gwf DAG, groups data / ssl / finetune / analysis
+## Workflow: gwf DAG (217 targets post-expansion), data/ssl/finetune/analysis
 
 - `workflow.py` = registry + wiring, `templates.py` = templates. Gate
-  snapshots in `scratch/gwf_gate/` (`11_post_frozen_anchor.tsv` = baseline;
-  `gwf status | awk '{print $2"\t"$3}' | sort`).
+  snapshots in `scratch/gwf_gate/` (`gwf status | awk '{print $2"\t"$3}' | sort`).
 - Submit BY NAME, terminal targets only (gwf chains the closure): 13 stale
   Gefion-era data targets are shouldrun and group sweeps pull them.
-- fteval_m6a_pilot_2_2 ran 2026-08-28 (contra the previous status note);
-  its balanced metrics stay barred from m6A tables per pre-registration.
+- m6a_pilot_2_2 RENAMED m6a_grid_2_2 2026-09-01 (dir basename drives names
+  and paths; mv preserves mtimes - the 10 pilot combos must show completed
+  under new names BEFORE submitting). fteval balanced metrics stay barred;
+  back up its 10-row CSV before the 40-row rewrite.
 
 ## CpG (5mC) benchmark - grid COMPLETE at 40 combos
 
-2 inits x 4 archs x {1k, 5k, 10k, 100k, 8M}. Low-n extension 2026-08-31
-(config-only, mirrors the m6A one). Held-out val3 (fteval, 40 rows; the 24
+2 inits x 4 archs x 5 sizes. Held-out val3 (fteval, 40 rows; the 24
 pre-extension rows reproduce the backup exactly):
 - n=1k lifts are capacity-ORDERED: d128 -0.023, d256 +0.076, d512 +0.098,
   d768 +0.098. n=5k: d128 -0.022, d256/d512 +0.061/+0.063, d768 +0.073.
@@ -38,12 +36,11 @@ pre-extension rows reproduce the backup exactly):
 - d768@1k is the largest SSL lift on either benchmark; 10k/100k/8M rows
   unchanged (+0.079..+0.102 / +0.022..+0.046 / +0.002..+0.004).
 - d128_L4 NEGATIVE transfer at 1k/5k: recipe-induced feature destruction,
-  NOT feature quality - CLOSED 2026-08-31, both negative_results entries
-  written. Evidence chain: frozen-feature probe (5mc_lown_frozen_probe),
-  scramble diagnostics (5mc_finetune_feature_drift: at n=1k pre->post
-  probe capacity-ordered, d128 0.619->0.566 damaged at 0.5% weight
-  drift), dynamics (5mc_lown_trajectories: every n=1k run dies at step
-  13-16, patience ~8 STEPS under dense geomspace evals).
+  NOT feature quality - CLOSED 2026-08-31, negative_results written.
+  Evidence: frozen-feature probe (5mc_lown_frozen_probe), scramble
+  diagnostics (5mc_finetune_feature_drift: d128 probe 0.619->0.566 at
+  0.5% weight drift), dynamics (5mc_lown_trajectories: n=1k runs die at
+  step 13-16, patience ~8 STEPS under dense geomspace evals).
 - Recipe arms, both landed 2026-08-31 (fteval val3):
   FROZEN (finetune_lown_frozen): d128 0.6245 (1k) / 0.6810 (5k), d768
   0.7013 / 0.7348. At n=1k freezing BEATS joint FT for both archs; joint
@@ -88,49 +85,52 @@ Exact val3 anchors: floor 0.8643 AUPR / 0.9843 AUROC; reference CNN 0.9654
 / 0.9946. Pre-registration (methodology.md 2026-08-27/28): AUPR at natural
 prevalence on FULL val3; one table = one row set and one prevalence.
 
-Pilot m6a_pilot_2_2 (d768_L8, both inits, five sizes). Val3 AUPR random ->
+m6a_grid_2_2 (renamed from m6a_pilot_2_2 2026-09-01; pilot = d768_L8 only,
+now expanded config-only to 4 archs, 30 ft + 30 pred awaiting submission).
+Pilot val3 AUPR random ->
 ssl: 1k 0.8486 -> 0.9059 (+0.0573; random BELOW floor), 5k +0.0146, 10k
 +0.0069, 100k +0.0015, 8M 0.9735 -> 0.9780. At 8M random MATCHES the
-fibertools CNN on both label brackets; ssl EXCEEDS it. Robustness all
-committed (log rows 2026-08-28): confirmed-subset bracket holds sign and
-ordering at every n; disputed labels are common-mode in the gap; the 1k
-draw was slightly HARD for the reference CNN (not a fluky easy subset).
-Correction 2026-08-31: the m6A n=1000 run had 24 eval points, not the
-"single eval point" previously claimed (config comments fixed); checkpoint
-selection operates at every size on both benchmarks.
+fibertools CNN on both label brackets; ssl EXCEEDS it. Robustness committed
+(log 2026-08-28): confirmed-subset bracket holds sign/ordering at every n;
+disputed labels common-mode; the 1k draw was slightly HARD for the
+reference CNN. Correction 2026-08-31: n=1000 had 24 eval points (not
+"single eval point"); checkpoint selection operates at every size.
 
 Figures: report/m6a_pilot_vs_floor, m6a_pilot_gap, m6a_confirmed_bracket,
 m6a_reference_trainsets, m6a_reference_line, m6a_label_noise,
 m6a_reference_scores_dist, m6a_center_class_density,
 m6a_model_size_scaling (2026-09-01: per-size AUPR cross-section from
-preds_val3 dumps NOT fteval, floor + reference rules; d768-only,
-discovery-driven), m6a_ipd_floor (2026-09-01: per-position IPD scan,
-5mc_ipd_floor twin; best = center T). Phrasing rule: "shipped-label
-benchmark", never m6A ground truth.
+preds_val3 dumps NOT fteval, floor + reference rules; discovery-driven,
+fills when the grid lands), m6a_ipd_floor (per-position IPD scan, 5mc
+twin; best = center T). Phrasing: "shipped-label benchmark", never m6A
+ground truth.
 
 ## To do (next session)
 
-1. Low-n recipe investigation FULLY CLOSED 2026-08-31 (all arms landed;
+1. m6A grid submission: git mv, verify renamed targets completed, gate
+   snapshot, back up fteval CSV, submit 30 pred + fteval BY NAME. After
+   landing: re-render m6A figures, fill the [pending] row, consider a
+   per-arch m6a_grid_gap (5mc_grid_gap twin).
+2. Low-n recipe investigation FULLY CLOSED 2026-08-31 (all arms landed;
    frozen matches-or-beats joint FT at n=1k for 3 of 4 capacities, d256
    the marginal exception; d512 frozen 0.7111 = best n=1k number).
-   Nothing pending on the cluster.
-2. Report writing. Ready to cite: both five-size scaling stories (CpG log
+3. Report writing. Ready to cite: both five-size scaling stories (CpG log
    rows 2026-08-25/31, m6A 2026-08-27/28), floor/reference framing, bracket
    robustness, AUPR metric defense, frozen-anchor methodology, figures above.
-3. Optional extras: seed repeats at n=1k + fp32/no-autocast arm (both
+4. Optional extras: seed repeats at n=1k + fp32/no-autocast arm (both
    need a --seed flag in finetune.py - hardcoded 42, RNG device-bound);
-   cross-cell m6A eval; multi-arch m6A grid (config-only).
-4. Relaunch the gdk SSL long run when ready (raise walltime in its config
+   cross-cell m6A eval.
+5. Relaunch the gdk SSL long run when ready (raise walltime in its config
    first; resumes from checkpoints/latest).
-5. Cleanup: data/tmp fibertools tar/npz + Revio_train_npy duplicate (~45
+6. Cleanup: data/tmp fibertools tar/npz + Revio_train_npy duplicate (~45
    GB, re-derivable); retire or build the 13 stale data targets; one full
    `python -m pytest tests/` for a clean record.
 
 ## Tests
 
-.venv is the single test environment. test_zarr_to_methyl_memmap_v2 17,
-test_cpg_pipeline_fidelity 18, test_ssl_shared_train 3,
-test_npy_to_m6a_memmap 32, test_predict_eval 9. Details: tests/readme.md.
+.venv is the single test environment. 79 tests across 5 modules
+(zarr_to_methyl_memmap_v2, cpg_pipeline_fidelity, ssl_shared_train,
+npy_to_m6a_memmap, predict_eval). Details: tests/readme.md.
 
 ## Established results
 
@@ -141,7 +141,7 @@ test_npy_to_m6a_memmap 32, test_predict_eval 9. Details: tests/readme.md.
 | ssl_58 d768 best probe 0.7133 top1 | ssl_58 d768_L8_long | auto_best = step 3.52M |
 | CpG: SSL lift capacity-ordered at n=1k (+0.076..+0.098, d128 NEGATIVE); +0.05-0.10 at 10k; ~+0.003 at 8M | finetune_example 40-combo grid | val3-confirmed (fteval) |
 | CpG low n: frozen readout matches-or-beats joint FT at n=1k for 3 of 4 archs; d128 deficit = recipe-induced feature destruction | finetune_lown_frozen (4 archs) + finetune_lown_sane_lr | frozen @1k 0.625/0.645/0.711/0.701 (d512 best, non-monotone; d256 = marginal exception, early auto_best ckpt); uniform 3e-4 does NOT rescue d128 (negative_results 2026-08-31) |
-| m6A: SSL lift +0.057 AUPR at n=1k (random below floor), decaying; robust to label cleaning | m6a_pilot_2_2 | natural prevalence, full val3 |
+| m6A: SSL lift +0.057 AUPR at n=1k (random below floor), decaying; robust to label cleaning | m6a_grid_2_2 pilot tier (d768) | natural prevalence, full val3 |
 | m6A honest-split window: floor 0.864 -> their CNN 0.965 AUPR (val3) | report/m6a_reference_line | ssl@8M exceeds their CNN on both brackets |
 | m6A label noise: ~21% suspect positives at t95; both inits FIT them | report/m6a_label_noise + bracket | 79% confirmable = ceiling |
 

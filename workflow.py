@@ -198,12 +198,12 @@ CONFIG = {
 # arch x init x train_size combo, plus a shared reprobe target per SSL encoder.
 FINETUNE_EXPERIMENTS = [
     'scripts/experiments/finetune_example/config.yaml',
-    # m6A pilot (docs/fiberseq_m6a_dataset.md): d768_L8 x {random, ssl_58_best}
-    # x {1k, 5k, 10k, 100k, 8M}. Both grids now share the five-size ladder
-    # (finetune_example low-n extension 2026-08-31). Submit BY NAME - group
-    # sweeps pull stale targets. Its d768 reprobe dir dedups against
-    # finetune_example's.
-    'scripts/experiments/m6a_pilot_2_2/config.yaml',
+    # m6A grid (docs/fiberseq_m6a_dataset.md): 4 archs x {random, ssl_58_best}
+    # x {1k, 5k, 10k, 100k, 8M}. Renamed from m6a_pilot_2_2 2026-09-01 when
+    # the d768-only pilot was expanded to the full grid; both benchmarks share
+    # the five-size ladder. Submit BY NAME - group sweeps pull stale targets.
+    # Its reprobe dirs dedup against finetune_example's.
+    'scripts/experiments/m6a_grid_2_2/config.yaml',
     # Frozen-encoder anchor for the low-n 5mC grid (d128 negative-transfer
     # mechanism check, 2026-08-31): d128+d768, ssl init only, n {1k, 5k}.
     # Its reprobe dirs dedup against finetune_example's.

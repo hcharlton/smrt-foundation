@@ -16,7 +16,7 @@ alt.data_transformers.enable("vegafusion")
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
-EXP = ROOT / "scripts/experiments/m6a_pilot_2_2"
+EXP = ROOT / "scripts/experiments/m6a_grid_2_2"  # renamed from m6a_pilot_2_2
 
 scores = {}
 for p in sorted(EXP.glob("*/d768_L8/n*/preds_val3.parquet")):

@@ -34,7 +34,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = Path(__file__).resolve().parent
-EXP = ROOT / "scripts/experiments/m6a_pilot_2_2"
+EXP = ROOT / "scripts/experiments/m6a_grid_2_2"
 FLOOR_STATS = ROOT / "report/m6a_ipd_floor/stats.json"
 REF_STATS = ROOT / "report/m6a_pilot_vs_floor/stats.json"
 SERIES_COLORS = {"random": "#4c78a8", "ssl_58_best": "#f58518"}

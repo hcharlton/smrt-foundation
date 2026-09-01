@@ -1,13 +1,14 @@
 experiment_type: 'supervised'
-experiment_name: 'm6a_pilot_2_2'
+experiment_name: 'm6a_grid_2_2'
 run_message: >-
-  Fiberseq m6A pilot on the 2.2 chemistry (docs/fiberseq_m6a_dataset.md):
-  random vs ssl_58 init at the combo where the CpG delta peaked (d768 at
-  n=10k), across the data-scaling ladder. Primary metric is AUPR at natural
+  Fiberseq m6A grid on the 2.2 chemistry (docs/fiberseq_m6a_dataset.md):
+  random vs ssl_58 init across 4 archs x the five-size ladder. Renamed from
+  m6a_pilot_2_2 on 2026-09-01 when the d768-only pilot was expanded to the
+  full grid (dir moved with mtimes preserved, so the 10 pilot combos stay
+  completed under the new target names). Primary metric is AUPR at natural
   prevalence on full val3 via the natural_val3 prediction dumps; in-training
   metrics stay balanced and are for selection only. Submit targets BY NAME
-  (group sweeps over-submit); the multi-arch m6A grid is a later config edit,
-  not a new harness.
+  (group sweeps over-submit).
 
 # gwf reads these for the per-combo single-GPU targets. One GPU per combo.
 resources:
@@ -43,10 +44,13 @@ neg_data_val: 'data/01_processed/val_sets/m6a_2_2.memmap/neg/val2'
 analysis:
   natural_val3: true
 
-# d768_L8 only for the pilot: the CpG grid's largest SSL-vs-random delta was
-# d768 at n=10k. Adding an arch later is one line here (ssl_exp_dirs below
-# already lists all four). n_head MUST match the ssl_58 pretraining config.
+# Full 4-arch grid since 2026-09-01 (the pilot ran d768_L8 only: the CpG
+# grid's largest SSL-vs-random delta was d768 at n=10k). n_head MUST match
+# the ssl_58 pretraining config (d128_L4 h2, NOT d/64).
 architectures:
+  d128_L4: { d_model: 128, n_layers: 4, n_head: 2 }
+  d256_L8: { d_model: 256, n_layers: 8, n_head: 4 }
+  d512_L8: { d_model: 512, n_layers: 8, n_head: 8 }
   d768_L8: { d_model: 768, n_layers: 8, n_head: 12 }
 
 # random is the control; ssl_58_best resolves the best-probe milestone per

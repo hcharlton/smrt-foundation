@@ -1,13 +1,14 @@
 """m6A pilot classifiers vs the center-IPD floor and the reference CNN.
 
-Hypothesis: the pilot classifiers (m6a_pilot_2_2: random vs ssl_58 init
+Hypothesis: the pilot classifiers (m6a_grid_2_2, formerly m6a_pilot_2_2:
+random vs ssl_58 init
 across the data-scaling ladder) land inside the discriminative window that
 the no-model center-IPD floor and the fibertools final 2.2 CNN bracket on
 full val3 at natural prevalence - and the SSL-random gap, if any, is
 largest at small n (the CpG grid's pattern).
 
 DISCOVERY-DRIVEN: globs the experiment dir for natural-prevalence
-preds_val3.parquet dumps (written by the pred_m6a_pilot_2_2_* gwf targets),
+preds_val3.parquet dumps (written by the pred_m6a_grid_2_2_* gwf targets),
 so extending the config later extends this figure with no edits. A dump
 whose positive rate looks balanced (0.35-0.65) is excluded with a warning:
 balanced AUPR is not commensurable with the floor (the pre-registered rule,
@@ -36,7 +37,7 @@ alt.data_transformers.enable("vegafusion")
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = Path(__file__).resolve().parent
 
-EXP_DIR = ROOT / "scripts/experiments/m6a_pilot_2_2"
+EXP_DIR = ROOT / "scripts/experiments/m6a_grid_2_2"  # renamed from m6a_pilot_2_2
 M6A_ROOT = ROOT / "data/01_processed/val_sets/m6a_2_2.memmap"
 SPLIT = "val3"
 
@@ -121,7 +122,7 @@ def main():
     combos = discover_preds(EXP_DIR)
     if not combos:
         raise SystemExit(f"no preds_val3.parquet under {EXP_DIR}/*/*/n*/ - "
-                         f"run the pred_m6a_pilot_2_2_* targets first")
+                         f"run the pred_m6a_grid_2_2_* targets first")
 
     stats = {"split": SPLIT, "combos": {}, "excluded": []}
     rows = []

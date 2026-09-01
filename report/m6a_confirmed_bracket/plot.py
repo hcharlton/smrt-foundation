@@ -20,7 +20,7 @@ alt.data_transformers.enable("vegafusion")
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
-EXP = ROOT / "scripts/experiments/m6a_pilot_2_2"
+EXP = ROOT / "scripts/experiments/m6a_grid_2_2"  # renamed from m6a_pilot_2_2
 SIDECAR = ROOT / "data/01_processed/val_sets/m6a_2_2.memmap/reference_scores.parquet"
 
 t95 = float(pl.read_parquet_metadata(SIDECAR)["t95"])
