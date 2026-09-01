@@ -410,7 +410,7 @@ Last run: 2026-09-01, 32 passed in 26s on GenomeDK (CPU, `.venv`), after adding 
 
 ### `test_predict_eval.py`
 
-Covers the analysis step (Phase D): `scripts/predict.py`, `scripts/utils/load_classifier.py`, and the `ft_eval.py` results walker. The two checkpoint tests use real artifacts (the Phase C smoke checkpoint in `scratch/ft_smoke/` and a legacy supervised_53 d128 checkpoint) and skip when those are absent.
+Covers the analysis step (Phase D): `scripts/predict.py`, `scripts/utils/load_classifier.py`, the `ft_eval.py` results walker, and `scripts/ft_collect.py`. The two checkpoint tests use real artifacts (the Phase C smoke checkpoint in `scratch/ft_smoke/` and a legacy supervised_53 d128 checkpoint) and skip when those are absent.
 
 | Class | Test | Verifies |
 |---|---|---|
@@ -419,11 +419,17 @@ Covers the analysis step (Phase D): `scripts/predict.py`, `scripts/utils/load_cl
 |  | `test_no_balance_dumps_every_row` | `predict --no-balance` (the m6A natural-prevalence path): no truncation, class counts equal the leaf totals, and the (label, shard, row) identity mapping still addresses the right tensor |
 | `TestCollectResults` | `test_both_layouts_collected` | `_collect_results` walks 5-level legacy (`recipe/init/arch/n<size>`) and 4-level finetune.py (`recipe='flat'`) layouts in one pass; other depths ignored |
 |  | `test_recipe_filter_only_hits_legacy_layout` | The recipes filter excludes legacy recipes but never the flat layout |
+|  | `test_bare_leaf_is_rep_zero` | An unsuffixed `n<size>` leaf parses as rep 0 (pre-replicate rows keep their identity) |
+|  | `test_replicate_leaf_parses` | `n<size>_r<rep>` parses into (size, rep) and coexists with the bare leaf of the same size |
+|  | `test_malformed_leaf_skipped` | `n200_r`, `n_r1`, `nab`, `n200_s1` are all skipped, not misparsed |
 | `TestLoadClassifierCkpt` | `test_finetune_arch_key` | `load_classifier_ckpt` rebuilds a finetune.py checkpoint (`arch` key): correct metadata, KineticsNorm restored, forward pass shape (B, 1) |
 |  | `test_legacy_arch_cfg_key` | Same for a legacy ds_grid_v3 checkpoint (`arch_cfg` key) via the lazy import |
+| `TestFtCollect` | `test_joins_and_fills_legacy` | Legacy (13-col) and replicate fteval CSVs join into one parquet; legacy rows get their factual provenance (rep 0, seed 42, offset 0), replicate rows keep theirs |
+|  | `test_missing_csv_fails_loudly` | A missing input CSV exits with an error, never a partial parquet |
+|  | `test_malformed_exp_flag_fails` | `--exp` without `NAME=CSV` form exits with usage guidance |
 
-Last run: 2026-08-27, 9 passed on GenomeDK (CPU, `.venv`), together with
-test_npy_to_m6a_memmap (41 total, 48s).
+Last run: 2026-09-01, 15 passed in 15s on GenomeDK (CPU, `.venv`), after adding
+the replicate-leaf walker tests and `TestFtCollect`.
 
 ---
 

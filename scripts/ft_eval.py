@@ -13,11 +13,14 @@ val1 winner.
 
 `evaluate` walks one FT experiment dir, handling both run layouts (legacy
 `<ft_exp_dir>/<recipe>/<init>/<arch>/n<size>/results.csv` and finetune.py's
-flat `<ft_exp_dir>/<init>/<arch>/n<size>/results.csv`, recorded as
-recipe='flat'), selects the best row per (init, arch, size) on val_accuracy,
-loads the corresponding `best_ckpt.pt` (either checkpoint generation, via
-scripts.utils.load_classifier), runs a single forward pass over val3, and
-emits `inter_ssl_eval.csv` with test_top1/auroc/auprc/f1/loss per artifact.
+flat `<ft_exp_dir>/<init>/<arch>/n<size>[_r<rep>]/results.csv`, recorded as
+recipe='flat'), selects the best row per (init, arch, size, rep) on
+val_accuracy, loads the corresponding `best_ckpt.pt` (either checkpoint
+generation, via scripts.utils.load_classifier), runs a single forward pass
+over val3, and emits `inter_ssl_eval.csv` with test_top1/auroc/auprc/f1/loss
+per artifact -- one row per replicate, plus `*_aurocsel` columns scored from
+the auroc-selected sibling checkpoint where one exists (null otherwise), and
+the seed/subset_offset provenance read from the checkpoint meta.
 
 Orchestration (submit reprobe → wait → submit FT → wait → submit evaluate, with
 Slurm `--dependency=afterok` chaining) is deliberately NOT in this file — it's
@@ -33,6 +36,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -251,16 +255,27 @@ def cmd_reprobe(args) -> None:
 
 # ---------- Subcommand: evaluate (B + C combined) ---------------------------
 
+# Combo leaf: n<size> for the canonical run, n<size>_r<rep> for replicates.
+# A leaf SUFFIX rather than a subdirectory, so the depth dispatch below is
+# untouched (an extra level would collide with the legacy-recipe branch).
+_LEAF_RE = re.compile(r'^n(\d+)(?:_r(\d+))?$')
+
+
 def _collect_results(ft_exp_dir: Path, recipes: list[str]) -> pl.DataFrame:
     """Walk every results.csv under ft_exp_dir into a single DataFrame.
 
     Dispatches on path depth relative to ft_exp_dir:
 
-        5 parts  recipe / init / arch / n<size> / results.csv
+        5 parts  recipe / init / arch / n<size>[_r<rep>] / results.csv
                  legacy ds_grid_v3 layout (supervised_53/54); kept only when
                  the recipe is in `recipes`.
-        4 parts  init / arch / n<size> / results.csv
+        4 parts  init / arch / n<size>[_r<rep>] / results.csv
                  finetune.py layout; recorded with recipe='flat'.
+
+    `rep` comes from the leaf name (0 when unsuffixed): the path is the combo's
+    identity in the DAG, so it also keys the grouping downstream. The seed /
+    subset_offset provenance is read from the checkpoint meta at eval time, not
+    trusted from the CSV.
     """
     frames = []
     for csv_path in sorted(ft_exp_dir.rglob('results.csv')):
@@ -274,17 +289,17 @@ def _collect_results(ft_exp_dir: Path, recipes: list[str]) -> pl.DataFrame:
             init_name, arch, n_size, _ = rel.parts
         else:
             continue
-        if not n_size.startswith('n'):
+        m = _LEAF_RE.match(n_size)
+        if not m:
             continue
-        try:
-            size = int(n_size[1:])
-        except ValueError:
-            continue
+        size = int(m.group(1))
+        rep = int(m.group(2) or 0)
         df = pl.read_csv(csv_path).with_columns([
             pl.lit(recipe).alias('recipe'),
             pl.lit(init_name).alias('init_name'),
             pl.lit(arch).alias('arch'),
             pl.lit(size).alias('size'),
+            pl.lit(rep).alias('rep'),
             pl.lit(str(csv_path.parent / 'best_ckpt.pt')).alias('ckpt_path'),
         ])
         frames.append(df)
@@ -294,7 +309,10 @@ def _collect_results(ft_exp_dir: Path, recipes: list[str]) -> pl.DataFrame:
 
 
 def cmd_evaluate(args) -> None:
-    """Pick best recipe per (init, arch, size) on val_metric, then eval each on val3."""
+    """Pick the best row per (init, arch, size, rep) on val_metric, then eval
+    each winner on val3. Replicates are separate rows by construction: leaving
+    `rep` out of the grouping would silently collapse them into a best-of-N
+    oracle."""
     ft_exp_dir = Path(args.ft_exp_dir).resolve()
     recipes = [r.strip() for r in args.recipes.split(',') if r.strip()]
 
@@ -310,14 +328,14 @@ def cmd_evaluate(args) -> None:
 
     best = (
         all_df.sort(by=args.metric, descending=True, nulls_last=True)
-        .group_by(['init_name', 'arch', 'size'], maintain_order=True)
+        .group_by(['init_name', 'arch', 'size', 'rep'], maintain_order=True)
         .first()
         .select([
-            'init_name', 'arch', 'size', 'recipe', 'step',
+            'init_name', 'arch', 'size', 'rep', 'recipe', 'step',
             pl.col(args.metric).alias('val_metric'),
             'ckpt_path',
         ])
-        .sort(['init_name', 'arch', 'size'])
+        .sort(['init_name', 'arch', 'size', 'rep'])
     )
     entries = best.to_dicts()
     print(f"\nSelected {len(entries)} winning recipes:")
@@ -336,33 +354,62 @@ def cmd_evaluate(args) -> None:
 
     print(f"\nEvaluating on val3: pos={args.pos_data_test}  neg={args.neg_data_test}  limit={args.limit:,}")
 
-    rows = []
-    for i, entry in enumerate(entries, 1):
-        print(f"\n[{i}/{len(entries)}] init={entry['init_name']} arch={entry['arch']} "
-              f"n={entry['size']} recipe={entry['recipe']}")
-        ckpt_path = Path(entry['ckpt_path'])
-        if not ckpt_path.exists():
-            print(f"  SKIP {ckpt_path}: file not found", file=sys.stderr)
-            continue
-        model, norm, _ = load_classifier_ckpt(ckpt_path)
+    def _score(ckpt_path, prefix=''):
+        """Load one checkpoint, score it on val3. Returns (metrics, meta, params)."""
+        model, norm, meta = load_classifier_ckpt(ckpt_path)
         params = sum(p.numel() for p in model.parameters())
-        print(f"  params={params:,}")
         model = model.to(device)
-
         ds = LabeledMemmapDataset(
             args.pos_data_test, args.neg_data_test,
             limit=args.limit, norm_fn=norm, balance=True,
         )
         dl = DataLoader(ds, batch_size=args.batch_size, shuffle=False,
                         num_workers=args.num_workers)
-        metrics = _evaluate_model(model, dl, device)
-        for k, v in metrics.items():
-            print(f"  {k}={v:.4f}")
-        rows.append({**entry, 'params': params, **metrics})
-
+        metrics = {f'{k}{prefix}': v
+                   for k, v in _evaluate_model(model, dl, device).items()}
         del model, ds, dl
         if device.type == 'cuda':
             torch.cuda.empty_cache()
+        return metrics, meta, params
+
+    # The aurocsel sibling exists only for runs trained after the replicate
+    # change (finetune.py saves best_ckpt_auroc.pt alongside the select_metric
+    # winner); older combos get nulls rather than a re-run.
+    aurocsel_null = {f'{k}_aurocsel': None for k in
+                     ('test_top1', 'test_auroc', 'test_auprc', 'test_f1', 'test_loss')}
+
+    rows = []
+    for i, entry in enumerate(entries, 1):
+        print(f"\n[{i}/{len(entries)}] init={entry['init_name']} arch={entry['arch']} "
+              f"n={entry['size']} rep={entry['rep']} recipe={entry['recipe']}")
+        ckpt_path = Path(entry['ckpt_path'])
+        if not ckpt_path.exists():
+            print(f"  SKIP {ckpt_path}: file not found", file=sys.stderr)
+            continue
+        metrics, meta, params = _score(ckpt_path)
+        print(f"  params={params:,}")
+        for k, v in metrics.items():
+            print(f"  {k}={v:.4f}")
+        row = {
+            **entry,
+            # Legacy checkpoints predate the provenance fields; their factual
+            # values are the old hardcoded seed and the unshifted chunk.
+            'seed': meta.get('seed', 42),
+            'subset_offset': meta.get('subset_offset', 0),
+            'params': params,
+            **metrics,
+            'step_aurocsel': None,
+            **aurocsel_null,
+        }
+
+        sibling = ckpt_path.parent / 'best_ckpt_auroc.pt'
+        if sibling.exists():
+            metrics2, meta2, _ = _score(sibling, prefix='_aurocsel')
+            print(f"  aurocsel (step {meta2.get('step')}): " +
+                  ' '.join(f'{k}={v:.4f}' for k, v in metrics2.items()))
+            row.update(metrics2)
+            row['step_aurocsel'] = meta2.get('step')
+        rows.append(row)
 
     if not rows:
         sys.exit("No usable entries; nothing written")
