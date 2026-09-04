@@ -1,6 +1,6 @@
 # Research Status
 
-*Last updated: 2026-09-04 (full-budget frozen arms on both benchmarks SUBMITTED, in flight; m6A replicate preds retrofit and the 1600-run joint-recipe grid at n=5k wired, verified, CPU-smoked, not yet submitted; the full-budget joint arms were dropped)*
+*Last updated: 2026-09-04 (frozen arms, replicate preds and the 1600-run recipe grid all SUBMITTED and in flight; the grid's collect target is sharded per arch after Slurm refused 1600 dependencies, submit it now; the full-budget joint arms were dropped)*
 
 ## Objective
 
@@ -26,6 +26,8 @@ verify outputs by content, never by jobinfo write counters.
 - `bash status.sh [group]` = short view (gwf has no default-format setting);
   the grid sits in its own group `recipe_grid`. Submit BY NAME, terminal
   targets only (13 stale data targets are shouldrun). `gwf run --dry-run`.
+  Slurm cap: no job may declare > 1000 dependencies (MAX_SLURM_DEPS), so
+  big grids get per-arch collect shards + a merge target.
 - `analysis:` knobs: `natural_val3`, `replicate_preds`, `preds: false`,
   `fteval: false`, `collect: true`. `recipe_axes:` (NEW) = recipe grids via the
   torch-free `scripts/utils/recipe_grid.py` (targets `ft_<exp>_<recipe>_...`,
@@ -61,22 +63,20 @@ x 2 inits x 4 archs; names `h3em4_e3em5_w0.3_top2`; frozen-full 5k cells =
 the frozen anchor. PRE-REGISTERED selection on val2 only (flip fraction and
 max drop at or below the frozen-full 5k cells, then highest mean paired
 val2 lift); NEVER on val3. Winner -> joint arm, both benchmarks, next
-batch. ~5 min per run on L40S (d768 ~8), ~130 L40S-hours; flip the
-config's partition to gpu-h200 if gpu-short backs up.
+batch. ~5 min per run on L40S (d768 ~8), ~130 L40S-hours, all queued.
 
-Verified: gate 17 -> 19; spec spot checks (frozen rep-1 `--rep`, 8M on
+Verified: gates 17 -> 22; spec spot checks (frozen rep-1 `--rep`, 8M on
 h200 12h, grid `--recipe` + four `--override`s, rep-0 m6A preds
-byte-identical); dry runs (`ft_collect` = 240 ft + 2 fteval + itself);
-CPU smokes (val_limit 20000 copies): frozen d128 random rep 1 n=1k 31/31
-evals to step 100; grid cell d128 random top2 h3em4/e3em5 w0.3 40/40 evals
-to step 600, top 2 of 4 blocks + head trainable, provenance in CSV + ckpt.
+byte-identical, collect shards 400 deps); CPU smokes (val_limit 20000
+copies): frozen d128 random rep 1 n=1k 31/31 evals to step 100; grid cell
+d128 random top2 h3em4/e3em5 w0.3 40/40 evals to step 600, provenance in CSV + ckpt.
 
-Submission (user):
+Submission (user; frozen closure, preds and the 1600 grid runs went in
+2026-09-04, the collectors did not, Slurm refused 1600 dependencies):
 ```bash
 conda activate smrt-foundation
-gwf run ft_collect                                   # DONE 2026-09-04: 240 frozen ft + 2 fteval + parquet
-gwf status | awk '$2 ~ /^pred_(finetune_frozen_full|m6a_frozen_full|m6a_grid_2_2)_/ && $3 == "shouldrun" {print $2}' | xargs gwf run
-gwf run collect_finetune_recipe_grid                 # 1600 grid runs + runs/curves parquets
+gwf run collect_finetune_recipe_grid   # 4 per-arch shards (400 deps each) + merge; runs already queued
+bash status.sh recipe_grid
 ```
 
 Post-landing: frozen sanity (120 fteval rows per arm; last_step == planned
@@ -129,8 +129,8 @@ pilot_gap (d768-only), plus 7 supporting. Phrasing: "shipped-label benchmark".
 
 ## Tests
 
-.venv is the single test environment. New tests/test_recipe_grid.py (axes,
-overrides, partial freeze, provenance, grid_collect); CSV header 23 columns. Full suite 2026-09-04: 326 passed, 12 skipped, 0 failed.
+.venv is the single test environment; tests/test_recipe_grid.py covers axes,
+overrides, partial freeze, provenance, grid_collect. 2026-09-04: 327 passed, 12 skipped, 0 failed.
 
 ## Established results
 

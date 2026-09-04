@@ -291,6 +291,27 @@ class TestGridCollect:
         assert set(['recipe', 'init_name', 'arch', 'size', 'rep', 'step', 'val_auroc']) <= set(curves.columns)
         assert curves.filter(pl.col('recipe').is_null()).height == 3
 
+    def test_arch_filter_and_merge(self, tmp_path):
+        from scripts.grid_collect import collect, merge
+        import polars as pl
+        _write_run(tmp_path, ('h3em4_e3em5_w0.3_top2', 'random', 'd128_L4', 'n5000'), [0.6, 0.7, 0.8],
+                   extra={'recipe': 'h3em4_e3em5_w0.3_top2'})
+        _write_run(tmp_path, ('h3em4_e3em5_w0.3_top2', 'random', 'd768_L8', 'n5000'), [0.5, 0.6],
+                   extra={'recipe': 'h3em4_e3em5_w0.3_top2'})
+        a_runs, a_curves = collect(tmp_path, self.CONFIG, arch='d128_L4')
+        b_runs, b_curves = collect(tmp_path, self.CONFIG, arch='d768_L8')
+        assert a_runs['arch'].to_list() == ['d128_L4'] and b_runs['arch'].to_list() == ['d768_L8']
+        assert a_curves.height == 3 and b_curves.height == 2
+        for i, (r, c) in enumerate([(a_runs, a_curves), (b_runs, b_curves)]):
+            r.write_parquet(tmp_path / f'{i}_runs.parquet'); c.write_parquet(tmp_path / f'{i}_curves.parquet')
+        runs, curves = merge([tmp_path / '0_runs.parquet', tmp_path / '1_runs.parquet'],
+                             [tmp_path / '0_curves.parquet', tmp_path / '1_curves.parquet'])
+        full_runs, full_curves = collect(tmp_path, self.CONFIG)
+        assert runs.height == full_runs.height == 2 and curves.height == full_curves.height == 5
+        assert sorted(runs['arch'].to_list()) == ['d128_L4', 'd768_L8']
+        with pytest.raises(SystemExit, match='d999'):
+            collect(tmp_path, self.CONFIG, arch='d999')
+
     def test_short_curves_have_null_flips(self):
         from scripts.grid_collect import trajectory_metrics
         import polars as pl

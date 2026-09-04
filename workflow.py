@@ -623,16 +623,7 @@ def register_analysis(config_path):
                         )
 
     if collect_on:
-        gwf.target_from_template(
-            name=f'collect_{exp_name}',
-            template=templates.grid_collect(
-                exp_dir=exp_dir,
-                result_csvs=[f for f in combo_files if f.endswith('results.csv')],
-                out_runs=templates.abs_path(f'data/02_analysis/{exp_name}_runs.parquet'),
-                out_curves=templates.abs_path(f'data/02_analysis/{exp_name}_curves.parquet'),
-                group='analysis',
-            ),
-        )
+        register_collect(exp_name, exp_dir, combo_files, config)
 
     if not fteval_on:
         return None
@@ -648,6 +639,61 @@ def register_analysis(config_path):
         ),
     )
     return target.outputs[0]
+
+
+# GenomeDK's sbatch cli_filter (lua) refuses a job that declares more than
+# 1000 dependencies, and gwf hands every in-flight dependency to sbatch as an
+# `afterok` job id. Seen 2026-09-04 when the 1600-run recipe grid's collect
+# target was submitted: the runs went in, the collector was rejected.
+MAX_SLURM_DEPS = 1000
+
+
+def register_collect(exp_name, exp_dir, combo_files, config):
+    """`collect_<exp>`: the experiment's results.csv files -> runs/curves
+    parquets in data/02_analysis (templates.grid_collect). A grid with more
+    runs than MAX_SLURM_DEPS is collected per arch (`collect_<exp>_<arch>`,
+    each depending on its own runs) and `collect_<exp>` becomes the merge of
+    those shards, so no job declares more than an arch's worth of
+    dependencies and the per-arch parquet is available as soon as that arch
+    lands. Small experiments keep the single target."""
+    out_runs = templates.abs_path(f'data/02_analysis/{exp_name}_runs.parquet')
+    out_curves = templates.abs_path(f'data/02_analysis/{exp_name}_curves.parquet')
+    result_csvs = [f for f in combo_files if f.endswith('results.csv')]
+    if len(result_csvs) <= MAX_SLURM_DEPS:
+        gwf.target_from_template(
+            name=f'collect_{exp_name}',
+            template=templates.grid_collect(
+                exp_dir=exp_dir, result_csvs=result_csvs,
+                out_runs=out_runs, out_curves=out_curves, group='analysis'),
+        )
+        return
+
+    # The arch is the path component right above the leaf; combo_out_dir puts
+    # it there in both the recipe and the recipe-less layout.
+    by_arch = {}
+    for f in result_csvs:
+        by_arch.setdefault(os.path.basename(os.path.dirname(os.path.dirname(f))), []).append(f)
+    shard_runs, shard_curves = [], []
+    for arch_name, files in by_arch.items():
+        if len(files) > MAX_SLURM_DEPS:
+            raise ValueError(f'{exp_name}: arch {arch_name} has {len(files)} runs, above the '
+                             f'{MAX_SLURM_DEPS}-dependency Slurm cap; split the collect further')
+        runs_p = templates.abs_path(f'data/02_analysis/{exp_name}_{arch_name}_runs.parquet')
+        curves_p = templates.abs_path(f'data/02_analysis/{exp_name}_{arch_name}_curves.parquet')
+        gwf.target_from_template(
+            name=f'collect_{exp_name}_{arch_name}',
+            template=templates.grid_collect(
+                exp_dir=exp_dir, result_csvs=files, out_runs=runs_p, out_curves=curves_p,
+                group='analysis', arch=arch_name),
+        )
+        shard_runs.append(runs_p)
+        shard_curves.append(curves_p)
+    gwf.target_from_template(
+        name=f'collect_{exp_name}',
+        template=templates.grid_merge(
+            shard_runs=shard_runs, shard_curves=shard_curves,
+            out_runs=out_runs, out_curves=out_curves, group='analysis'),
+    )
 
 
 def register_ssl(config_path):

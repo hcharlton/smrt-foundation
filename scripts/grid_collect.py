@@ -2,13 +2,18 @@
 parquets: one row per RUN (trajectory metrics, selection numbers, provenance)
 and one row per EVAL POINT (the curves themselves, with the same provenance).
 
-    python -m scripts.grid_collect \
-        --exp_dir scripts/experiments/finetune_recipe_grid \
+    python -m scripts.grid_collect collect \
+        --exp_dir scripts/experiments/finetune_recipe_grid [--arch d128_L4] \
         --out-runs data/02_analysis/finetune_recipe_grid_runs.parquet \
         --out-curves data/02_analysis/finetune_recipe_grid_curves.parquet
+    python -m scripts.grid_collect merge \
+        --shard-runs a_runs.parquet b_runs.parquet --shard-curves a_curves.parquet b_curves.parquet \
+        --out-runs ... --out-curves ...
 
 Built for the recipe grid (workflow.py registers `collect_<exp>` when a
-config sets `analysis.collect: true`), but it walks any experiment dir:
+config sets `analysis.collect: true`; grids with more runs than Slurm's
+per-job dependency cap are collected per arch with `--arch` and merged), but
+`collect` walks any experiment dir:
 the 5-part `<recipe>/<init>/<arch>/n<size>[_r<rep>]/results.csv` layout and
 the 4-part recipe-less one (recipe = null). Run it on the landed grids to
 get the same trajectory metrics for the early-stopped recipe.
@@ -63,21 +68,24 @@ def compute_total_steps(train_size, batch_size, scaling):
                scaling['max_steps'])
 
 
-def walk_runs(exp_dir):
-    """Yield (recipe|None, init_name, arch, size, rep, csv_path) per run."""
+def walk_runs(exp_dir, arch=None):
+    """Yield (recipe|None, init_name, arch, size, rep, csv_path) per run,
+    optionally only for one arch."""
     for csv_path in sorted(Path(exp_dir).rglob('results.csv')):
         rel = csv_path.relative_to(exp_dir).parts
         if len(rel) == 5:
-            recipe, init_name, arch, leaf, _ = rel
+            recipe, init_name, run_arch, leaf, _ = rel
         elif len(rel) == 4:
             recipe = None
-            init_name, arch, leaf, _ = rel
+            init_name, run_arch, leaf, _ = rel
         else:
+            continue
+        if arch is not None and run_arch != arch:
             continue
         m = LEAF_RE.match(leaf)
         if not m:
             continue
-        yield recipe, init_name, arch, int(m.group(1)), int(m.group(2) or 0), csv_path
+        yield recipe, init_name, run_arch, int(m.group(1)), int(m.group(2) or 0), csv_path
 
 
 def read_results(csv_path):
@@ -122,17 +130,18 @@ def trajectory_metrics(df, total_steps):
     }
 
 
-def collect(exp_dir, config):
-    """(runs_df, curves_df) for every results.csv under exp_dir."""
+def collect(exp_dir, config, arch=None):
+    """(runs_df, curves_df) for every results.csv under exp_dir (one arch
+    when `arch` is given)."""
     scaling = config['scaling']
     batch_size = int(config['classifier']['batch_size'])
     run_rows, curve_frames = [], []
-    for recipe, init_name, arch, size, rep, csv_path in walk_runs(exp_dir):
+    for recipe, init_name, run_arch, size, rep, csv_path in walk_runs(exp_dir, arch):
         df = read_results(csv_path)
         if df.height == 0:
             print(f"  skipping empty {csv_path}", file=sys.stderr)
             continue
-        ident = {'recipe': recipe, 'init_name': init_name, 'arch': arch,
+        ident = {'recipe': recipe, 'init_name': init_name, 'arch': run_arch,
                  'size': size, 'rep': rep}
         last = df.row(-1, named=True)
         prov = {k: last.get(k) for k in ('seed', 'subset_offset', 'head_lr',
@@ -147,7 +156,7 @@ def collect(exp_dir, config):
                              for k, v in ident.items()])
         )
     if not run_rows:
-        sys.exit(f"no results.csv found under {exp_dir}")
+        sys.exit(f"no results.csv found under {exp_dir}" + (f" for arch {arch}" if arch else ""))
     runs = pl.DataFrame(run_rows, infer_schema_length=None)
     # Explicit dtypes for the columns that are all-null in recipe-less dirs.
     runs = runs.with_columns([
@@ -158,30 +167,51 @@ def collect(exp_dir, config):
     return runs, curves
 
 
-def main():
-    ap = argparse.ArgumentParser(description="Collect per-run results.csv files into flat parquets.")
-    ap.add_argument('--exp_dir', required=True, help='experiment dir (parent of the run tree)')
-    ap.add_argument('--config', default=None,
-                    help='config.yaml for the planned step budget (default <exp_dir>/config.yaml)')
-    ap.add_argument('--out-runs', required=True, help='one row per run')
-    ap.add_argument('--out-curves', required=True, help='one row per eval point')
-    args = ap.parse_args()
+def merge(shard_runs, shard_curves):
+    """Concatenate per-shard parquets (same schema by construction)."""
+    runs = pl.concat([pl.read_parquet(p) for p in shard_runs], how='diagonal_relaxed')
+    curves = pl.concat([pl.read_parquet(p) for p in shard_curves], how='diagonal_relaxed')
+    return runs, curves
 
-    exp_dir = Path(args.exp_dir).resolve()
-    with open(args.config or exp_dir / 'config.yaml') as fh:
-        config = yaml.safe_load(fh)
-    runs, curves = collect(exp_dir, config)
 
-    for out in (args.out_runs, args.out_curves):
+def _write(runs, curves, out_runs, out_curves):
+    for out in (out_runs, out_curves):
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    runs.write_parquet(args.out_runs)
-    curves.write_parquet(args.out_curves)
+    runs.write_parquet(out_runs)
+    curves.write_parquet(out_curves)
     n_recipes = runs['recipe'].n_unique()
     print(f"{runs.height} runs ({n_recipes} recipes, {runs['init_name'].n_unique()} inits, "
-          f"{runs['arch'].n_unique()} archs) -> {args.out_runs}")
-    print(f"{curves.height} eval points -> {args.out_curves}")
+          f"{runs['arch'].n_unique()} archs) -> {out_runs}")
+    print(f"{curves.height} eval points -> {out_curves}")
     print(f"reached_end: {int(runs['reached_end'].sum())}/{runs.height}; "
           f"still_rising: {int(runs['still_rising'].sum())}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Collect per-run results.csv files into flat parquets.")
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    c = sub.add_parser('collect', help='walk an experiment dir')
+    c.add_argument('--exp_dir', required=True, help='experiment dir (parent of the run tree)')
+    c.add_argument('--config', default=None,
+                   help='config.yaml for the planned step budget (default <exp_dir>/config.yaml)')
+    c.add_argument('--arch', default=None, help='collect this arch only (one shard of a big grid)')
+    c.add_argument('--out-runs', required=True, help='one row per run')
+    c.add_argument('--out-curves', required=True, help='one row per eval point')
+    m = sub.add_parser('merge', help='concatenate per-shard parquets')
+    m.add_argument('--shard-runs', nargs='+', required=True)
+    m.add_argument('--shard-curves', nargs='+', required=True)
+    m.add_argument('--out-runs', required=True)
+    m.add_argument('--out-curves', required=True)
+    args = ap.parse_args()
+
+    if args.cmd == 'collect':
+        exp_dir = Path(args.exp_dir).resolve()
+        with open(args.config or exp_dir / 'config.yaml') as fh:
+            config = yaml.safe_load(fh)
+        runs, curves = collect(exp_dir, config, args.arch)
+    else:
+        runs, curves = merge(args.shard_runs, args.shard_curves)
+    _write(runs, curves, args.out_runs, args.out_curves)
 
 
 if __name__ == '__main__':

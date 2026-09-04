@@ -752,23 +752,47 @@ python -m scripts.ft_eval evaluate \\
                            spec=spec, group=group)
 
 
-def grid_collect(exp_dir, result_csvs, out_runs, out_curves, *, group):
+COLLECT_OPTIONS = {'cores': 2, 'memory': '16gb', 'walltime': '00:30:00'}
+
+
+def grid_collect(exp_dir, result_csvs, out_runs, out_curves, *, group, arch=None):
     """Collect one experiment's per-run results.csv files into two flat
     parquets (scripts/grid_collect.py): per-run trajectory metrics + selection
     numbers with provenance, and every eval point. The results.csv files are
     the declared inputs, so this is the terminal target of a recipe grid:
-    submitting `collect_<exp>` chains every run. CPU only, val2 numbers only.
+    submitting it chains every run. CPU only, val2 numbers only.
+
+    `arch` restricts the walk to one arch: a shard of a grid too large for
+    Slurm's per-job dependency cap (workflow.py:register_analysis), merged by
+    `grid_merge`. Emitted only when given, so single-target specs are unchanged.
     """
-    options = {'cores': 2, 'memory': '16gb', 'walltime': '00:30:00'}
+    arch_flag = f' \\\n    --arch {arch}' if arch else ''
     spec = f"""
 {venv_prelude()}
-python -m scripts.grid_collect \\
-    --exp_dir {exp_dir} \\
+python -m scripts.grid_collect collect \\
+    --exp_dir {exp_dir}{arch_flag} \\
     --out-runs {out_runs} \\
     --out-curves {out_curves}
 """
     return AnonymousTarget(inputs=list(result_csvs), outputs=[out_runs, out_curves],
-                           options=options, spec=spec, group=group)
+                           options=dict(COLLECT_OPTIONS), spec=spec, group=group)
+
+
+def grid_merge(shard_runs, shard_curves, out_runs, out_curves, *, group):
+    """Concatenate the per-arch collect shards into the experiment's single
+    runs / curves parquets. Inputs are the shard parquets, so the merge target
+    depends on a handful of shard targets rather than on every run."""
+    spec = f"""
+{venv_prelude()}
+python -m scripts.grid_collect merge \\
+    --shard-runs {' '.join(shard_runs)} \\
+    --shard-curves {' '.join(shard_curves)} \\
+    --out-runs {out_runs} \\
+    --out-curves {out_curves}
+"""
+    return AnonymousTarget(inputs=list(shard_runs) + list(shard_curves),
+                           outputs=[out_runs, out_curves],
+                           options=dict(COLLECT_OPTIONS), spec=spec, group=group)
 
 
 def ft_collect(eval_csvs, out_parquet, *, group):

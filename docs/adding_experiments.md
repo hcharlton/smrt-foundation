@@ -178,6 +178,12 @@ Each entry in `FINETUNE_EXPERIMENTS` also registers an analysis half
   best and accuracy-selected val2 numbers, reached_end / still_rising,
   provenance) and `<name>_curves.parquet` (every eval point). val2 only;
   CPU. Also runs by hand on any experiment dir, legacy layouts included.
+  GenomeDK's sbatch filter refuses a job with more than 1000 dependencies
+  and gwf passes every in-flight dependency as an `afterok` id, so an
+  experiment with more than 1000 runs is collected per arch
+  (`collect_<name>_<arch>`, `<name>_<arch>_{runs,curves}.parquet`) and
+  `collect_<name>` becomes the merge of those shards (`MAX_SLURM_DEPS` in
+  workflow.py). Submitting `collect_<name>` still chains everything.
 
 ```bash
 gwf run -g analysis          # after the finetune combos have produced ckpts
