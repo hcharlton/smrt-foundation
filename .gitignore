@@ -13,6 +13,7 @@ training_logs/
 *.jpg
 *.png
 *.svg
+*.html
 *.tsv
 march2026update/
 notebooks/scratch.ipynb
