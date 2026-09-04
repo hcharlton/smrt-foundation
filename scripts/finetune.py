@@ -23,6 +23,13 @@ offset r * train_size) with seed 42 + r; rep 0 is byte-identical to the
 original single runs. The mapping is defined here only -- the workflow loops
 rep indices and the out_dir leaf gains an `_r<rep>` suffix for rep > 0.
 
+Recipe grids: `--recipe <name> --override key=value ...` applies per-cell
+classifier overrides (scripts/utils/recipe_grid.py expands a config's
+`recipe_axes` block into names + overrides; the workflow emits one flag per
+axis). The run dir gains a `<recipe>/` level above `<init>/`. Overrides may
+set `train_top_blocks: k` for a partial fine-tune: encoder frozen except its
+top k transformer blocks, head trainable (between freeze_encoder and joint).
+
 Winning recipe (supervised_54 'sane_lr'; see docs/experiment_log.md): full
 fine-tune with decoupled LR (head 3e-3, encoder 3e-4), cosine schedule, and
 best-val-checkpoint selection. Best-checkpoint selection is load-bearing: at high
@@ -52,6 +59,7 @@ from smrt_foundation.model import DirectClassifierSmallRF, DirectClassifierMidLa
 from smrt_foundation.normalization import KineticsNorm
 from smrt_foundation.optim import get_cosine_schedule_with_warmup
 from scripts.utils.select_best_ssl_checkpoint import select_best_ssl_checkpoint
+from scripts.utils.recipe_grid import parse_override
 
 
 # Classifier defaults. A config's `classifier:` block overrides these. The LR
@@ -67,9 +75,13 @@ DEFAULT_CLASSIFIER = {
     'encoder_lr': None,       # None -> max_lr (set below max_lr for the winning recipe)
     'label_smoothing': 0.0,   # >0 smooths BCE targets toward 0.5
     'freeze_encoder': False,  # True == linear probe (head-only optimisation)
+    'train_top_blocks': None, # k: encoder frozen except its top k transformer blocks; None = all
     'select_metric': 'accuracy',  # which val metric picks best_ckpt: accuracy|auroc|auprc|f1|loss
 }
 
+# The first 17 columns are the original layout; provenance columns are appended
+# at the tail (replicates 2026-09-01, recipe grids 2026-09-04) so positional
+# readers of the original block stay valid.
 CSV_HEADER = [
     'arch_name', 'init_name', 'train_size', 'train_bs',
     'max_lr', 'head_lr', 'encoder_lr', 'label_smoothing',
@@ -77,6 +89,7 @@ CSV_HEADER = [
     'val_f1', 'val_auroc', 'val_auprc', 'val_accuracy',
     'epochs_completed',
     'rep', 'seed', 'subset_offset',
+    'recipe', 'pct_start', 'train_top_blocks',
 ]
 
 
@@ -183,6 +196,24 @@ def load_config(path):
     return config
 
 
+def apply_overrides(config, items):
+    """Apply `key=value` classifier overrides (a recipe grid's per-cell values)
+    on top of the loaded config. Keys must already exist in the classifier
+    block, so a typo cannot add an inert knob. Returns the typed overrides
+    for provenance (checkpoint + TensorBoard config text)."""
+    overrides = {}
+    for item in items:
+        if '=' not in item:
+            raise ValueError(f"--override expects KEY=VALUE, got {item!r}")
+        key, text = item.split('=', 1)
+        if key not in config['classifier']:
+            raise KeyError(f"--override {key!r} is not a classifier key: "
+                           f"{sorted(config['classifier'])}")
+        overrides[key] = parse_override(text)
+    config['classifier'].update(overrides)
+    return overrides
+
+
 def resolve_arch(config, arch_name):
     """Merge architectures[arch_name] with the shared context. `readout_layer`
     (optional) selects a middle transformer layer; None means top-layer read-out."""
@@ -251,33 +282,55 @@ def _is_head_param(name):
 
 
 def build_optimizer(model, c, total_steps):
-    """AdamW under one cosine schedule. Three cases:
-      - freeze_encoder: head-only (linear probe).
-      - head_lr != encoder_lr: two param groups (the winning decoupled-LR recipe).
-      - otherwise: one group at max_lr.
+    """AdamW under one cosine schedule over the TRAINABLE parameters.
+
+    What trains:
+      - freeze_encoder: head only (linear probe).
+      - train_top_blocks = k: head + the encoder's top k transformer blocks;
+        embedding, CNN and the lower blocks stay frozen (partial fine-tune).
+      - otherwise: everything.
+    How it is grouped:
+      - head_lr != encoder_lr: two param groups (the decoupled-LR recipe).
+      - otherwise: one group at head_lr (== encoder_lr; both equal max_lr for
+        every config that leaves them unset or ties all three).
     Returns (optimizer, scheduler, head_lr, encoder_lr) -- the last two for logging."""
     max_lr = float(c['max_lr'])
     head_lr = float(c['head_lr']) if c.get('head_lr') is not None else max_lr
     encoder_lr = float(c['encoder_lr']) if c.get('encoder_lr') is not None else max_lr
     wd = float(c['weight_decay'])
     pct_start = float(c['pct_start'])
+    top_k = c.get('train_top_blocks')
 
     if c.get('freeze_encoder'):
+        if top_k is not None:
+            raise ValueError('train_top_blocks conflicts with freeze_encoder: set one of them')
         for p in model.encoder.parameters():
             p.requires_grad_(False)
-        head_params = [p for n, p in model.named_parameters() if _is_head_param(n)]
+    elif top_k is not None:
+        blocks = model.encoder.blocks
+        top_k = int(top_k)
+        if not 1 <= top_k <= len(blocks):
+            raise ValueError(f'train_top_blocks={top_k} outside 1..{len(blocks)} for this arch')
+        for p in model.encoder.parameters():
+            p.requires_grad_(False)
+        for block in blocks[len(blocks) - top_k:]:
+            for p in block.parameters():
+                p.requires_grad_(True)
+
+    trainable = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
+    head_params = [p for n, p in trainable if _is_head_param(n)]
+    enc_params = [p for n, p in trainable if not _is_head_param(n)]
+    if c.get('freeze_encoder'):
         opt = torch.optim.AdamW(head_params, lr=head_lr, weight_decay=wd)
         encoder_lr = 0.0
     elif head_lr != encoder_lr:
-        head_params = [p for n, p in model.named_parameters() if _is_head_param(n)]
-        enc_params = [p for n, p in model.named_parameters() if not _is_head_param(n)]
         opt = torch.optim.AdamW(
             [{'params': head_params, 'lr': head_lr},
              {'params': enc_params, 'lr': encoder_lr}],
             weight_decay=wd,
         )
     else:
-        opt = torch.optim.AdamW(model.parameters(), lr=max_lr, weight_decay=wd)
+        opt = torch.optim.AdamW(head_params + enc_params, lr=head_lr, weight_decay=wd)
 
     sched = get_cosine_schedule_with_warmup(opt, total_steps=total_steps, pct_start=pct_start)
     return opt, sched, head_lr, encoder_lr
@@ -368,6 +421,8 @@ def finetune(model, optimizer, scheduler, criterion, metrics,
             'rep': plan['rep'],
             'seed': plan['seed'],
             'subset_offset': plan['subset_offset'],
+            'recipe': plan.get('recipe'),
+            'recipe_overrides': plan.get('recipe_overrides') or {},
             'step': step,
             'select_metric': sel_metric,
             'best_score': sel_score,
@@ -415,6 +470,8 @@ def finetune(model, optimizer, scheduler, criterion, metrics,
                 f'{results["auprc"]:.6f}', f'{results["accuracy"]:.6f}',
                 f'{epochs:.2f}',
                 plan['rep'], plan['seed'], plan['subset_offset'],
+                plan.get('recipe') or '', c.get('pct_start', ''),
+                '' if c.get('train_top_blocks') is None else c['train_top_blocks'],
             ])
             csv_file.flush()
             print(f"{tag} [{eval_point}/{n_evals}] step={step:,} loss={avg_train:.4f} "
@@ -469,9 +526,18 @@ def main():
                     help='override the rep-derived RNG seed (decomposition arms only)')
     ap.add_argument('--subset-offset', type=int, default=None,
                     help='override the rep-derived per-class train chunk offset (decomposition arms only)')
+    ap.add_argument('--recipe', default=None,
+                    help='recipe name (recipe_axes grids): labels the run in results.csv and the '
+                         'checkpoint; the values themselves arrive via --override')
+    ap.add_argument('--override', action='append', default=[], metavar='KEY=VALUE',
+                    help='classifier-block override, repeatable (head_lr=0.0003, '
+                         'train_top_blocks=2, ...); the workflow emits one per recipe axis')
     args = ap.parse_args()
 
     config = load_config(args.config)
+    overrides = apply_overrides(config, args.override)
+    config['recipe'] = args.recipe
+    config['recipe_overrides'] = overrides
     arch = resolve_arch(config, args.arch)
     c = config['classifier']
 
@@ -488,10 +554,13 @@ def main():
 
     os.makedirs(args.out_dir, exist_ok=True)
     rep_suffix = '' if args.rep == 0 else f'_r{args.rep}'
-    tag = f"[{args.init}/{args.arch}/n{args.train_size:,}{rep_suffix}]"
+    recipe_prefix = f'{args.recipe}/' if args.recipe else ''
+    tag = f"[{recipe_prefix}{args.init}/{args.arch}/n{args.train_size:,}{rep_suffix}]"
     checkpoint = resolve_checkpoint(args.checkpoint)
     print(f"{tag} init={'random' if checkpoint is None else checkpoint}")
     print(f"{tag} rep={args.rep} seed={seed} subset_offset={subset_offset}")
+    if args.recipe or overrides:
+        print(f"{tag} recipe={args.recipe} overrides={overrides}")
 
     train_x, train_y, val_x, val_y, norm_fn = prepare_data(
         config, args.train_size, device, tag, subset_offset)
@@ -507,6 +576,7 @@ def main():
         'total_steps': total_steps, 'steps_per_epoch': steps_per_epoch,
         'eval_steps': eval_steps,
         'rep': args.rep, 'seed': seed, 'subset_offset': subset_offset,
+        'recipe': args.recipe, 'recipe_overrides': overrides,
     }
     print(f"{tag} bs={train_bs} steps/epoch={steps_per_epoch} total_steps={total_steps:,} "
           f"epochs={total_steps / max(steps_per_epoch, 1):.1f}")
@@ -527,6 +597,10 @@ def main():
     optimizer, scheduler, head_lr, encoder_lr = build_optimizer(model, c, total_steps)
     if c.get('freeze_encoder'):
         print(f"{tag} linear probe: encoder frozen, head-only optimisation")
+    elif c.get('train_top_blocks') is not None:
+        n_trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        print(f"{tag} partial fine-tune: top {c['train_top_blocks']} of "
+              f"{len(model.encoder.blocks)} blocks + head trainable ({n_trainable:,} params)")
 
     if device.type == 'cuda':
         model = torch.compile(model)

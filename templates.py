@@ -23,6 +23,10 @@ from gwf.backends import slurm as _slurm
 # root, imported by workflow.py rather than duplicated there.
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
+# Torch-free helper shared with scripts/finetune.py (the trainer parses the
+# same `key=value` text this emits).
+from scripts.utils.recipe_grid import format_override  # noqa: E402
+
 
 ############################# SLURM BACKEND ####################################
 
@@ -566,8 +570,9 @@ python -m scripts.ft_eval reprobe \\
 
 def finetune_combo(config_path, arch_name, init_name, ckpt_arg, ckpt_input,
                    train_size, out_dir, resources, *, group, data_inputs=(),
-                   rep=0):
-    """One single-GPU fine-tune run: one (arch, init, train_size, rep) combo.
+                   rep=0, recipe=None, overrides=None):
+    """One single-GPU fine-tune run: one (arch, init, train_size, rep) combo,
+    optionally one cell of a recipe grid.
 
     For `auto_best` inits, `ckpt_input` is the SSL dir's probe_history_val1.csv,
     which makes gwf order this after the reprobe target. The winning milestone is
@@ -586,17 +591,27 @@ def finetune_combo(config_path, arch_name, init_name, ckpt_arg, ckpt_input,
     byte-identical to before the parameter existed. The run also writes
     best_ckpt_auroc.pt, deliberately NOT declared here: declaring it would mark
     every pre-replicate combo (which lacks the file) stale.
+
+    `recipe` / `overrides` come from a config's `recipe_axes` expansion
+    (scripts/utils/recipe_grid.py): the name labels the run, and every axis
+    value is handed over explicitly as `--override key=value`, so the spec is
+    the audit trail for what the cell trained with. Emitted only for named
+    recipes, so every recipe-less spec stays byte-identical.
     """
     inputs = ([ckpt_input] if ckpt_input else []) + list(data_inputs)
     outputs = [os.path.join(out_dir, 'best_ckpt.pt'), os.path.join(out_dir, 'results.csv')]
     rep_flag = f' --rep {rep}' if rep else ''
+    recipe_flags = ''
+    if recipe:
+        recipe_flags = f' --recipe {recipe}' + ''.join(
+            f' --override {format_override(k, v)}' for k, v in (overrides or {}).items())
     spec = f"""
 {venv_prelude()}
 mkdir -p {out_dir}
 python -m scripts.finetune \\
     --config {config_path} \\
     --arch {arch_name} --init {init_name} --checkpoint {ckpt_arg} \\
-    --train-size {train_size} --out-dir {out_dir} --gpu 0{rep_flag}
+    --train-size {train_size} --out-dir {out_dir} --gpu 0{rep_flag}{recipe_flags}
 """
     return AnonymousTarget(inputs=inputs, outputs=outputs,
                            options=gpu_options(resources), spec=spec, group=group)

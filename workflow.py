@@ -22,6 +22,7 @@ import yaml
 from gwf import Workflow
 
 import templates
+from scripts.utils.recipe_grid import expand_recipe_axes
 
 
 ############################# CONFIG ###########################################
@@ -211,6 +212,26 @@ FINETUNE_EXPERIMENTS = [
     # Uniform-3e-4 low-n arm (LR-instability fix candidate, 2026-08-31):
     # 4 archs x 2 inits x n {1k, 5k}, one factor changed vs finetune_example.
     'scripts/experiments/finetune_lown_sane_lr/config.yaml',
+    # Full-budget frozen arms (2026-09-04): early_stop_patience 0 on the full
+    # five-size ladder with the replicate block, on BOTH benchmarks, both
+    # inits (random-frozen = feature-quality control). The replicate analysis
+    # (log 2026-09-01, report/5mc_val2_val3_tracking) showed the low-n spread
+    # is an early-stopping lottery (patience 8 eval points is ~18 steps on
+    # the geomspace schedule; killed reps score 0.07-0.10 below same-cell
+    # survivors), and the truncated frozen anchor does not escape it.
+    # Reprobe dirs dedup against finetune_example's. Submit BY NAME:
+    # ft_collect chains every ft + fteval; the pred leaves by pattern.
+    'scripts/experiments/finetune_frozen_full/config.yaml',
+    'scripts/experiments/m6a_frozen_full/config.yaml',
+    # Joint-recipe grid at n=5k (2026-09-04): the landed joint recipe also
+    # oscillates (sign flips in 40-54% of eval intervals at 1k/5k, single
+    # eval-interval drops up to 0.13 AUROC), so a full-budget rerun of it was
+    # dropped as unpublishable. `recipe_axes` expands head LR x encoder LR x
+    # warmup x partial freezing (200 recipes x 2 inits x 4 archs = 1600 runs,
+    # all gpu-short) at patience 0 / 60 epochs; the winner, chosen on val2
+    # and never on val3, becomes the joint arm. No preds and no fteval
+    # (analysis knobs): selection lives in the per-run results.csv.
+    'scripts/experiments/finetune_recipe_grid/config.yaml',
 ]
 
 # SSL pretraining runs. One multi-GPU accelerate target each.
@@ -400,7 +421,7 @@ def resolve_init(init_spec, arch_name):
     return path, path, None
 
 
-def combo_out_dir(exp_dir, init_name, arch_name, train_size, rep=0):
+def combo_out_dir(exp_dir, init_name, arch_name, train_size, rep=0, recipe=None):
     """One combo's run dir. The single definition, shared by register_finetune
     (declared outputs) and register_analysis (declared inputs): gwf edges form
     on byte-identical paths, so the join must not be duplicated.
@@ -409,9 +430,14 @@ def combo_out_dir(exp_dir, init_name, arch_name, train_size, rep=0):
     ft_eval._collect_results dispatches on path depth, and an extra level would
     hit the legacy-recipe branch and be silently dropped. rep 0 keeps the bare
     `n<size>` leaf so every pre-replicate run stays byte-identical (nothing
-    completed goes stale)."""
+    completed goes stale).
+
+    Recipe grids add one level ABOVE init (`<exp>/<recipe>/<init>/<arch>/<leaf>`),
+    which is exactly the 5-part layout that walker's recipe branch expects.
+    Recipe-less experiments keep the 4-part path byte-identical."""
     leaf = f'n{train_size}' if rep == 0 else f'n{train_size}_r{rep}'
-    return os.path.join(exp_dir, init_name, arch_name, leaf)
+    parts = [exp_dir] + ([recipe] if recipe else []) + [init_name, arch_name, leaf]
+    return os.path.join(*parts)
 
 
 def register_finetune(config_path):
@@ -447,6 +473,10 @@ def register_finetune(config_path):
     # reps get `_r<rep>` names and leaf suffixes. Sizes without an entry run
     # once; finetune.py owns the rep -> (seed, chunk) mapping.
     reps_by_size = config.get('replicates_by_train_size') or {}
+    # Recipe grids: `recipe_axes` expands to {name: classifier overrides}, one
+    # more target dimension (`ft_<exp>_<recipe>_...`) and one more out-dir
+    # level. Absent -> the single unnamed recipe and nothing changes.
+    recipes = expand_recipe_axes(config.get('recipe_axes'))
 
     needs_reprobe = {}
     for arch_name in config['architectures']:
@@ -455,26 +485,32 @@ def register_finetune(config_path):
             if ssl_dir:
                 needs_reprobe[ssl_dir] = config
 
-            for train_size in config['train_sizes']:
-                for rep in range(reps_by_size.get(train_size, 1)):
-                    out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size, rep)
-                    rep_suffix = '' if rep == 0 else f'_r{rep}'
-                    gwf.target_from_template(
-                        name=f'ft_{exp_name}_{init_name}_{arch_name}_n{train_size}{rep_suffix}',
-                        template=templates.finetune_combo(
-                            config_path=config_path,
-                            arch_name=arch_name,
-                            init_name=init_name,
-                            ckpt_arg=ckpt_arg,
-                            ckpt_input=ckpt_input,
-                            train_size=train_size,
-                            out_dir=out_dir,
-                            resources=size_resources.get(train_size, resources),
-                            group='finetune',
-                            data_inputs=data_inputs,
-                            rep=rep,
-                        ),
-                    )
+            for recipe_name, overrides in recipes.items():
+                recipe_part = f'_{recipe_name}' if recipe_name else ''
+                for train_size in config['train_sizes']:
+                    for rep in range(reps_by_size.get(train_size, 1)):
+                        out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size,
+                                                rep, recipe=recipe_name)
+                        rep_suffix = '' if rep == 0 else f'_r{rep}'
+                        gwf.target_from_template(
+                            name=(f'ft_{exp_name}{recipe_part}_{init_name}_{arch_name}'
+                                  f'_n{train_size}{rep_suffix}'),
+                            template=templates.finetune_combo(
+                                config_path=config_path,
+                                arch_name=arch_name,
+                                init_name=init_name,
+                                ckpt_arg=ckpt_arg,
+                                ckpt_input=ckpt_input,
+                                train_size=train_size,
+                                out_dir=out_dir,
+                                resources=size_resources.get(train_size, resources),
+                                group='finetune',
+                                data_inputs=data_inputs,
+                                rep=rep,
+                                recipe=recipe_name,
+                                overrides=overrides,
+                            ),
+                        )
     return needs_reprobe
 
 
@@ -501,8 +537,10 @@ def register_reprobe(ssl_dir, config):
 
 def register_analysis(config_path):
     """Register the analysis half for one fine-tune experiment: one predict
-    target per combo (val3 + own-training-subset dumps) and one ft_eval
-    evaluate target for the experiment's held-out val3 inter-SSL CSV.
+    target per combo (val3 + own-training-subset dumps; rep 0 only unless the
+    config sets `analysis.replicate_preds`) and one ft_eval evaluate target
+    for the experiment's held-out val3 inter-SSL CSV. Returns that CSV's path
+    (the ft_collect input), or None when the config opts out of fteval.
 
     Mirrors register_finetune's grid walk. Predict inputs name each combo's
     best_ckpt.pt via the shared combo_out_dir join, so the finetune -> predict
@@ -522,40 +560,60 @@ def register_analysis(config_path):
     # Optional per-experiment analysis knobs. natural_val3 switches the pred
     # targets' val3 dump to full rows at natural prevalence (the m6A path,
     # where AUPR must be commensurable with floor/reference numbers); absent
-    # or false leaves the CpG specs byte-identical.
+    # or false leaves the CpG specs byte-identical. replicate_preds registers
+    # a pred target for every replicate (`_r<rep>` name suffix, the rep's own
+    # leaf dir) instead of rep 0 only: the m6A endpoint (AUPR at natural
+    # prevalence on full val3) lives in the dumps, not in fteval's balanced
+    # rows, so its error bars need per-rep dumps (~68 MB each). The 5mC arms
+    # leave it unset: their bars come from fteval's per-rep val3 AUROC, which
+    # is prevalence-invariant. Neither knob touches fteval's inputs.
+    # preds / fteval (default true) switch the two halves off entirely: a
+    # recipe-selection grid is judged on its val2 trajectories, so it wants
+    # neither 1600 dead pred targets nor a val3 eval of 1600 checkpoints
+    # (which would also contaminate the endpoint split).
     analysis_cfg = config.get('analysis') or {}
     natural_val3 = bool(analysis_cfg.get('natural_val3', False))
+    replicate_preds = bool(analysis_cfg.get('replicate_preds', False))
+    preds_on = bool(analysis_cfg.get('preds', True))
+    fteval_on = bool(analysis_cfg.get('fteval', True))
 
-    # Mirrors register_finetune's rep loop so fteval's declared inputs span
-    # every replicate. Prediction dumps stay rep-0 only: the parquets feed
-    # figure-specific analyses, not the error bars, which come from fteval's
-    # per-rep val3 rows.
+    # Mirrors register_finetune's rep and recipe loops so fteval's declared
+    # inputs span every run. Rep-0 pred names and paths are byte-identical
+    # whether or not replicate_preds is set; only rep > 0 is gated on it.
     reps_by_size = config.get('replicates_by_train_size') or {}
+    recipes = expand_recipe_axes(config.get('recipe_axes'))
 
     combo_files = []
     for arch_name in config['architectures']:
         for init_name in config['inits']:
-            for train_size in config['train_sizes']:
-                for rep in range(reps_by_size.get(train_size, 1)):
-                    out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size, rep)
-                    combo_files += [os.path.join(out_dir, 'results.csv'),
-                                    os.path.join(out_dir, 'best_ckpt.pt')]
-                    if rep > 0:
-                        continue
-                    gwf.target_from_template(
-                        name=f'pred_{exp_name}_{init_name}_{arch_name}_n{train_size}',
-                        template=templates.predict_combo(
-                            out_dir=out_dir,
-                            pos_root=pos_root,
-                            neg_root=neg_root,
-                            train_size=train_size,
-                            group='analysis',
-                            data_inputs=[pos_root, neg_root],
-                            natural_val3=natural_val3,
-                        ),
-                    )
+            for recipe_name in recipes:
+                recipe_part = f'_{recipe_name}' if recipe_name else ''
+                for train_size in config['train_sizes']:
+                    for rep in range(reps_by_size.get(train_size, 1)):
+                        out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size,
+                                                rep, recipe=recipe_name)
+                        combo_files += [os.path.join(out_dir, 'results.csv'),
+                                        os.path.join(out_dir, 'best_ckpt.pt')]
+                        if not preds_on or (rep > 0 and not replicate_preds):
+                            continue
+                        rep_suffix = '' if rep == 0 else f'_r{rep}'
+                        gwf.target_from_template(
+                            name=(f'pred_{exp_name}{recipe_part}_{init_name}_{arch_name}'
+                                  f'_n{train_size}{rep_suffix}'),
+                            template=templates.predict_combo(
+                                out_dir=out_dir,
+                                pos_root=pos_root,
+                                neg_root=neg_root,
+                                train_size=train_size,
+                                group='analysis',
+                                data_inputs=[pos_root, neg_root],
+                                natural_val3=natural_val3,
+                            ),
+                        )
 
-    gwf.target_from_template(
+    if not fteval_on:
+        return None
+    target = gwf.target_from_template(
         name=f'fteval_{exp_name}',
         template=templates.ft_evaluate(
             exp_dir=exp_dir,
@@ -566,6 +624,7 @@ def register_analysis(config_path):
             data_inputs=[pos_root, neg_root],
         ),
     )
+    return target.outputs[0]
 
 
 def register_ssl(config_path):
@@ -603,8 +662,12 @@ for _ssl_dir, _ssl_cfg in _needs_reprobe.items():
     register_reprobe(_ssl_dir, _ssl_cfg)
 
 # Analysis half: prediction dumps + the held-out val3 eval, per experiment.
+# Each experiment that keeps its fteval contributes its CSV to ft_collect.
+_eval_csvs = []
 for _cfg in FINETUNE_EXPERIMENTS:
-    register_analysis(templates.abs_path(_cfg))
+    _csv = register_analysis(templates.abs_path(_cfg))
+    if _csv:
+        _eval_csvs.append((os.path.basename(os.path.dirname(templates.abs_path(_cfg))), _csv))
 
 # The analysis interface: every experiment's fteval CSV joined into one parquet
 # (one row per experiment x init x arch x size x rep). Registry-driven off
@@ -612,11 +675,7 @@ for _cfg in FINETUNE_EXPERIMENTS:
 gwf.target_from_template(
     name='ft_collect',
     template=templates.ft_collect(
-        eval_csvs=[
-            (os.path.basename(os.path.dirname(templates.abs_path(_cfg))),
-             os.path.join(os.path.dirname(templates.abs_path(_cfg)), 'inter_ssl_eval.csv'))
-            for _cfg in FINETUNE_EXPERIMENTS
-        ],
+        eval_csvs=_eval_csvs,
         out_parquet=templates.abs_path('data/02_analysis/ft_metrics.parquet'),
         group='analysis',
     ),

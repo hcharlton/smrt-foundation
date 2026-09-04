@@ -1,0 +1,110 @@
+experiment_type: 'supervised'
+experiment_name: 'finetune_recipe_grid'
+run_message: >-
+  Joint fine-tune recipe grid on the 5mC benchmark at n=5k, replacing the
+  planned full-budget rerun of the landed joint recipe. The landed grid is
+  both an early-stopping lottery (every run below 8M cut at a median 12-14%
+  of its budget with the LR at 87-99% of peak) and an oscillating recipe:
+  mean eval-to-eval |dAUROC| 0.013-0.020 with sign flips in 40-54% of
+  intervals and single-interval drops up to 0.13 at n {1k, 5k}, val loss
+  0.1-0.4 above its minimum by the stop. Extending that recipe alone would
+  reproduce the zigzag (decision 2026-09-04), so this grid searches head LR
+  x encoder LR x warmup x partial freezing under a full 60-epoch schedule
+  with no early stop. Every cell trains on the landed 5k chunk (rep 0, seed
+  42), both inits, all four archs. The recipe is chosen on val2 trajectories
+  (smoothness + level), NEVER on val3: no pred dumps and no fteval are
+  registered (analysis knobs), so the endpoint split stays clean for the
+  joint arm that adopts the winner. The frozen-full 5k cells (head 3e-3,
+  same schedule) are the frozen anchor of this grid.
+
+# All cells are n=5k on gpu-short (L40S, 2h cap, schedules immediately).
+# ~5 min per run at val_limit 200k (d768 the slowest, ~8 min); 1600 runs.
+# Flip `partition: gpu-h200` here if the gpu-short queue backs up.
+resources:
+  cores: 8
+  memory: 64gb
+  walltime: "02:00:00"
+  gpus: 1
+  partition: gpu-short
+
+pos_data_train: 'data/01_processed/val_sets/cpg_pos_v2.memmap/train'
+neg_data_train: 'data/01_processed/val_sets/cpg_neg_v2.memmap/train'
+pos_data_val1: 'data/01_processed/val_sets/cpg_pos_v2.memmap/val1'
+neg_data_val1: 'data/01_processed/val_sets/cpg_neg_v2.memmap/val1'
+pos_data_val: 'data/01_processed/val_sets/cpg_pos_v2.memmap/val2'
+neg_data_val: 'data/01_processed/val_sets/cpg_neg_v2.memmap/val2'
+
+# No preds (nothing downstream reads them) and no fteval (1600 checkpoints x
+# 2 selections would not fit the 8h target, and val3 must not see the grid).
+analysis:
+  preds: false
+  fteval: false
+
+# n_head MUST match the ssl_58 pretraining config (d128_L4 h2, NOT d/64).
+architectures:
+  d128_L4: { d_model: 128, n_layers: 4, n_head: 2 }
+  d256_L8: { d_model: 256, n_layers: 8, n_head: 4 }
+  d512_L8: { d_model: 512, n_layers: 8, n_head: 8 }
+  d768_L8: { d_model: 768, n_layers: 8, n_head: 12 }
+
+inits:
+  random:
+    checkpoint: null
+  ssl_58_best:
+    checkpoint: 'auto_best'
+    ssl_exp_dirs:
+      d128_L4:  'scripts/experiments/ssl_58_autoencoder_grid/size_d128_L4_long'
+      d256_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d256_L8_long'
+      d512_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d512_L8_long'
+      d768_L8:  'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'
+
+# One size; single run per cell (rep 0 = the landed 5k chunk, seed 42).
+train_sizes: [5000]
+
+# The grid. Cartesian product -> 5 x 5 x 2 x 4 = 200 recipes, named
+# h<head>_e<enc>_w<pct>_top<k> (scripts/utils/recipe_grid.py), each landing
+# in its own <recipe>/ level above <init>/. Values override the classifier
+# block below per cell. train_top_blocks null = the whole encoder trains
+# (the landed joint recipe's structure); k = only the top k transformer
+# blocks + head train, embedding/CNN/lower blocks frozen. For d128_L4 (four
+# blocks) top3 leaves one block frozen; for the L8 archs top3 trains 3 of 8.
+recipe_axes:
+  head_lr:          [3e-3, 1e-3, 3e-4, 1e-4, 3e-5]
+  encoder_lr:       [3e-3, 1e-3, 3e-4, 1e-4, 3e-5]
+  pct_start:        [0.1, 0.3]
+  train_top_blocks: [null, 1, 2, 3]
+
+# Base block = the landed joint recipe; every axis key above overrides it.
+# max_lr is inert (head_lr/encoder_lr always set); tied-LR cells run one
+# param group at head_lr. select_metric stays accuracy on balanced val2 so
+# the grid's checkpoints are selected exactly like the landed grid's.
+classifier:
+  context: 32
+  weight_decay: 0.02
+  pct_start: 0.1
+  batch_size: 512
+  max_lr: 3e-3
+  head_lr: 3e-3
+  encoder_lr: 3e-4
+  label_smoothing: 0.0
+  freeze_encoder: false
+  train_top_blocks: null
+  select_metric: accuracy
+
+# 60 epochs at n=5k = 600 steps (10 steps/epoch at bs 512), 3x the ladder's
+# 20-epoch budget, so slow (gentle-LR) cells get room and the curve says
+# whether they were still rising. No early stop: patience 0 (min_evals
+# inert). val_limit 200k instead of the ladder's 1M: val2 is the selection
+# split, AUROC noise at 200k balanced rows is ~0.002, far below the 0.01-0.02
+# eval-to-eval amplitudes the grid measures, and it makes the 40-point eval
+# schedule ~5x cheaper across 1600 runs. Deliberate deviation, recorded in
+# the methodology entry (2026-09-04).
+scaling:
+  val_limit: 200000
+  max_epochs: 60
+  min_steps: 100
+  max_steps: 400000
+  n_evals: 40
+  first_eval_step: 100
+  early_stop_patience: 0
+  early_stop_min_evals: 10

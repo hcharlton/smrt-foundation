@@ -41,8 +41,13 @@ neg_data_val: 'data/01_processed/val_sets/m6a_2_2.memmap/neg/val2'
 # dump to `--limit 0 --no-balance --no-features` (full ~9.1M rows at 12.9%
 # prevalence) so AUPR is commensurable with the center-IPD floor and the
 # fibertools reference CNN. The train-subset dump stays balanced.
+# replicate_preds (added 2026-09-04, retrofit) registers pred targets for
+# the rep > 0 runs too (`pred_..._n<size>_r<rep>`), so the pre-registered
+# endpoint metric gets real error bars; the 40 rep-0 dumps and their target
+# names are untouched. 80 new dumps x ~68 MB.
 analysis:
   natural_val3: true
+  replicate_preds: true
 
 # Full 4-arch grid since 2026-09-01 (the pilot ran d768_L8 only: the CpG
 # grid's largest SSL-vs-random delta was d768 at n=10k). n_head MUST match

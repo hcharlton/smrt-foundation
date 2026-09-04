@@ -1,0 +1,100 @@
+"""Recipe-grid expansion for fine-tune experiments.
+
+A fine-tune config may carry a `recipe_axes:` block, a mapping of classifier
+keys to lists of values:
+
+    recipe_axes:
+      head_lr: [3e-3, 1e-3, 3e-4]
+      encoder_lr: [3e-4, 3e-5]
+      pct_start: [0.1, 0.3]
+      train_top_blocks: [null, 2]
+
+The cartesian product is the recipe set. Each recipe gets a name built from
+its values (`h3em3_e3em4_w0.1_topall`) and an overrides dict that the trainer
+applies on top of the config's `classifier:` block. Runs land one directory
+level deeper (`<exp>/<recipe>/<init>/<arch>/<leaf>`), the layout
+ft_eval._collect_results already walks, and the recipe name becomes a target
+name component (`ft_<exp>_<recipe>_<init>_<arch>_n<size>`).
+
+Shared by workflow.py (the target registry; runs under the gwf conda env, so
+this module stays torch-free) and scripts/finetune.py (applies the overrides
+handed over on the command line). One definition of the expansion and of the
+name format, so the registry and the trainer cannot disagree.
+
+PyYAML reads dot-less scientific notation (`3e-4`) as a string; values are
+coerced here so the axes may be written either way.
+"""
+import itertools
+import re
+
+# gwf's target-name rule (gwf.utils.is_valid_name). Recipe names are target
+# name components, so they must satisfy it: no dashes, so 3e-3 -> 3em3.
+_GWF_NAME = re.compile(r'^[a-zA-Z_][a-zA-Z0-9._]*$')
+
+# Name prefixes per axis key; unknown keys use the key itself.
+_PREFIX = {'head_lr': 'h', 'encoder_lr': 'e', 'pct_start': 'w',
+           'train_top_blocks': 'top'}
+
+
+def parse_override(text):
+    """Scalar text -> typed value: null/none -> None, then int, float, str."""
+    s = str(text).strip()
+    if s.lower() in ('null', 'none', '~'):
+        return None
+    for cast in (int, float):
+        try:
+            return cast(s)
+        except ValueError:
+            pass
+    return s
+
+
+def format_override(key, value):
+    """`key=value` for the trainer CLI; parse_override(value) round-trips
+    (str(0.003) == '0.003', str(3e-05) == '3e-05', both parse as float)."""
+    return f"{key}={'null' if value is None else value}"
+
+
+def _fmt_small_float(v):
+    """Shortest exponent form that round-trips, dash-free: 0.003 -> '3em3',
+    2.5e-4 -> '2.5em4'."""
+    for precision in range(0, 8):
+        s = f'{v:.{precision}e}'
+        if float(s) == v:
+            break
+    mantissa, exponent = s.split('e')
+    sign = 'm' if exponent.startswith('-') else 'p'
+    return f'{mantissa}e{sign}{int(exponent[1:])}'
+
+
+def format_axis_value(key, value):
+    """One name component: `h3em3`, `w0.1`, `top2`, `topall`."""
+    prefix = _PREFIX.get(key, key)
+    if value is None:
+        return f"{prefix}{'all' if key == 'train_top_blocks' else 'none'}"
+    if isinstance(value, float) and abs(value) < 0.01:
+        return f'{prefix}{_fmt_small_float(value)}'
+    return f'{prefix}{value}'
+
+
+def expand_recipe_axes(axes):
+    """{recipe_name: {classifier_key: value}} over the cartesian product of
+    `axes`, in itertools.product order (first key slowest). No axes -> the
+    single unnamed recipe {None: {}} so callers need no special case."""
+    if not axes:
+        return {None: {}}
+    keys = list(axes)
+    values = [[parse_override(v) if isinstance(v, str) else v for v in axes[k]]
+              for k in keys]
+    for key, vals in zip(keys, values):
+        if len(set(vals)) != len(vals):
+            raise ValueError(f'recipe axis {key!r} has duplicate values: {vals}')
+    recipes = {}
+    for combo in itertools.product(*values):
+        name = '_'.join(format_axis_value(k, v) for k, v in zip(keys, combo))
+        if not _GWF_NAME.match(name):
+            raise ValueError(f'recipe name {name!r} is not a valid gwf name component')
+        if name in recipes:
+            raise ValueError(f'duplicate recipe name {name!r}')
+        recipes[name] = dict(zip(keys, combo))
+    return recipes

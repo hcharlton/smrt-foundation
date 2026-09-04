@@ -320,11 +320,13 @@ class _TinyClassifier(nn.Module):
         return self.head(self.encoder(x))
 
 
-def _run_finetune(tmp_path, monkeypatch, val_losses, scaling):
+def _run_finetune(tmp_path, monkeypatch, val_losses, scaling,
+                  plan_extra=None, c_extra=None):
     """Drive scripts.finetune.finetune() on CPU with `evaluate` monkeypatched to
     return a scripted val-loss sequence (metrics held constant so best-ckpt
     selection on accuracy never interferes with the loss-keyed stopping).
-    Evals every step so eval point k sees val_losses[k-1]."""
+    Evals every step so eval point k sees val_losses[k-1]. `plan_extra` /
+    `c_extra` merge into the plan and classifier dicts (recipe provenance)."""
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     import scripts.finetune as ft
 
@@ -351,6 +353,8 @@ def _run_finetune(tmp_path, monkeypatch, val_losses, scaling):
     }
     c = {'batch_size': 16, 'max_lr': 1e-3, 'label_smoothing': 0.0,
          'select_metric': 'accuracy'}
+    plan.update(plan_extra or {})
+    c.update(c_extra or {})
 
     class _Norm:
         def save_stats(self):
@@ -403,13 +407,14 @@ class TestEarlyStopping:
     def test_csv_header_unchanged(self, tmp_path, monkeypatch):
         """Early-stopped runs keep the header analyze.py and
         ft_eval._collect_results expect; they just have fewer rows. The
-        original 17 columns must stay in place; the replicate provenance
-        columns (rep, seed, subset_offset) are appended at the tail so any
+        original 17 columns must stay in place; the provenance columns
+        (replicates: rep, seed, subset_offset; recipe grids: recipe,
+        pct_start, train_top_blocks) are appended at the tail so any
         positional reader of the first 17 stays valid."""
         import scripts.finetune as ft
         scaling = {'early_stop_patience': 2, 'early_stop_min_evals': 3}
         _, rows = _run_finetune(tmp_path, monkeypatch, self.STALE_AFTER_2, scaling)
-        assert len(ft.CSV_HEADER) == 20
+        assert len(ft.CSV_HEADER) == 23
         assert ft.CSV_HEADER[:17] == [
             'arch_name', 'init_name', 'train_size', 'train_bs',
             'max_lr', 'head_lr', 'encoder_lr', 'label_smoothing',
@@ -417,7 +422,8 @@ class TestEarlyStopping:
             'val_f1', 'val_auroc', 'val_auprc', 'val_accuracy',
             'epochs_completed',
         ]
-        assert ft.CSV_HEADER[17:] == ['rep', 'seed', 'subset_offset']
+        assert ft.CSV_HEADER[17:] == ['rep', 'seed', 'subset_offset',
+                                      'recipe', 'pct_start', 'train_top_blocks']
         assert rows[0] == ft.CSV_HEADER
 
 

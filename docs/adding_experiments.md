@@ -54,10 +54,45 @@ Rep r trains on a disjoint chunk (per-class offset r * n, sorted shard order)
 with seed 42 + r; rep 0 = the bare `n<size>` run, so adding the block re-runs
 nothing. Extra reps get targets `ft_..._n<size>_r<rep>` and out-dir leaves
 `n<size>_r<rep>` (leaf suffix, never a subdirectory -- ft_eval dispatches on
-path depth). Prediction dumps stay rep-0 only; fteval writes one row per rep
-(plus `*_aurocsel` columns from the auroc-selected sibling checkpoint) and
-`ft_collect` joins every experiment's CSV into
-`data/02_analysis/ft_metrics.parquet`. Methodology entry: 2026-09-01.
+path depth). Prediction dumps are rep-0 only unless the config asks for them;
+fteval writes one row per rep (plus `*_aurocsel` columns from the
+auroc-selected sibling checkpoint) and `ft_collect` joins every experiment's
+CSV into `data/02_analysis/ft_metrics.parquet`. Methodology entry: 2026-09-01.
+
+Analysis knobs (optional `analysis:` block, read by `register_analysis`):
+```yaml
+analysis:
+  natural_val3: true      # val3 dump = full rows at natural prevalence (m6A endpoint)
+  replicate_preds: true   # pred target per replicate: pred_..._n<size>_r<rep>
+  preds: false            # no pred targets at all (default true)
+  fteval: false           # no fteval target; experiment left out of ft_collect (default true)
+```
+`replicate_preds` is for experiments whose endpoint metric lives in the dumps
+(m6A AUPR at natural prevalence); ~68 MB per natural val3 dump. Rep-0 pred
+names/paths never change, and fteval's inputs are untouched by the first two
+knobs. `preds: false` / `fteval: false` are for selection grids that must not
+touch val3. Methodology entry: 2026-09-04.
+
+Full-budget arms (`*_frozen_full`): `early_stop_patience: 0` disables the
+stop entirely (finetune.py: `patience > 0 and ...`); every run then executes
+its whole geomspace eval schedule.
+
+Recipe grids (config-only, `finetune_recipe_grid` is the template):
+```yaml
+recipe_axes:                 # classifier keys -> values; cartesian product
+  head_lr: [3e-3, 3e-4]
+  encoder_lr: [3e-4, 3e-5]
+  pct_start: [0.1, 0.3]
+  train_top_blocks: [null, 2]   # k: train only the top k blocks + head; null = all
+```
+`scripts/utils/recipe_grid.py` (torch-free, shared by workflow.py and
+finetune.py) names each cell from its values (`h3em3_e3em4_w0.1_top2`);
+targets are `ft_<name>_<recipe>_<init>_<arch>_n<size>` and runs land in
+`<name>/<recipe>/<init>/<arch>/n<size>` (the 5-part layout ft_eval walks).
+Every axis value is passed as `--override key=value` in the spec; keys must
+exist in the `classifier:` block. results.csv and best_ckpt.pt carry
+`recipe`, `pct_start`, `train_top_blocks`. `train_top_blocks` conflicts
+with `freeze_encoder: true`.
 
 Register in `workflow.py` (`FINETUNE_EXPERIMENTS` list):
 ```python
@@ -116,11 +151,13 @@ only; multi-node needs an `srun` rendezvous gwf can't emit yet.
 Each entry in `FINETUNE_EXPERIMENTS` also registers an analysis half
 (`workflow.py:register_analysis`), group `analysis`, gpu-short / 1 GPU / 2h:
 
-- `pred_<name>_<init>_<arch>_n<size>` -- `scripts/predict.py` on the combo's
-  `best_ckpt.pt`. Writes `preds_val3.parquet` (200k val3 rows) and
+- `pred_<name>_<init>_<arch>_n<size>[_r<rep>]` -- `scripts/predict.py` on the
+  combo's `best_ckpt.pt`. Writes `preds_val3.parquet` (200k val3 rows, or
+  every row at natural prevalence under `analysis.natural_val3`) and
   `preds_train.parquet` (the run's own training subset, capped 200k) into the
   run dir. Columns: row identity (label, shard, shard_file, row), logit, prob,
-  the exact post-norm model input features, run metadata.
+  the exact post-norm model input features, run metadata. The `_r<rep>`
+  targets exist only under `analysis.replicate_preds`.
 - `fteval_<name>` -- `scripts/ft_eval.py evaluate` over every combo.
   Writes `<exp_dir>/inter_ssl_eval.csv`: held-out val3 metrics, one row per
   (init, arch, size, rep). gpu-h200 / 8h (outgrew gpu-short with replicates).
