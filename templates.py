@@ -232,13 +232,16 @@ def memmap_cpg_conversion(zarr_path, output_path, config_path,
 
 def memmap_cpg_fwdrev_conversion(zarr_path, output_path, config_path,
                                  shard_size=4 * 2**20, shards=0, context=32,
-                                 val_pct=0.2, seed=42, profile=False, *, group):
+                                 val1_pct=0.10, val2_pct=0.10, val3_pct=0.10,
+                                 seed=42, profile=False, *, group):
     """6-channel paired-kinetics CpG val memmap target.
 
     Mirrors `memmap_cpg_conversion` but invokes
     `scripts.zarr_to_methyl_memmap_fwdrev`, which writes one
     forward-strand-anchored 6-channel window per CpG site (vs. v2's two
     4-channel windows). Reverse kinetics use the v2 alignment fix.
+    Same four-way read-level split (permutation_v1, seed 42) as v2, so
+    read-to-split assignment matches the cpg_*_v2 memmaps.
     """
     inputs = {'in_file': zarr_path}
     outputs = {'out_file': f'{output_path}'}
@@ -254,7 +257,9 @@ def memmap_cpg_fwdrev_conversion(zarr_path, output_path, config_path,
     --shard_size {shard_size} \
     --max_shards {shards} \
     --context {context} \
-    --val_pct {val_pct} \
+    --val1_pct {val1_pct} \
+    --val2_pct {val2_pct} \
+    --val3_pct {val3_pct} \
     --seed {seed}
 """
     return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},

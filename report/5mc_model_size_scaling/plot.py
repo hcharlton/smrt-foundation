@@ -69,7 +69,7 @@ def load_fteval(path, series_suffix=''):
         return None
     df = pl.read_csv(path)
     if 'rep' not in df.columns:  # pre-replicate CSV: every row is the single run
-        df = df.with_columns(pl.lit(0).alias('rep'))
+        df = df.with_columns(pl.lit(0, dtype=pl.Int64).alias('rep'))
     return df.select(
         (pl.col('init_name') + pl.lit(series_suffix)).alias('series'),
         'arch', 'size', 'rep',

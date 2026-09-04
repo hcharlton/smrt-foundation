@@ -1,8 +1,9 @@
 {
   "train_size": 100000,
   "metric": "AUPR at natural prevalence on full val3 (preds_val3 dumps; AUROC secondary)",
+  "replicates": "single run per cell (rep-0 dumps only); replicate spread lives in the fteval collection",
   "sources": {
-    "preds": "scripts/experiments/m6a_pilot_2_2/*/*/n*/preds_val3.parquet",
+    "preds": "scripts/experiments/m6a_grid_2_2/*/*/n*/preds_val3.parquet",
     "floor": "report/m6a_ipd_floor/stats.json",
     "reference": "report/m6a_pilot_vs_floor/stats.json"
   },
@@ -13,11 +14,59 @@
   "rows": [
     {
       "series": "random",
+      "arch": "d128_L4",
+      "size": 100000,
+      "d_model": 128,
+      "aupr": 0.963080903360039,
+      "auroc": 0.9950411104394076
+    },
+    {
+      "series": "random",
+      "arch": "d256_L8",
+      "size": 100000,
+      "d_model": 256,
+      "aupr": 0.9625030461731703,
+      "auroc": 0.9949891357189521
+    },
+    {
+      "series": "random",
+      "arch": "d512_L8",
+      "size": 100000,
+      "d_model": 512,
+      "aupr": 0.9634861593414695,
+      "auroc": 0.9951252923569571
+    },
+    {
+      "series": "random",
       "arch": "d768_L8",
       "size": 100000,
       "d_model": 768,
       "aupr": 0.964099242805203,
       "auroc": 0.9952004229294086
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d128_L4",
+      "size": 100000,
+      "d_model": 128,
+      "aupr": 0.9658432477336076,
+      "auroc": 0.9955266261064527
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d256_L8",
+      "size": 100000,
+      "d_model": 256,
+      "aupr": 0.9637643417874878,
+      "auroc": 0.9953025849080223
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d512_L8",
+      "size": 100000,
+      "d_model": 512,
+      "aupr": 0.9642541551895938,
+      "auroc": 0.9953339240028152
     },
     {
       "series": "ssl_58_best",

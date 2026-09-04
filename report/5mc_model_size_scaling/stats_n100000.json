@@ -1,6 +1,7 @@
 {
   "train_size": 100000,
   "metric": "test_auroc (fteval: val2-selected ckpt, balanced val3, limit 1M)",
+  "replicates": "mean over reps; whiskers = min-max; a cell with n_reps 1 is a single run (rep 0)",
   "sources": {
     "joint": "scripts/experiments/finetune_example/inter_ssl_eval.csv",
     "frozen": "scripts/experiments/finetune_lown_frozen/inter_ssl_eval.csv"
@@ -14,21 +15,106 @@
     {
       "series": "random",
       "arch": "d128_L4",
+      "d_model": 128,
+      "auroc": 0.7854918241500854,
+      "auroc_sd": null,
+      "auroc_min": 0.7854918241500854,
+      "auroc_max": 0.7854918241500854,
+      "n_reps": 1
+    },
+    {
+      "series": "random",
+      "arch": "d256_L8",
+      "d_model": 256,
+      "auroc": 0.7919391393661499,
+      "auroc_sd": null,
+      "auroc_min": 0.7919391393661499,
+      "auroc_max": 0.7919391393661499,
+      "n_reps": 1
+    },
+    {
+      "series": "random",
+      "arch": "d512_L8",
+      "d_model": 512,
+      "auroc": 0.795059084892273,
+      "auroc_sd": null,
+      "auroc_min": 0.795059084892273,
+      "auroc_max": 0.795059084892273,
+      "n_reps": 1
+    },
+    {
+      "series": "random",
+      "arch": "d768_L8",
+      "d_model": 768,
+      "auroc": 0.8057038187980652,
+      "auroc_sd": null,
+      "auroc_min": 0.8057038187980652,
+      "auroc_max": 0.8057038187980652,
+      "n_reps": 1
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d128_L4",
+      "d_model": 128,
+      "auroc": 0.8314833641052246,
+      "auroc_sd": null,
+      "auroc_min": 0.8314833641052246,
+      "auroc_max": 0.8314833641052246,
+      "n_reps": 1
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d256_L8",
+      "d_model": 256,
+      "auroc": 0.8230394124984741,
+      "auroc_sd": null,
+      "auroc_min": 0.8230394124984741,
+      "auroc_max": 0.8230394124984741,
+      "n_reps": 1
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d512_L8",
+      "d_model": 512,
+      "auroc": 0.8288067579269409,
+      "auroc_sd": null,
+      "auroc_min": 0.8288067579269409,
+      "auroc_max": 0.8288067579269409,
+      "n_reps": 1
+    },
+    {
+      "series": "ssl_58_best",
+      "arch": "d768_L8",
+      "d_model": 768,
+      "auroc": 0.8281258344650269,
+      "auroc_sd": null,
+      "auroc_min": 0.8281258344650269,
+      "auroc_max": 0.8281258344650269,
+      "n_reps": 1
+    }
+  ],
+  "rep_rows": [
+    {
+      "series": "random",
+      "arch": "d128_L4",
       "size": 100000,
-      "auroc": 0.785491943359375,
+      "rep": 0,
+      "auroc": 0.7854918241500854,
       "d_model": 128
     },
     {
       "series": "random",
       "arch": "d256_L8",
       "size": 100000,
-      "auroc": 0.7919394969940186,
+      "rep": 0,
+      "auroc": 0.7919391393661499,
       "d_model": 256
     },
     {
       "series": "random",
       "arch": "d512_L8",
       "size": 100000,
+      "rep": 0,
       "auroc": 0.795059084892273,
       "d_model": 512
     },
@@ -36,6 +122,7 @@
       "series": "random",
       "arch": "d768_L8",
       "size": 100000,
+      "rep": 0,
       "auroc": 0.8057038187980652,
       "d_model": 768
     },
@@ -43,27 +130,31 @@
       "series": "ssl_58_best",
       "arch": "d128_L4",
       "size": 100000,
-      "auroc": 0.8314834833145142,
+      "rep": 0,
+      "auroc": 0.8314833641052246,
       "d_model": 128
     },
     {
       "series": "ssl_58_best",
       "arch": "d256_L8",
       "size": 100000,
-      "auroc": 0.8230398893356323,
+      "rep": 0,
+      "auroc": 0.8230394124984741,
       "d_model": 256
     },
     {
       "series": "ssl_58_best",
       "arch": "d512_L8",
       "size": 100000,
-      "auroc": 0.8288068175315857,
+      "rep": 0,
+      "auroc": 0.8288067579269409,
       "d_model": 512
     },
     {
       "series": "ssl_58_best",
       "arch": "d768_L8",
       "size": 100000,
+      "rep": 0,
       "auroc": 0.8281258344650269,
       "d_model": 768
     }

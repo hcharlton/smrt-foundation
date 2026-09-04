@@ -8,7 +8,10 @@ fwdrev variant:
   - one sample per CpG instead of two (no separate fwd_row/rev_row)
   - reverse kinetics paired into channels 3/4 of the same row
   - same v2-fix indexing (`ri[L-win_end:L-win_start][::-1]`) — regression
-    test included to keep that load-bearing detail honest.
+    test included to keep that load-bearing detail honest
+  - four-way train/val1/val2/val3 split with split-identity tests
+    against v2's permutation_v1 recipe (same seed => same read-to-split
+    assignment, so per-split window counts are exactly half of v2's).
 
 Run:
     python -m pytest tests/test_zarr_to_methyl_memmap_fwdrev.py -v -s
@@ -25,11 +28,15 @@ import zarr
 
 from scripts.zarr_to_methyl_memmap_fwdrev import (
     zarr_to_methyl_memmap_fwdrev,
+    compute_split,
     find_cpg_positions,
     extract_cpg_windows_fwdrev,
     C_TOKEN,
     G_TOKEN,
 )
+from scripts.zarr_to_methyl_memmap_v2 import zarr_to_methyl_memmap_v2
+
+SPLIT_NAMES = ("train", "val1", "val2", "val3")
 
 
 # ---------------------------------------------------------------------------
@@ -79,7 +86,9 @@ def pos_shards(pos_zarr, tmp_path_factory):
         context=CONTEXT,
         shard_size=SHARD_SIZE,
         max_shards=1,
-        val_pct=0.2,
+        val1_pct=0.10,
+        val2_pct=0.10,
+        val3_pct=0.10,
         seed=42,
     )
     return out
@@ -109,6 +118,20 @@ class TestSchema:
         assert schema['samples_per_cpg'] == 1
         assert schema['source'] == 'zarr_to_methyl_memmap_fwdrev'
 
+    def test_schema_splits_block_in_every_split_dir(self, pos_shards):
+        """The four-way split is persisted as auditable metadata, same
+        shape as v2's schema."""
+        for split in SPLIT_NAMES:
+            with open(os.path.join(pos_shards, split, "schema.json")) as f:
+                schema = json.load(f)
+            splits = schema['splits']
+            assert splits['scheme'] == 'permutation_v1'
+            assert splits['seed'] == 42
+            assert splits['val1_pct'] == 0.10
+            assert splits['val2_pct'] == 0.10
+            assert splits['val3_pct'] == 0.10
+            assert abs(splits['train_pct'] - 0.70) < 1e-9
+
     def test_shard_shape_and_dtype(self, pos_shards):
         all_data = load_all_shards(os.path.join(pos_shards, "train"))
         if len(all_data) == 0:
@@ -135,12 +158,13 @@ class TestCpgExtraction:
 
     def test_one_sample_per_cpg(self, pos_zarr, pos_shards):
         """vs. v2's two samples per CpG. The total row count across
-        train+val should equal the number of valid CpGs across the
+        the splits should equal the number of valid CpGs across the
         zarr (same `find_cpg_positions` selection rule), without the
         2x multiplier."""
-        train_data = load_all_shards(os.path.join(pos_shards, "train"))
-        val_data = load_all_shards(os.path.join(pos_shards, "val"))
-        actual = len(train_data) + len(val_data)
+        actual = sum(
+            len(load_all_shards(os.path.join(pos_shards, split)))
+            for split in SPLIT_NAMES
+        )
 
         # Recompute the expected total by scanning the zarr.
         root = zarr.open(pos_zarr, mode='r')
@@ -185,14 +209,11 @@ class TestKineticsFidelity:
         feats = list(root.attrs['features'])
         total_reads = len(indptr) - 1
 
-        rng = np.random.RandomState(42)
-        is_val = np.zeros(total_reads, dtype=bool)
-        val_indices = rng.choice(total_reads, int(total_reads * 0.2), replace=False)
-        is_val[val_indices] = True
+        split = compute_split(total_reads, 0.10, 0.10, 0.10, 42)
 
         seq_idx = feats.index('seq')
         for r in range(total_reads):
-            if is_val[r]:
+            if split[r] != 0:
                 continue
             r_start, r_end = int(indptr[r]), int(indptr[r + 1])
             L = r_end - r_start
@@ -270,26 +291,76 @@ class TestMask:
 
 
 # ---------------------------------------------------------------------------
-# Train/val split determinism
+# Four-way split: determinism + identity with v2's partition
 # ---------------------------------------------------------------------------
 
-class TestTrainValSplit:
+class TestFourWaySplit:
     def test_split_is_deterministic(self, pos_zarr, tmp_path_factory):
         """Same seed should produce the same split. Run twice with
-        seed=42 and assert row counts match."""
+        seed=42 and assert per-split contents match."""
         out_a = str(tmp_path_factory.mktemp("fwdrev_split_a"))
         out_b = str(tmp_path_factory.mktemp("fwdrev_split_b"))
-        zarr_to_methyl_memmap_fwdrev(
-            pos_zarr, out_a, context=CONTEXT, shard_size=SHARD_SIZE,
-            max_shards=1, val_pct=0.2, seed=42,
-        )
-        zarr_to_methyl_memmap_fwdrev(
-            pos_zarr, out_b, context=CONTEXT, shard_size=SHARD_SIZE,
-            max_shards=1, val_pct=0.2, seed=42,
-        )
-        for split in ('train', 'val'):
+        for out in (out_a, out_b):
+            zarr_to_methyl_memmap_fwdrev(
+                pos_zarr, out, context=CONTEXT, shard_size=SHARD_SIZE,
+                max_shards=1, val1_pct=0.10, val2_pct=0.10, val3_pct=0.10,
+                seed=42,
+            )
+        for split in SPLIT_NAMES:
             a = load_all_shards(os.path.join(out_a, split))
             b = load_all_shards(os.path.join(out_b, split))
-            assert len(a) == len(b), f"{split} split row count differs across seeds"
+            assert len(a) == len(b), f"{split} split row count differs across runs"
             if len(a):
                 np.testing.assert_array_equal(a, b)
+
+    def test_compute_split_matches_v2_inline_recipe(self):
+        """compute_split must be byte-identical to the inline recipe in
+        zarr_to_methyl_memmap_v2 (permutation_v1): same permutation,
+        same slice boundaries, same assignment order."""
+        for total_reads in (10, 995, 12345):
+            expected = np.zeros(total_reads, dtype=np.uint8)
+            rng = np.random.RandomState(42)
+            perm = rng.permutation(total_reads)
+            n_val1 = int(total_reads * 0.10)
+            n_val2 = int(total_reads * 0.10)
+            n_val3 = int(total_reads * 0.10)
+            expected[perm[:n_val1]] = 1
+            expected[perm[n_val1:n_val1 + n_val2]] = 2
+            expected[perm[n_val1 + n_val2:n_val1 + n_val2 + n_val3]] = 3
+
+            actual = compute_split(total_reads, 0.10, 0.10, 0.10, 42)
+            np.testing.assert_array_equal(actual, expected)
+
+    def test_per_split_counts_are_half_of_v2(self, pos_zarr, config,
+                                             tmp_path_factory):
+        """End-to-end split identity: with the same seed both pipelines
+        assign every read to the same split, and both use the same
+        `find_cpg_positions` predicate, so per-split window counts obey
+        v2 == 2 * fwdrev exactly (v2 writes fwd_row + rev_row per CpG,
+        fwdrev writes one 6-channel row). Full runs (max_shards=0) so
+        early stopping cannot skew the comparison."""
+        root = zarr.open(pos_zarr, mode='r')
+        total_reads = len(root['indptr'][:]) - 1
+        if total_reads > 5000:
+            pytest.skip("full-run comparison only on the subset fixture")
+
+        out_fwdrev = str(tmp_path_factory.mktemp("fwdrev_full"))
+        out_v2 = str(tmp_path_factory.mktemp("v2_full"))
+        counts_fwdrev = zarr_to_methyl_memmap_fwdrev(
+            pos_zarr, out_fwdrev, context=CONTEXT, shard_size=131072,
+            max_shards=0, val1_pct=0.10, val2_pct=0.10, val3_pct=0.10,
+            seed=42,
+        )
+        zarr_to_methyl_memmap_v2(
+            pos_zarr, out_v2, config, context=CONTEXT, shard_size=131072,
+            max_shards=0, val1_pct=0.10, val2_pct=0.10, val3_pct=0.10,
+            seed=42,
+        )
+        for split in SPLIT_NAMES:
+            n_v2 = len(load_all_shards(os.path.join(out_v2, split)))
+            n_fwdrev = counts_fwdrev[split]
+            assert n_v2 == 2 * n_fwdrev, (
+                f"{split}: v2 wrote {n_v2} rows, fwdrev wrote {n_fwdrev} "
+                f"(expected exactly 2x) — read-to-split assignment has "
+                f"diverged from v2's partition."
+            )
