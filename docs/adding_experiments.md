@@ -15,12 +15,17 @@ Two files, and the split matters when you are editing:
 
 ```bash
 conda activate smrt-foundation      # the env with gwf (not .venv)
-gwf status                          # data pipeline + finetune + ssl, one dashboard
+bash status.sh [group]              # SHORT view: per-group counts + failed/running only
+gwf status                          # every target, one line each (2500+)
 gwf status -f grouped               # grouped, per-state counts
-gwf status -g <group>               # one group: data | finetune | ssl
+gwf status -g <group>               # one group: data | finetune | recipe_grid | analysis | ssl
+gwf status 'ft_<exp>_h3em3_*'       # name glob
 gwf run -g <group>                  # submit a whole group
 gwf run <target> [<target> ...]     # submit specific targets (validate ONE first)
 ```
+`gwf status` has no configurable default format, so `status.sh` is the short
+default. A config's `group:` key (default `finetune`) names the gwf group of
+its fine-tune targets; big selection grids get their own.
 
 Two halves to "adding an experiment": register the gwf target(s), and record it in
 `docs/` (both required).
@@ -66,12 +71,15 @@ analysis:
   replicate_preds: true   # pred target per replicate: pred_..._n<size>_r<rep>
   preds: false            # no pred targets at all (default true)
   fteval: false           # no fteval target; experiment left out of ft_collect (default true)
+  collect: true           # collect_<name>: results.csv -> per-run + curves parquets (default false)
 ```
 `replicate_preds` is for experiments whose endpoint metric lives in the dumps
 (m6A AUPR at natural prevalence); ~68 MB per natural val3 dump. Rep-0 pred
 names/paths never change, and fteval's inputs are untouched by the first two
 knobs. `preds: false` / `fteval: false` are for selection grids that must not
-touch val3. Methodology entry: 2026-09-04.
+touch val3; `collect: true` gives such a grid its terminal target
+(`gwf run collect_<name>` chains every run) and its single analysis
+artifact. Methodology entry: 2026-09-04.
 
 Full-budget arms (`*_frozen_full`): `early_stop_patience: 0` disables the
 stop entirely (finetune.py: `patience > 0 and ...`); every run then executes
@@ -164,6 +172,12 @@ Each entry in `FINETUNE_EXPERIMENTS` also registers an analysis half
 - `ft_collect` (one target, registry-wide) -- joins every experiment's
   fteval CSV into `data/02_analysis/ft_metrics.parquet`, the single by-hand
   analysis artifact. Submitting it by name chains the whole closure.
+- `collect_<name>` (`analysis.collect: true`) -- `scripts/grid_collect.py`
+  over every run's `results.csv`: `data/02_analysis/<name>_runs.parquet`
+  (one row per run: trajectory metrics amp / flips / max_drop / drawdown,
+  best and accuracy-selected val2 numbers, reached_end / still_rising,
+  provenance) and `<name>_curves.parquet` (every eval point). val2 only;
+  CPU. Also runs by hand on any experiment dir, legacy layouts included.
 
 ```bash
 gwf run -g analysis          # after the finetune combos have produced ckpts

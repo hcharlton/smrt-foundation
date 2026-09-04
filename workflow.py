@@ -6,9 +6,10 @@ templates: how each step actually runs. Everything is registered onto the single
 and scoped with groups rather than split across files:
 
     conda activate smrt-foundation      # env with gwf
-    gwf status                          # everythinIg
+    bash status.sh [group]              # short view: per-group counts + failed/running
+    gwf status                          # everything (2500+ lines)
     gwf status -f grouped               # per-group state counts
-    gwf status -g data | ssl | finetune
+    gwf status -g data | ssl | finetune | recipe_grid | analysis
     gwf run -g <group>                  # submit one group
     gwf run <target> [<target> ...]     # submit specific targets
 
@@ -230,7 +231,8 @@ FINETUNE_EXPERIMENTS = [
     # warmup x partial freezing (200 recipes x 2 inits x 4 archs = 1600 runs,
     # all gpu-short) at patience 0 / 60 epochs; the winner, chosen on val2
     # and never on val3, becomes the joint arm. No preds and no fteval
-    # (analysis knobs): selection lives in the per-run results.csv.
+    # (analysis knobs): selection lives in the per-run results.csv. Its own
+    # gwf group (`recipe_grid`) keeps `gwf status -g finetune` readable.
     'scripts/experiments/finetune_recipe_grid/config.yaml',
 ]
 
@@ -456,6 +458,11 @@ def register_finetune(config_path):
     exp_dir = os.path.dirname(config_path)
     exp_name = os.path.basename(exp_dir)
     resources = config.get('resources', {})
+    # gwf group for this experiment's fine-tune targets. Default `finetune`;
+    # a large selection grid names its own (`group: recipe_grid`) so
+    # `gwf status -g finetune` stays readable. Reprobe targets always stay in
+    # `finetune`, the analysis half in `analysis`.
+    group = config.get('group', 'finetune')
     # Small combos are minutes of compute dominated by per-job overhead, so a
     # config may route them elsewhere (e.g. gpu-short) via
     # `resources_by_train_size`: {train_size: shallow override of `resources`}.
@@ -504,7 +511,7 @@ def register_finetune(config_path):
                                 train_size=train_size,
                                 out_dir=out_dir,
                                 resources=size_resources.get(train_size, resources),
-                                group='finetune',
+                                group=group,
                                 data_inputs=data_inputs,
                                 rep=rep,
                                 recipe=recipe_name,
@@ -570,12 +577,16 @@ def register_analysis(config_path):
     # preds / fteval (default true) switch the two halves off entirely: a
     # recipe-selection grid is judged on its val2 trajectories, so it wants
     # neither 1600 dead pred targets nor a val3 eval of 1600 checkpoints
-    # (which would also contaminate the endpoint split).
+    # (which would also contaminate the endpoint split). collect (default
+    # false) registers `collect_<exp>` instead: every run's results.csv ->
+    # per-run trajectory metrics + curves parquets (scripts/grid_collect.py),
+    # the grid's terminal target and its single analysis artifact.
     analysis_cfg = config.get('analysis') or {}
     natural_val3 = bool(analysis_cfg.get('natural_val3', False))
     replicate_preds = bool(analysis_cfg.get('replicate_preds', False))
     preds_on = bool(analysis_cfg.get('preds', True))
     fteval_on = bool(analysis_cfg.get('fteval', True))
+    collect_on = bool(analysis_cfg.get('collect', False))
 
     # Mirrors register_finetune's rep and recipe loops so fteval's declared
     # inputs span every run. Rep-0 pred names and paths are byte-identical
@@ -610,6 +621,18 @@ def register_analysis(config_path):
                                 natural_val3=natural_val3,
                             ),
                         )
+
+    if collect_on:
+        gwf.target_from_template(
+            name=f'collect_{exp_name}',
+            template=templates.grid_collect(
+                exp_dir=exp_dir,
+                result_csvs=[f for f in combo_files if f.endswith('results.csv')],
+                out_runs=templates.abs_path(f'data/02_analysis/{exp_name}_runs.parquet'),
+                out_curves=templates.abs_path(f'data/02_analysis/{exp_name}_curves.parquet'),
+                group='analysis',
+            ),
+        )
 
     if not fteval_on:
         return None

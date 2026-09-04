@@ -64,7 +64,8 @@ class TestExpandRecipeAxes:
         assert cfg['scaling']['early_stop_patience'] == 0
         assert cfg['scaling']['max_epochs'] == 60
         assert cfg['train_sizes'] == [5000]
-        assert cfg['analysis'] == {'preds': False, 'fteval': False}
+        assert cfg['analysis'] == {'preds': False, 'fteval': False, 'collect': True}
+        assert cfg['group'] == 'recipe_grid'
 
 
 class TestOverrides:
@@ -227,3 +228,73 @@ class TestRecipeProvenance:
         ckpt = torch.load(tmp_path / 'best_ckpt.pt', weights_only=False)
         assert ckpt['recipe'] is None
         assert ckpt['recipe_overrides'] == {}
+
+
+def _write_run(root, parts, aurocs, accs=None, losses=None, extra=None):
+    """Write a minimal results.csv at root/<parts>/results.csv."""
+    import csv as _csv
+    import scripts.finetune as ft
+    d = root.joinpath(*parts)
+    d.mkdir(parents=True, exist_ok=True)
+    accs = accs or [0.5] * len(aurocs)
+    losses = losses or [1.0 - 0.01 * i for i in range(len(aurocs))]
+    extra = extra or {}
+    with open(d / 'results.csv', 'w', newline='') as f:
+        w = _csv.writer(f)
+        w.writerow(ft.CSV_HEADER)
+        for i, (a, acc, vl) in enumerate(zip(aurocs, accs, losses)):
+            row = {k: '' for k in ft.CSV_HEADER}
+            row.update({'arch_name': parts[-2], 'init_name': parts[-3], 'train_size': 5000,
+                        'train_bs': 512, 'max_lr': 3e-3, 'head_lr': 3e-4, 'encoder_lr': 3e-5,
+                        'label_smoothing': 0.0, 'eval_point': i + 1, 'step': 10 * (i + 1),
+                        'train_loss': 0.5, 'val_loss': vl, 'val_f1': 0.5, 'val_auroc': a,
+                        'val_auprc': 0.5, 'val_accuracy': acc, 'epochs_completed': 1.0,
+                        'rep': 0, 'seed': 42, 'subset_offset': 0, **extra})
+            w.writerow([row[k] for k in ft.CSV_HEADER])
+    return d
+
+
+class TestGridCollect:
+    CONFIG = {'classifier': {'batch_size': 512},
+              'scaling': {'max_epochs': 6, 'min_steps': 10, 'max_steps': 400000}}
+    # 6 epochs x ceil(5000/512)=10 steps -> total_steps 60; steps 10..60 reach it.
+
+    def test_metrics_and_layouts(self, tmp_path):
+        from scripts.grid_collect import collect, trajectory_metrics
+        import polars as pl
+        # Zigzag run: up, down, up, down, up.
+        zig = [0.60, 0.70, 0.62, 0.72, 0.64, 0.74]
+        _write_run(tmp_path, ('h3em4_e3em5_w0.3_top2', 'random', 'd128_L4', 'n5000'), zig,
+                   accs=[0.5, 0.6, 0.55, 0.65, 0.5, 0.5],
+                   extra={'recipe': 'h3em4_e3em5_w0.3_top2', 'pct_start': 0.3, 'train_top_blocks': 2})
+        # Monotone run in a recipe-less (4-part) layout, cut short at step 30.
+        _write_run(tmp_path, ('ssl_58_best', 'd768_L8', 'n5000_r1'), [0.60, 0.65, 0.70])
+        runs, curves = collect(tmp_path, self.CONFIG)
+        assert runs.height == 2 and curves.height == 9
+        z = runs.filter(pl.col('recipe') == 'h3em4_e3em5_w0.3_top2').row(0, named=True)
+        assert (z['init_name'], z['arch'], z['size'], z['rep']) == ('random', 'd128_L4', 5000, 0)
+        assert z['pct_start'] == 0.3 and z['train_top_blocks'] == 2 and z['head_lr'] == 3e-4
+        assert z['n_evals'] == 6 and z['last_step'] == 60 and z['total_steps'] == 60
+        assert z['reached_end'] is True and z['still_rising'] is True
+        assert abs(z['amp'] - (0.10 + 0.08 + 0.10 + 0.08 + 0.10) / 5) < 1e-9
+        assert z['flips'] == 1.0                      # every consecutive delta changes sign
+        assert abs(z['max_drop'] - 0.08) < 1e-9
+        assert abs(z['drawdown'] - 0.0) < 1e-9        # best is the last point
+        assert z['sel_step'] == 40 and abs(z['val_auroc_at_sel'] - 0.72) < 1e-9
+        assert abs(z['best_val_accuracy'] - 0.65) < 1e-9
+        m = runs.filter(pl.col('recipe').is_null()).row(0, named=True)
+        assert (m['init_name'], m['arch'], m['rep']) == ('ssl_58_best', 'd768_L8', 1)
+        assert m['reached_end'] is False and m['last_step'] == 30
+        assert m['flips'] == 0.0 and m['max_drop'] == 0.0
+        assert m['train_top_blocks'] is None and m['pct_start'] is None
+        # Curves carry the identity columns and keep every eval point.
+        assert set(['recipe', 'init_name', 'arch', 'size', 'rep', 'step', 'val_auroc']) <= set(curves.columns)
+        assert curves.filter(pl.col('recipe').is_null()).height == 3
+
+    def test_short_curves_have_null_flips(self):
+        from scripts.grid_collect import trajectory_metrics
+        import polars as pl
+        df = pl.DataFrame({'step': [10, 20], 'val_auroc': [0.6, 0.7],
+                           'val_accuracy': [0.5, 0.6], 'val_loss': [1.0, 0.9]})
+        m = trajectory_metrics(df, 60)
+        assert m['flips'] is None and abs(m['amp'] - 0.1) < 1e-9 and m['reached_end'] is False

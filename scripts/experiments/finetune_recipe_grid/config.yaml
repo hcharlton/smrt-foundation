@@ -17,6 +17,10 @@ run_message: >-
   joint arm that adopts the winner. The frozen-full 5k cells (head 3e-3,
   same schedule) are the frozen anchor of this grid.
 
+# Own gwf group: 1600 targets would swamp `gwf status -g finetune`.
+# View with `bash status.sh recipe_grid` or `gwf status -g recipe_grid -s failed`.
+group: recipe_grid
+
 # All cells are n=5k on gpu-short (L40S, 2h cap, schedules immediately).
 # ~5 min per run at val_limit 200k (d768 the slowest, ~8 min); 1600 runs.
 # Flip `partition: gpu-h200` here if the gpu-short queue backs up.
@@ -36,9 +40,15 @@ neg_data_val: 'data/01_processed/val_sets/cpg_neg_v2.memmap/val2'
 
 # No preds (nothing downstream reads them) and no fteval (1600 checkpoints x
 # 2 selections would not fit the 8h target, and val3 must not see the grid).
+# collect: `collect_finetune_recipe_grid` (CPU) reads every run's results.csv
+# and writes data/02_analysis/finetune_recipe_grid_{runs,curves}.parquet:
+# per-run trajectory metrics + val2 selection numbers with provenance, and
+# every eval point. It is the grid's terminal target: submitting it by name
+# chains all 1600 runs.
 analysis:
   preds: false
   fteval: false
+  collect: true
 
 # n_head MUST match the ssl_58 pretraining config (d128_L4 h2, NOT d/64).
 architectures:

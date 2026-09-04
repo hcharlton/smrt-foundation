@@ -1,6 +1,6 @@
 # Research Status
 
-*Last updated: 2026-09-04 (weekend batch wired, gate-verified, CPU-smoked, NOT submitted: full-budget frozen arms on both benchmarks, m6A replicate preds retrofit, a 1600-run joint-recipe grid at n=5k; the full-budget joint arms were dropped)*
+*Last updated: 2026-09-04 (full-budget frozen arms on both benchmarks SUBMITTED, in flight; m6A replicate preds retrofit and the 1600-run joint-recipe grid at n=5k wired, verified, CPU-smoked, not yet submitted; the full-budget joint arms were dropped)*
 
 ## Objective
 
@@ -23,15 +23,15 @@ verify outputs by content, never by jobinfo write counters.
   snapshots in `scratch/gwf_gate/` (`gwf status | awk '{print $2"\t"$3}' | sort`);
   17 (pre) / 19 (post) bracket this batch: 2082 added, 0 removed, the 419
   pre-existing byte-identical except ft_collect (18 = superseded; diff in python).
-- Submit BY NAME, terminal targets only (13 stale data targets are
-  shouldrun; group sweeps pull them). `gwf run --dry-run` lists a closure.
+- `bash status.sh [group]` = short view (gwf has no default-format setting);
+  the grid sits in its own group `recipe_grid`. Submit BY NAME, terminal
+  targets only (13 stale data targets are shouldrun). `gwf run --dry-run`.
 - `analysis:` knobs: `natural_val3`, `replicate_preds`, `preds: false`,
-  `fteval: false`. `recipe_axes:` (NEW) = config-only recipe grids via the
+  `fteval: false`, `collect: true`. `recipe_axes:` (NEW) = recipe grids via the
   torch-free `scripts/utils/recipe_grid.py` (targets `ft_<exp>_<recipe>_...`,
   runs at `<exp>/<recipe>/<init>/<arch>/n<size>`, axis values in the spec
   as `--override`); `train_top_blocks: k` = partial fine-tune knob.
-- `ft_collect` -> `data/02_analysis/ft_metrics.parquet` (264 rows; +240
-  when the frozen arms land).
+- `ft_collect` -> `data/02_analysis/ft_metrics.parquet` (264 rows; +240 in flight).
 
 ## Diagnosis behind the batch (log 2026-09-01 + 2026-09-04)
 
@@ -49,7 +49,7 @@ measure the same zigzag more cleanly, so the joint arms were dropped.
 | finetune_frozen_full | frozen readout, both inits, full ladder, reps 5/5/3/1, patience 0 | 120 ft + 40 pred + fteval |
 | m6a_frozen_full | same on m6A, replicate_preds | 120 ft + 120 pred + fteval |
 | m6a_grid_2_2 (retrofit) | replicate_preds only | 80 pred (rep 1-4) |
-| finetune_recipe_grid | joint recipe grid at n=5k | 1600 ft, no pred, no fteval |
+| finetune_recipe_grid | joint recipe grid at n=5k | 1600 ft + collect (no pred, no fteval) |
 
 Frozen arms: ONE change vs finetune_lown_frozen, patience 0; reps pair
 rep-for-rep with the landed grids. 8M = 16 x gpu-h200 12h; rest gpu-short.
@@ -71,19 +71,20 @@ CPU smokes (val_limit 20000 copies): frozen d128 random rep 1 n=1k 31/31
 evals to step 100; grid cell d128 random top2 h3em4/e3em5 w0.3 40/40 evals
 to step 600, top 2 of 4 blocks + head trainable, provenance in CSV + ckpt.
 
-Submission (user, after commit):
+Submission (user):
 ```bash
 conda activate smrt-foundation
-gwf run ft_collect                                   # 240 frozen ft + 2 fteval + parquet
+gwf run ft_collect                                   # DONE 2026-09-04: 240 frozen ft + 2 fteval + parquet
 gwf status | awk '$2 ~ /^pred_(finetune_frozen_full|m6a_frozen_full|m6a_grid_2_2)_/ && $3 == "shouldrun" {print $2}' | xargs gwf run
-gwf status | awk '$2 ~ /^ft_finetune_recipe_grid_/ && $3 == "shouldrun" {print $2}' | xargs gwf run
+gwf run collect_finetune_recipe_grid                 # 1600 grid runs + runs/curves parquets
 ```
 
 Post-landing: frozen sanity (120 fteval rows per arm; last_step == planned
-everywhere; frozen-full vs truncated at 1k/5k); grid analysis = one flat
-parquet of per-run trajectory metrics + best val2 (report/ folder), pick by
-the rule above, wire the joint arm; 5mc figures gain the frozen arm; fill
-pending rows; negative_results if no cell is smooth AND competitive.
+everywhere; frozen-full vs truncated at 1k/5k); grid: the collect target
+writes data/02_analysis/finetune_recipe_grid_{runs,curves}.parquet, a
+report/ folder picks by the rule above, then wire the joint arm; 5mc figures
+gain the frozen arm; fill pending rows; negative_results if no cell is
+smooth AND competitive.
 WARNING: the five m6A preds-globbing scripts parse `int(leaf[1:])` and
 CRASH on `n<size>_r<rep>` dirs; make them rep-aware before the m6A preds land.
 
@@ -128,9 +129,8 @@ pilot_gap (d768-only), plus 7 supporting. Phrasing: "shipped-label benchmark".
 
 ## Tests
 
-.venv is the single test environment. New tests/test_recipe_grid.py (axis
-expansion + names, override round trip, partial-freeze param sets + LR groups,
-provenance); CSV header now 23 columns. Full suite 2026-09-04: 324 passed, 12 skipped, 0 failed.
+.venv is the single test environment. New tests/test_recipe_grid.py (axes,
+overrides, partial freeze, provenance, grid_collect); CSV header 23 columns. Full suite 2026-09-04: 326 passed, 12 skipped, 0 failed.
 
 ## Established results
 

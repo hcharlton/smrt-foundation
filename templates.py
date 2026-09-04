@@ -752,6 +752,25 @@ python -m scripts.ft_eval evaluate \\
                            spec=spec, group=group)
 
 
+def grid_collect(exp_dir, result_csvs, out_runs, out_curves, *, group):
+    """Collect one experiment's per-run results.csv files into two flat
+    parquets (scripts/grid_collect.py): per-run trajectory metrics + selection
+    numbers with provenance, and every eval point. The results.csv files are
+    the declared inputs, so this is the terminal target of a recipe grid:
+    submitting `collect_<exp>` chains every run. CPU only, val2 numbers only.
+    """
+    options = {'cores': 2, 'memory': '16gb', 'walltime': '00:30:00'}
+    spec = f"""
+{venv_prelude()}
+python -m scripts.grid_collect \\
+    --exp_dir {exp_dir} \\
+    --out-runs {out_runs} \\
+    --out-curves {out_curves}
+"""
+    return AnonymousTarget(inputs=list(result_csvs), outputs=[out_runs, out_curves],
+                           options=options, spec=spec, group=group)
+
+
 def ft_collect(eval_csvs, out_parquet, *, group):
     """Join every fine-tune experiment's inter_ssl_eval.csv into the single
     analysis parquet -- the non-scattered interface for by-hand analysis.
