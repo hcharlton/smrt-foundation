@@ -50,13 +50,14 @@ smrt_foundation/    package: model, dataset, normalization, loss, optim
 scripts/            data pipeline scripts and per-experiment dirs under scripts/experiments/
 configs/            shared configs (data.yaml is the source of truth for token map and CpG pipeline params)
 docs/               status.md, experiment_log.md, methodology.md, negative_results.md
-report/             EDA and probe scripts (each in its own subdir with a plot.py / build.py)
+analysis/           EDA and probe scripts (each in its own subdir with a plot.py / build.py)
+report/             final manuscript plots   
 tests/              pipeline-fidelity and unit tests (see tests/readme.md)
 workflow.py         gwf DAG orchestrator
 templates.py        file for holding the pure functions that create gwf jobs
 run.sh / test.sh / plot.sh   environment-detecting submission scripts (largely phased out by GWF)
 ```
 
-Each experiment lives in its own directory under `scripts/experiments/<name>/` with a `config.yaml` (resources plus hyperparameters) and a `train.py`, often a thin wrapper into a shared loop (e.g. `_shared_train.py` for the size-grid experiments). Archived experiments are submitted with `bash run.sh scripts/experiments/<name>` and the script picks the right backend automatically. New, streamlined versions of the succesful runs are implemnted as a part of the GWF workflow. Job output lands as `<jobid>.out` in the experiment directory rather than `.gwf/logs/`. EDA plots and tests use the same pattern (`bash plot.sh report/eda/<name>`, `bash test.sh tests/<file>`). Each training script has an internal `DEFAULT` dict that fills in any keys missing from `config.yaml`, so configs from older experiments still load when the harness gains a new knob.
+Each experiment lives in its own directory under `scripts/experiments/<name>/` with a `config.yaml` (resources plus hyperparameters) and a `train.py`, often a thin wrapper into a shared loop (e.g. `_shared_train.py` for the size-grid experiments). Archived experiments are submitted with `bash run.sh scripts/experiments/<name>` and the script picks the right backend automatically. New, streamlined versions of the succesful runs are implemnted as a part of the GWF workflow. Job output lands as `<jobid>.out` in the experiment directory rather than `.gwf/logs/`. EDA plots and tests use the same pattern (`bash plot.sh analysis/eda/<name>`, `bash test.sh tests/<file>`). Each training script has an internal `DEFAULT` dict that fills in any keys missing from `config.yaml`, so configs from older experiments still load when the harness gains a new knob.
 
 
