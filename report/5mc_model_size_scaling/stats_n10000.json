@@ -4,7 +4,7 @@
   "replicates": "mean over reps; whiskers = min-max; a cell with n_reps 1 is a single run (rep 0)",
   "sources": {
     "joint": "scripts/experiments/finetune_example/inter_ssl_eval.csv",
-    "frozen": "scripts/experiments/finetune_lown_frozen/inter_ssl_eval.csv"
+    "frozen": "scripts/experiments/finetune_frozen_full/inter_ssl_eval.csv"
   },
   "ipd_floor": {
     "definition": "best single-position raw codec IPD (argmax of the 32-position AUROC scan)",
@@ -53,6 +53,46 @@
       "n_reps": 3
     },
     {
+      "series": "random (frozen)",
+      "arch": "d128_L4",
+      "d_model": 128,
+      "auroc": 0.6294446388880411,
+      "auroc_sd": 0.008397706859400894,
+      "auroc_min": 0.6229286789894104,
+      "auroc_max": 0.6389217972755432,
+      "n_reps": 3
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d256_L8",
+      "d_model": 256,
+      "auroc": 0.6355687975883484,
+      "auroc_sd": 0.0202728073776644,
+      "auroc_min": 0.6237257122993469,
+      "auroc_max": 0.6589772701263428,
+      "n_reps": 3
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d512_L8",
+      "d_model": 512,
+      "auroc": 0.6524039109547933,
+      "auroc_sd": 0.02024774140324835,
+      "auroc_min": 0.6390360593795776,
+      "auroc_max": 0.6756994724273682,
+      "n_reps": 3
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d768_L8",
+      "d_model": 768,
+      "auroc": 0.6532508929570516,
+      "auroc_sd": 0.019733408142387082,
+      "auroc_min": 0.6404409408569336,
+      "auroc_max": 0.6759756803512573,
+      "n_reps": 3
+    },
+    {
       "series": "ssl_58_best",
       "arch": "d128_L4",
       "d_model": 128,
@@ -90,6 +130,46 @@
       "auroc_sd": 0.01575395784764993,
       "auroc_min": 0.7452858090400696,
       "auroc_max": 0.7766388654708862,
+      "n_reps": 3
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d128_L4",
+      "d_model": 128,
+      "auroc": 0.6899559696515402,
+      "auroc_sd": 0.01757607863425571,
+      "auroc_min": 0.6790136098861694,
+      "auroc_max": 0.710229754447937,
+      "n_reps": 3
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d256_L8",
+      "d_model": 256,
+      "auroc": 0.7212940454483032,
+      "auroc_sd": 0.01790239951507433,
+      "auroc_min": 0.7047661542892456,
+      "auroc_max": 0.740310549736023,
+      "n_reps": 3
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d512_L8",
+      "d_model": 512,
+      "auroc": 0.7479421297709147,
+      "auroc_sd": 0.0052545934600576796,
+      "auroc_min": 0.7446783781051636,
+      "auroc_max": 0.754003643989563,
+      "n_reps": 3
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d768_L8",
+      "d_model": 768,
+      "auroc": 0.753970185915629,
+      "auroc_sd": 0.011370917033344755,
+      "auroc_min": 0.7411109209060669,
+      "auroc_max": 0.7626970410346985,
       "n_reps": 3
     }
   ],
@@ -191,6 +271,102 @@
       "d_model": 768
     },
     {
+      "series": "random (frozen)",
+      "arch": "d128_L4",
+      "size": 10000,
+      "rep": 0,
+      "auroc": 0.6389217972755432,
+      "d_model": 128
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d128_L4",
+      "size": 10000,
+      "rep": 1,
+      "auroc": 0.6264834403991699,
+      "d_model": 128
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d128_L4",
+      "size": 10000,
+      "rep": 2,
+      "auroc": 0.6229286789894104,
+      "d_model": 128
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d256_L8",
+      "size": 10000,
+      "rep": 0,
+      "auroc": 0.6589772701263428,
+      "d_model": 256
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d256_L8",
+      "size": 10000,
+      "rep": 1,
+      "auroc": 0.6237257122993469,
+      "d_model": 256
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d256_L8",
+      "size": 10000,
+      "rep": 2,
+      "auroc": 0.6240034103393555,
+      "d_model": 256
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d512_L8",
+      "size": 10000,
+      "rep": 0,
+      "auroc": 0.6756994724273682,
+      "d_model": 512
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d512_L8",
+      "size": 10000,
+      "rep": 1,
+      "auroc": 0.6390360593795776,
+      "d_model": 512
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d512_L8",
+      "size": 10000,
+      "rep": 2,
+      "auroc": 0.6424762010574341,
+      "d_model": 512
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d768_L8",
+      "size": 10000,
+      "rep": 0,
+      "auroc": 0.6759756803512573,
+      "d_model": 768
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d768_L8",
+      "size": 10000,
+      "rep": 1,
+      "auroc": 0.6433360576629639,
+      "d_model": 768
+    },
+    {
+      "series": "random (frozen)",
+      "arch": "d768_L8",
+      "size": 10000,
+      "rep": 2,
+      "auroc": 0.6404409408569336,
+      "d_model": 768
+    },
+    {
       "series": "ssl_58_best",
       "arch": "d128_L4",
       "size": 10000,
@@ -284,6 +460,102 @@
       "size": 10000,
       "rep": 2,
       "auroc": 0.7636643648147583,
+      "d_model": 768
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d128_L4",
+      "size": 10000,
+      "rep": 0,
+      "auroc": 0.710229754447937,
+      "d_model": 128
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d128_L4",
+      "size": 10000,
+      "rep": 1,
+      "auroc": 0.6790136098861694,
+      "d_model": 128
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d128_L4",
+      "size": 10000,
+      "rep": 2,
+      "auroc": 0.6806245446205139,
+      "d_model": 128
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d256_L8",
+      "size": 10000,
+      "rep": 0,
+      "auroc": 0.740310549736023,
+      "d_model": 256
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d256_L8",
+      "size": 10000,
+      "rep": 1,
+      "auroc": 0.7047661542892456,
+      "d_model": 256
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d256_L8",
+      "size": 10000,
+      "rep": 2,
+      "auroc": 0.7188054323196411,
+      "d_model": 256
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d512_L8",
+      "size": 10000,
+      "rep": 0,
+      "auroc": 0.754003643989563,
+      "d_model": 512
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d512_L8",
+      "size": 10000,
+      "rep": 1,
+      "auroc": 0.7446783781051636,
+      "d_model": 512
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d512_L8",
+      "size": 10000,
+      "rep": 2,
+      "auroc": 0.7451443672180176,
+      "d_model": 512
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d768_L8",
+      "size": 10000,
+      "rep": 0,
+      "auroc": 0.7626970410346985,
+      "d_model": 768
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d768_L8",
+      "size": 10000,
+      "rep": 1,
+      "auroc": 0.7411109209060669,
+      "d_model": 768
+    },
+    {
+      "series": "ssl_58_best (frozen)",
+      "arch": "d768_L8",
+      "size": 10000,
+      "rep": 2,
+      "auroc": 0.7581025958061218,
       "d_model": 768
     }
   ]

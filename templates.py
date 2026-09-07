@@ -795,6 +795,26 @@ python -m scripts.grid_collect merge \\
                            options=dict(COLLECT_OPTIONS), spec=spec, group=group)
 
 
+def pred_collect(exp_dirs, pred_files, out_parquet, *, group, split='val3', workers=4):
+    """Join every prediction dump's endpoint metrics (AUPR / AUROC at the
+    dump's own prevalence, with provenance) into one parquet
+    (scripts/pred_collect.py). `exp_dirs` is [(experiment_name, run tree)];
+    `pred_files` are the dumps, declared as inputs so this runs after every
+    pred target. The m6A endpoint figures read this parquet instead of
+    globbing the dumps. CPU only."""
+    exp_flags = ' \\\n    '.join(f'--exp {name}={d}' for name, d in exp_dirs)
+    options = {'cores': workers, 'memory': '32gb', 'walltime': '02:00:00'}
+    spec = f"""
+{venv_prelude()}
+python -m scripts.pred_collect \\
+    {exp_flags} \\
+    --split {split} --workers {workers} \\
+    --out {out_parquet}
+"""
+    return AnonymousTarget(inputs=list(pred_files), outputs=[out_parquet],
+                           options=options, spec=spec, group=group)
+
+
 def ft_collect(eval_csvs, out_parquet, *, group):
     """Join every fine-tune experiment's inter_ssl_eval.csv into the single
     analysis parquet -- the non-scattered interface for by-hand analysis.

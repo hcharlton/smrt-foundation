@@ -1,9 +1,13 @@
 {
   "train_size": 8000000,
-  "metric": "AUPR at natural prevalence on full val3 (preds_val3 dumps; AUROC secondary)",
-  "replicates": "single run per cell (rep-0 dumps only); replicate spread lives in the fteval collection",
+  "metric": "AUPR at natural prevalence on full val3 (pred_collect over the preds_val3 dumps; AUROC secondary)",
+  "replicates": "mean over reps; whiskers = min-max; a cell with n_reps 1 is a single dump (rep 0)",
   "sources": {
-    "preds": "scripts/experiments/m6a_grid_2_2/*/*/n*/preds_val3.parquet",
+    "pred_metrics": "data/02_analysis/pred_metrics.parquet",
+    "experiments": {
+      "m6a_grid_2_2": "",
+      "m6a_frozen_full": " (frozen)"
+    },
     "floor": "report/m6a_ipd_floor/stats.json",
     "reference": "report/m6a_pilot_vs_floor/stats.json"
   },
@@ -15,66 +19,204 @@
     {
       "series": "random",
       "arch": "d128_L4",
-      "size": 8000000,
       "d_model": 128,
       "aupr": 0.9781805276906024,
-      "auroc": 0.9968312631474856
+      "aupr_sd": null,
+      "aupr_min": 0.9781805276906024,
+      "aupr_max": 0.9781805276906024,
+      "auroc": 0.9968312631474856,
+      "n_reps": 1
     },
     {
       "series": "random",
       "arch": "d256_L8",
-      "size": 8000000,
       "d_model": 256,
       "aupr": 0.9778484595709659,
-      "auroc": 0.9967947239204793
+      "aupr_sd": null,
+      "aupr_min": 0.9778484595709659,
+      "aupr_max": 0.9778484595709659,
+      "auroc": 0.9967947239204793,
+      "n_reps": 1
     },
     {
       "series": "random",
       "arch": "d512_L8",
-      "size": 8000000,
       "d_model": 512,
       "aupr": 0.9759383373992714,
-      "auroc": 0.9966013828271456
+      "aupr_sd": null,
+      "aupr_min": 0.9759383373992714,
+      "aupr_max": 0.9759383373992714,
+      "auroc": 0.9966013828271456,
+      "n_reps": 1
     },
     {
       "series": "random",
       "arch": "d768_L8",
-      "size": 8000000,
       "d_model": 768,
       "aupr": 0.9735339553089029,
-      "auroc": 0.9963586112333498
+      "aupr_sd": null,
+      "aupr_min": 0.9735339553089029,
+      "aupr_max": 0.9735339553089029,
+      "auroc": 0.9963586112333498,
+      "n_reps": 1
     },
     {
       "series": "ssl_58_best",
       "arch": "d128_L4",
-      "size": 8000000,
       "d_model": 128,
       "aupr": 0.9784377566253001,
-      "auroc": 0.996859414544574
+      "aupr_sd": null,
+      "aupr_min": 0.9784377566253001,
+      "aupr_max": 0.9784377566253001,
+      "auroc": 0.996859414544574,
+      "n_reps": 1
     },
     {
       "series": "ssl_58_best",
       "arch": "d256_L8",
-      "size": 8000000,
       "d_model": 256,
       "aupr": 0.9779672220108205,
-      "auroc": 0.9968012953648546
+      "aupr_sd": null,
+      "aupr_min": 0.9779672220108205,
+      "aupr_max": 0.9779672220108205,
+      "auroc": 0.9968012953648546,
+      "n_reps": 1
     },
     {
       "series": "ssl_58_best",
       "arch": "d512_L8",
-      "size": 8000000,
       "d_model": 512,
       "aupr": 0.9782732619297269,
-      "auroc": 0.9968364159163843
+      "aupr_sd": null,
+      "aupr_min": 0.9782732619297269,
+      "aupr_max": 0.9782732619297269,
+      "auroc": 0.9968364159163843,
+      "n_reps": 1
     },
     {
       "series": "ssl_58_best",
       "arch": "d768_L8",
-      "size": 8000000,
       "d_model": 768,
       "aupr": 0.9779660567451746,
-      "auroc": 0.9968163764829444
+      "aupr_sd": null,
+      "aupr_min": 0.9779660567451746,
+      "aupr_max": 0.9779660567451746,
+      "auroc": 0.9968163764829444,
+      "n_reps": 1
+    }
+  ],
+  "rep_rows": [
+    {
+      "series": "random",
+      "experiment": "m6a_grid_2_2",
+      "init_name": "random",
+      "arch": "d128_L4",
+      "d_model": 128,
+      "size": 8000000,
+      "rep": 0,
+      "aupr": 0.9781805276906024,
+      "auroc": 0.9968312631474856,
+      "n_rows": 9110848,
+      "prevalence": 0.1291334242432757,
+      "step": 111376
+    },
+    {
+      "series": "random",
+      "experiment": "m6a_grid_2_2",
+      "init_name": "random",
+      "arch": "d256_L8",
+      "d_model": 256,
+      "size": 8000000,
+      "rep": 0,
+      "aupr": 0.9778484595709659,
+      "auroc": 0.9967947239204793,
+      "n_rows": 9110848,
+      "prevalence": 0.1291334242432757,
+      "step": 73717
+    },
+    {
+      "series": "random",
+      "experiment": "m6a_grid_2_2",
+      "init_name": "random",
+      "arch": "d512_L8",
+      "d_model": 512,
+      "size": 8000000,
+      "rep": 0,
+      "aupr": 0.9759383373992714,
+      "auroc": 0.9966013828271456,
+      "n_rows": 9110848,
+      "prevalence": 0.1291334242432757,
+      "step": 39694
+    },
+    {
+      "series": "random",
+      "experiment": "m6a_grid_2_2",
+      "init_name": "random",
+      "arch": "d768_L8",
+      "d_model": 768,
+      "size": 8000000,
+      "rep": 0,
+      "aupr": 0.9735339553089029,
+      "auroc": 0.9963586112333498,
+      "n_rows": 9110848,
+      "prevalence": 0.1291334242432757,
+      "step": 17389
+    },
+    {
+      "series": "ssl_58_best",
+      "experiment": "m6a_grid_2_2",
+      "init_name": "ssl_58_best",
+      "arch": "d128_L4",
+      "d_model": 128,
+      "size": 8000000,
+      "rep": 0,
+      "aupr": 0.9784377566253001,
+      "auroc": 0.996859414544574,
+      "n_rows": 9110848,
+      "prevalence": 0.1291334242432757,
+      "step": 111376
+    },
+    {
+      "series": "ssl_58_best",
+      "experiment": "m6a_grid_2_2",
+      "init_name": "ssl_58_best",
+      "arch": "d256_L8",
+      "d_model": 256,
+      "size": 8000000,
+      "rep": 0,
+      "aupr": 0.9779672220108205,
+      "auroc": 0.9968012953648546,
+      "n_rows": 9110848,
+      "prevalence": 0.1291334242432757,
+      "step": 73717
+    },
+    {
+      "series": "ssl_58_best",
+      "experiment": "m6a_grid_2_2",
+      "init_name": "ssl_58_best",
+      "arch": "d512_L8",
+      "d_model": 512,
+      "size": 8000000,
+      "rep": 0,
+      "aupr": 0.9782732619297269,
+      "auroc": 0.9968364159163843,
+      "n_rows": 9110848,
+      "prevalence": 0.1291334242432757,
+      "step": 59973
+    },
+    {
+      "series": "ssl_58_best",
+      "experiment": "m6a_grid_2_2",
+      "init_name": "ssl_58_best",
+      "arch": "d768_L8",
+      "d_model": 768,
+      "size": 8000000,
+      "rep": 0,
+      "aupr": 0.9779660567451746,
+      "auroc": 0.9968163764829444,
+      "n_rows": 9110848,
+      "prevalence": 0.1291334242432757,
+      "step": 73717
     }
   ]
 }

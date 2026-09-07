@@ -1,19 +1,24 @@
-"""Low-n finetune trajectories across the three recipes.
+"""Low-n finetune trajectories across the recipe arms.
 
 Companion to report/5mc_lown_trajectories, extended over the recipe arms:
 baseline (head 3e-3 / enc 3e-4, finetune_example), uniform 3e-4
-(finetune_lown_sane_lr) and frozen encoder (finetune_lown_frozen). One
-hypothesis: where does each recipe's instability and ceiling sit per
+(finetune_lown_sane_lr), the early-stopped frozen anchor
+(finetune_lown_frozen) and, since 2026-09-07, the full-budget frozen
+readout (finetune_frozen_full: same recipe, no early stop, both inits).
+One hypothesis: where does each recipe's instability and ceiling sit per
 (arch, n) - specifically whether uniform 3e-4 smooths the ssl-d128 curves
-on GPU the way it did in the CPU diagnostic, and where the frozen runs
-plateau. Discovery-driven: renders whatever combo results.csv exist.
-Diamond = selected checkpoint (max val_accuracy). Text kept minimal.
+on GPU the way it did in the CPU diagnostic, and what the early stop cut
+off the frozen runs. Discovery-driven: renders whatever combo results.csv
+exist, rep 0 only (the `n<size>_r<rep>` replicate dirs are skipped so each
+panel stays one curve per recipe and init). Diamond = selected checkpoint
+(max val_accuracy). Text kept minimal.
 
 Outputs (5mc_lown_recipe_trajectories.svg / .png) land beside this script.
 
   python report/5mc_lown_recipe_trajectories/plot.py
 """
 
+import re
 from pathlib import Path
 
 import altair as alt
@@ -25,10 +30,12 @@ RECIPES = {  # dir -> label, drawn in this order
     'finetune_example': 'baseline h3e-3',
     'finetune_lown_sane_lr': 'uniform 3e-4',
     'finetune_lown_frozen': 'frozen',
+    'finetune_frozen_full': 'frozen, full budget',
 }
 COLORS = {'baseline h3e-3': '#e45756', 'uniform 3e-4': '#4c78a8',
-          'frozen': '#54a24b'}
+          'frozen': '#54a24b', 'frozen, full budget': '#b279a2'}
 SIZES = (1000, 5000)
+LEAF_RE = re.compile(r'^n(\d+)(?:_r(\d+))?$')
 
 
 def arch_order(archs):
@@ -38,7 +45,10 @@ def arch_order(archs):
 frames = []
 for exp, label in RECIPES.items():
     for p in sorted((ROOT / 'scripts/experiments' / exp).rglob('results.csv')):
-        init, arch, n = p.parts[-4], p.parts[-3], int(p.parts[-2][1:])
+        m = LEAF_RE.match(p.parts[-2])
+        if m is None or m.group(2):  # not a combo leaf, or a replicate dir
+            continue
+        init, arch, n = p.parts[-4], p.parts[-3], int(m.group(1))
         if n not in SIZES:
             continue
         df = pl.read_csv(p).select('step', 'val_auroc', 'val_accuracy').with_columns(

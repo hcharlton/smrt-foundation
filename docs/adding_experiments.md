@@ -172,6 +172,15 @@ Each entry in `FINETUNE_EXPERIMENTS` also registers an analysis half
 - `ft_collect` (one target, registry-wide) -- joins every experiment's
   fteval CSV into `data/02_analysis/ft_metrics.parquet`, the single by-hand
   analysis artifact. Submitting it by name chains the whole closure.
+- `pred_collect` (one target, registry-wide) -- `scripts/pred_collect.py`
+  over every experiment's `preds_val3.parquet` dumps:
+  `data/02_analysis/pred_metrics.parquet`, one row per dump (experiment,
+  recipe, init, arch, size, rep, checkpoint step, n_rows, prevalence,
+  `natural` = positive rate outside 0.35-0.65, AUPR, AUROC). The m6A
+  endpoint figures read this at a fixed path instead of globbing the run
+  dirs and recomputing AUPR from 9.1M-row dumps (2026-09-07). Runs by hand
+  on whatever dumps exist: `python -m scripts.pred_collect --exp NAME=DIR ...
+  --out data/02_analysis/pred_metrics.parquet`.
 - `collect_<name>` (`analysis.collect: true`) -- `scripts/grid_collect.py`
   over every run's `results.csv`: `data/02_analysis/<name>_runs.parquet`
   (one row per run: trajectory metrics amp / flips / max_drop / drawdown,
@@ -201,6 +210,12 @@ at the same level. Plain python (`python report/<name>/plot.py`), polars +
 altair, no gwf, no shared helper modules, no repo imports; a path dict at the
 top of the file names the inputs. Downsample by default when reading
 prediction dumps (never load the feature list columns for histograms).
+
+Engineer the data, do not glob: a per-run scalar a figure needs comes from
+a collection parquet under `data/02_analysis/` (`ft_metrics.parquet` for
+fteval rows, `pred_metrics.parquet` for dump endpoints, `<grid>_runs.parquet`
+for trajectory metrics), read at a fixed path with `rep` as a column. Only
+row-level analyses (joins against the reference-score sidecar) read dumps.
 
 Folder names carry the benchmark: `5mc_*` for the CpG methylation grid,
 `m6a_*` for the fiberseq m6A task (renamed 2026-08-31; unprefixed names are

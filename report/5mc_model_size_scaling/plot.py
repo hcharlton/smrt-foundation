@@ -17,10 +17,16 @@ one rep stays a bare point (single run - the fteval `rep` column is absent
 entirely in pre-replicate CSVs, read as rep 0). No CIs at n <= 5.
 
 Series: random and ssl_58_best under the shared joint-FT recipe
-(finetune_example), plus the frozen-encoder anchor (finetune_lown_frozen,
-ssl features + trained head only) where rows exist at the requested size -
-the recipe-robust measure of what the SSL representation is worth at that
-label budget. A missing CSV or an empty size just drops the series.
+(finetune_example; early-stopped, the landed grid), plus both inits under
+the full-budget frozen readout (finetune_frozen_full, 2026-09-04: encoder
+frozen, head trained to the planned step budget with no early stop, same
+chunks and seeds per rep). ssl (frozen) is the recipe-robust measure of what
+the SSL representation is worth at that label budget; random (frozen) is
+its feature-quality control (random features under the identical head).
+Until 2026-09-07 the frozen series was the truncated ssl-only anchor
+(finetune_lown_frozen, 1k/5k, early-stopped); its rows remain in
+data/02_analysis/ft_metrics.parquet. A missing CSV or an empty size just
+drops the series.
 
 Note d128_L4 is 4 layers deep while the other archs are 8, so d_model is
 a size proxy, not a parameter count.
@@ -53,12 +59,13 @@ OUT_DIR = Path(__file__).resolve().parent
 
 PATHS = {
     'joint': ROOT / 'scripts/experiments/finetune_example/inter_ssl_eval.csv',
-    'frozen': ROOT / 'scripts/experiments/finetune_lown_frozen/inter_ssl_eval.csv',
+    'frozen': ROOT / 'scripts/experiments/finetune_frozen_full/inter_ssl_eval.csv',
 }
 FLOOR_STATS = ROOT / 'report/5mc_ipd_floor/stats.json'
-SERIES_COLORS = {  # matches init colors elsewhere; frozen green as in the trajectory figure
+SERIES_COLORS = {  # matches init colors elsewhere; frozen greens as in the trajectory figure
     'random': '#4c78a8',
     'ssl_58_best': '#f58518',
+    'random (frozen)': '#72b7b2',
     'ssl_58_best (frozen)': '#54a24b',
 }
 
@@ -91,7 +98,7 @@ def main():
     parts.append(joint)
     frozen = load_fteval(PATHS['frozen'], ' (frozen)')
     if frozen is None:
-        print(f'note: {PATHS["frozen"]} absent, no frozen-anchor series')
+        print(f'note: {PATHS["frozen"]} absent, no frozen-readout series')
     else:
         parts.append(frozen)
 

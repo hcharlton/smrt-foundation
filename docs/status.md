@@ -1,6 +1,6 @@
 # Research Status
 
-*Last updated: 2026-09-04 (frozen arms, replicate preds and the 1600-run recipe grid all SUBMITTED and in flight; the grid's collect target is sharded per arch after Slurm refused 1600 dependencies, submit it now; the full-budget joint arms were dropped)*
+*Last updated: 2026-09-07 (frozen arms LANDED and analysed: 5mC figures re-rendered, single-recipe hypothesis rejected above 10k; m6A endpoint + 164 pred dumps and the recipe grid still in flight)*
 
 ## Objective
 
@@ -8,8 +8,9 @@ Part A report. Hand-in 2026-10-09, defense 2026-10-22. Headline: SSL
 pretraining (ssl_58 autoencoder) buys its lift where labels are scarce on
 BOTH benchmarks; the lift decays as labels grow. Shared ladder {1k, 5k,
 10k, 100k, 8M}, replicated 5/5/3 at low n (39/39 5mC non-d128 and 52/52
-m6A paired lifts positive). The landed joint recipe is an early-stopping
-lottery AND oscillates: frozen readout at full budget now, joint from a grid.
+m6A paired lifts positive). The joint recipe is an early-stopping lottery
+AND oscillates; the frozen readout (landed 09-04) is the clean low-n anchor
+but loses above 10k, so the ladder-wide recipe comes from the recipe grid.
 
 ## Compute
 
@@ -21,8 +22,8 @@ verify outputs by content, never by jobinfo write counters.
 
 - `workflow.py` = registry + wiring, `templates.py` = templates. Gate
   snapshots in `scratch/gwf_gate/` (`gwf status | awk '{print $2"\t"$3}' | sort`);
-  17 (pre) / 19 (post) bracket this batch: 2082 added, 0 removed, the 419
-  pre-existing byte-identical except ft_collect (18 = superseded; diff in python).
+  17 -> 22 bracket the 09-04 batch (2082 added, 0 removed, 419 pre-existing
+  byte-identical except ft_collect; diff in python, not comm).
 - `bash status.sh [group]` = short view (gwf has no default-format setting);
   the grid sits in its own group `recipe_grid`. Submit BY NAME, terminal
   targets only (13 stale data targets are shouldrun). `gwf run --dry-run`.
@@ -33,18 +34,21 @@ verify outputs by content, never by jobinfo write counters.
   torch-free `scripts/utils/recipe_grid.py` (targets `ft_<exp>_<recipe>_...`,
   runs at `<exp>/<recipe>/<init>/<arch>/n<size>`, axis values in the spec
   as `--override`); `train_top_blocks: k` = partial fine-tune knob.
-- `ft_collect` -> `data/02_analysis/ft_metrics.parquet` (264 rows; +240 in flight).
+- Collections under data/02_analysis (figures read these, never run-dir
+  globs): `ft_collect` -> ft_metrics.parquet (504 rows), `pred_collect` (NEW
+  09-07, 344 dump inputs) -> pred_metrics.parquet (AUPR / AUROC per dump,
+  `natural` flag, rep column), `collect_finetune_recipe_grid` -> the grid's
+  runs / curves parquets.
 
 ## Diagnosis behind the batch (log 2026-09-01 + 2026-09-04)
 
-Patience 8 eval points ~= 18 steps at n=5k; survival-time r = +0.86 with
-val3; every landed 5mC joint run below 8M was cut at 12-14% of its budget
-with the LR at 87-99% of peak. AND the joint recipe zigzags (|dAUROC|
-0.013-0.020 per eval, flips 40-54%, single drops to 0.13) while the frozen
-readout is mostly monotone (flips 0.14-0.20). Patience 0 alone would
-measure the same zigzag more cleanly, so the joint arms were dropped.
+Patience 8 eval points ~= 18 steps at n=5k (survival-time r = +0.86 with
+val3; joint runs below 8M cut at 12-14% of budget, LR at 87-99% of peak),
+AND the joint recipe zigzags (|dAUROC| 0.013-0.020 per eval, flips 40-54%,
+single drops to 0.13) while the frozen readout is near-monotone. Patience 0
+alone would measure the same zigzag, so the joint arms were dropped.
 
-## Weekend batch - WIRED 2026-09-04, NOT SUBMITTED
+## Weekend batch (submitted 2026-09-04)
 
 | dir | what | targets |
 |---|---|---|
@@ -53,8 +57,14 @@ measure the same zigzag more cleanly, so the joint arms were dropped.
 | m6a_grid_2_2 (retrofit) | replicate_preds only | 80 pred (rep 1-4) |
 | finetune_recipe_grid | joint recipe grid at n=5k | 1600 ft + collect (no pred, no fteval) |
 
-Frozen arms: ONE change vs finetune_lown_frozen, patience 0; reps pair
-rep-for-rep with the landed grids. 8M = 16 x gpu-h200 12h; rest gpu-short.
+Frozen arms LANDED 09-04 (240/240 to full budget, 120 fteval rows each,
+parquet 504 rows). 5mC (log row filled, negative_results 09-07): early
+stop had cost the frozen readout <= 0.016; within-cell sd halves; d128
+negative transfer VANISHES (paired lift +0.036 / +0.056 at 1k / 5k), 59/60
+lifts positive, persisting at 8M (+0.035..+0.061 = feature quality, not
+label efficiency); frozen beats joint only at <= 5k (d128 +0.04, d768
++0.005), trails by 0.03-0.12 at 100k / 8M. m6A balanced (interim): frozen
+below joint 120/120, paired lift 60/60 positive; AUPR endpoint awaits dumps.
 
 Recipe grid (5mC, n=5k rep-0 chunk, single run, 60 epochs = 600 steps,
 patience 0, val_limit 200k): head LR {3e-3, 1e-3, 3e-4, 1e-4, 3e-5} x
@@ -62,31 +72,18 @@ encoder LR {same} x pct_start {0.1, 0.3} x train_top_blocks {all, 1, 2, 3}
 x 2 inits x 4 archs; names `h3em4_e3em5_w0.3_top2`; frozen-full 5k cells =
 the frozen anchor. PRE-REGISTERED selection on val2 only (flip fraction and
 max drop at or below the frozen-full 5k cells, then highest mean paired
-val2 lift); NEVER on val3. Winner -> joint arm, both benchmarks, next
-batch. ~5 min per run on L40S (d768 ~8), ~130 L40S-hours, all queued.
+val2 lift); NEVER on val3. Winner -> joint arm, both benchmarks, next batch.
 
-Verified: gates 17 -> 22; spec spot checks (frozen rep-1 `--rep`, 8M on
-h200 12h, grid `--recipe` + four `--override`s, rep-0 m6A preds
-byte-identical, collect shards 400 deps); CPU smokes (val_limit 20000
-copies): frozen d128 random rep 1 n=1k 31/31 evals to step 100; grid cell
-d128 random top2 h3em4/e3em5 w0.3 40/40 evals to step 600, provenance in CSV + ckpt.
+In flight 09-07: recipe grid 598/1600 done (collect shards submitted),
+preds 116/280 (m6A frozen 0/120, m6a_grid_2_2 reps 72/80, 5mC frozen 4/40).
+`bash status.sh recipe_grid` / `bash status.sh analysis`.
 
-Submission (user; frozen closure, preds and the 1600 grid runs went in
-2026-09-04, the collectors did not, Slurm refused 1600 dependencies):
-```bash
-conda activate smrt-foundation
-gwf run collect_finetune_recipe_grid   # 4 per-arch shards (400 deps each) + merge; runs already queued
-bash status.sh recipe_grid
-```
-
-Post-landing: frozen sanity (120 fteval rows per arm; last_step == planned
-everywhere; frozen-full vs truncated at 1k/5k); grid: the collect target
-writes data/02_analysis/finetune_recipe_grid_{runs,curves}.parquet, a
-report/ folder picks by the rule above, then wire the joint arm; 5mc figures
-gain the frozen arm; fill pending rows; negative_results if no cell is
-smooth AND competitive.
-WARNING: the five m6A preds-globbing scripts parse `int(leaf[1:])` and
-CRASH on `n<size>_r<rep>` dirs; make them rep-aware before the m6A preds land.
+Still to do on landing: grid parquets -> report/ folder picks the recipe
+by the rule above -> wire the joint arm; `gwf run pred_collect` once the
+164 queued dumps land, then re-render the m6A endpoint figures (already
+rewired to pred_metrics.parquet, rep-aware, frozen series) and fill the
+m6A frozen endpoint; negative_results if no grid cell is smooth AND
+competitive.
 
 ## CpG (5mC) benchmark - grid COMPLETE, replicated at low n (landed recipe)
 
@@ -94,13 +91,16 @@ CRASH on `n<size>_r<rep>` dirs; make them rep-aware before the m6A preds land.
   draws), d256 +0.062 +- 0.027, d512 +0.106 +- 0.025, d768 +0.112 +- 0.014
   (worst rep +0.098); 39/39 non-d128 pairs positive; 10k d128 mixed.
   100k/8M single-run +0.022..+0.046 / +0.002..+0.004.
-- d128_L4 negative transfer = recipe-induced feature destruction (CLOSED
-  2026-08-31); uniform 3e-4 no rescue; FROZEN anchor (truncated, ssl only)
-  matches-or-beats joint at 1k for 3 of 4 archs (d512 0.7111 best n=1k).
-- IPD floor 0.5708 AUROC; val3 tracks best val2 r +0.96; aurocsel +0.009/+0.003.
+- d128_L4 negative transfer = recipe-induced (CLOSED 08-31, CONFIRMED 09-07:
+  under the frozen readout d128's paired lift is +0.036..+0.061 at every
+  size); uniform 3e-4 no rescue; frozen-full ssl @1k 0.618 / 0.652 / 0.692
+  / 0.707 (d128..d768), joint 0.575 / 0.655 / 0.690 / 0.701. IPD floor
+  0.5708 AUROC; val3 tracks best val2 r +0.96; aurocsel +0.009 / +0.003.
 
-Figures (report/5mc_*): model_size_scaling (HEADLINE, bars), grid_gap
-(bars), val2_val3_tracking (the lottery figure), plus 7 supporting folders.
+Figures (report/5mc_*, re-rendered 09-07): model_size_scaling (HEADLINE:
+joint + frozen-full series, both inits, bars), grid_gap (two panels: joint
+| frozen readout), lown_recipe_trajectories (+ full-budget frozen curves),
+val2_val3_tracking (the lottery figure), plus 6 supporting folders.
 
 ## m6A benchmark - grid COMPLETE at 40 combos, replicated at low n
 
@@ -113,17 +113,17 @@ reference CNN 0.9654 / 0.9946; ~21% suspect positives at t95.
 - Balanced replicates 52/52 positive; endpoint bars pending (retrofit). NO
   d128 negative transfer; trajectories barely oscillate (grid is 5mC only).
 
-Figures (report/m6a_*): model_size_scaling, grid_gap, pilot_vs_floor,
-pilot_gap (d768-only), plus 7 supporting. Phrasing: "shipped-label benchmark".
+Figures (report/m6a_*): model_size_scaling, grid_gap, pilot_gap
+(d768-only), pilot_vs_floor read pred_metrics.parquet (09-07: rep-aware,
+frozen series when its dumps land); plus 7 supporting. "shipped-label benchmark".
 
 ## To do (next session)
 
-1. Commit (wiring, recipe_grid module, finetune.py knobs, 3 configs, the
-   retrofit, tests, docs; `rm -r` the two dropped joint dirs); submit the
-   block above; watch with `gwf status -f grouped` / squeue.
-2. On landing: the post-landing list (m6A figure scripts rep-aware FIRST);
-   then the joint arm (winning recipe, both benchmarks, full ladder + reps);
-   writing from ~09-10 on the frozen arm.
+1. Commit the three re-rendered 5mC figure scripts + docs (09-07).
+2. m6A figure scripts rep-aware + frozen series (before the preds land);
+   grid landing per the list above; then the joint arm (winning recipe,
+   both benchmarks, full ladder + reps); writing from ~09-10 on the
+   frozen anchor + the lottery/oscillation story.
 3. Still open: fwdrev data builds (pending log row 2026-09-01); gdk SSL
    long run relaunch; data/tmp cleanup (~45 GB); 13 stale data targets.
 
@@ -141,7 +141,7 @@ overrides, partial freeze, provenance, grid_collect. 2026-09-04: 327 passed, 12 
 | ssl_58 d768 best probe 0.7133 top1 | ssl_58 d768_L8_long | auto_best = step 3.52M |
 | CpG: SSL lift capacity-ordered at n=1k, REPLICATED (39/39 non-d128 pairs positive; d128 negative in 4/5 draws); ~+0.003 at 8M | finetune_example 120-row grid | val3 fteval, paired disjoint chunks; early-stopped, oscillating recipe |
 | CpG within-cell spread = early-stopping lottery (survival r +0.86); joint recipe zigzags (flips 40-54%) | 5mc_val2_val3_tracking + log 2026-09-04 | motivates frozen-full + the recipe grid |
-| CpG low n: frozen readout matches-or-beats joint FT at 1k for 3 of 4 archs | finetune_lown_frozen (truncated) | full-budget rerun pending |
+| CpG: frozen readout at full budget = low-n anchor, not the ladder recipe: d128 lift +0.04..+0.06 (no negative transfer), spread halved, beats joint only at <= 5k, trails 0.03-0.12 at 100k / 8M | finetune_frozen_full | 59/60 paired lifts positive; negative_results 09-07 |
 | m6A: SSL lift +0.053..+0.074 AUPR at n=1k at ALL capacities; no d128 negative transfer; ~0 by 100k | m6a_grid_2_2 | 52/52 positive paired gaps (balanced); d128@10k = draw noise |
 | m6A honest-split window: floor 0.864 -> their CNN 0.965 AUPR | report/m6a_reference_line | ssl@8M exceeds their CNN |
 | m6A label noise: ~21% suspect positives; both inits FIT them | report/m6a_label_noise | 79% confirmable = ceiling |

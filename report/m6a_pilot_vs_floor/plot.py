@@ -1,20 +1,21 @@
-"""m6A pilot classifiers vs the center-IPD floor and the reference CNN.
+"""m6A classifiers vs the center-IPD floor and the reference CNN.
 
-Hypothesis: the pilot classifiers (m6a_grid_2_2, formerly m6a_pilot_2_2:
-random vs ssl_58 init
-across the data-scaling ladder) land inside the discriminative window that
-the no-model center-IPD floor and the fibertools final 2.2 CNN bracket on
-full val3 at natural prevalence - and the SSL-random gap, if any, is
-largest at small n (the CpG grid's pattern).
+Hypothesis: the classifiers (m6a_grid_2_2: random vs ssl_58 init across
+the data-scaling ladder, plus the full-budget frozen readout m6a_frozen_full
+once its dumps land) sit inside the discriminative window that the no-model
+center-IPD floor and the fibertools final 2.2 CNN bracket on full val3 at
+natural prevalence - and the SSL-random gap, if any, is largest at small n
+(the CpG grid's pattern).
 
-DISCOVERY-DRIVEN: globs the experiment dir for natural-prevalence
-preds_val3.parquet dumps (written by the pred_m6a_grid_2_2_* gwf targets),
-so extending the config later extends this figure with no edits. A dump
-whose positive rate looks balanced (0.35-0.65) is excluded with a warning:
-balanced AUPR is not commensurable with the floor (the pre-registered rule,
-docs/fiberseq_m6a_dataset.md). Floor = ranking the same val3 rows by their
-center-IPD codec value straight from the shards; reference = the
-reference_scores.parquet sidecar.
+Model points come from the collection parquet
+data/02_analysis/pred_metrics.parquet (scripts/pred_collect.py over the
+preds_val3 dumps, one row per dump with provenance; since 2026-09-07, no
+run-dir globbing here). Dumps flagged non-natural (positive rate inside
+0.35-0.65) are excluded with a warning: balanced AUPR is not commensurable
+with the floor (the pre-registered rule, docs/fiberseq_m6a_dataset.md).
+Replicated cells draw the mean with min-max whiskers. Floor = ranking the
+same val3 rows by their center-IPD codec value straight from the shards;
+reference = the reference_scores.parquet sidecar (row-level, read here).
 
 Self-contained: plain python + polars + altair (vegafusion transformer).
 Outputs (m6a_pilot_vs_floor.svg / .png, stats.json) land beside this script.
@@ -37,24 +38,33 @@ alt.data_transformers.enable("vegafusion")
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = Path(__file__).resolve().parent
 
-EXP_DIR = ROOT / "scripts/experiments/m6a_grid_2_2"  # renamed from m6a_pilot_2_2
+PRED_METRICS = ROOT / "data/02_analysis/pred_metrics.parquet"
+EXPERIMENTS = {"m6a_grid_2_2": "", "m6a_frozen_full": " (frozen)"}  # experiment -> series suffix
 M6A_ROOT = ROOT / "data/01_processed/val_sets/m6a_2_2.memmap"
 SPLIT = "val3"
 
-INIT_ORDER = ["ssl_58_best", "random"]
+INIT_ORDER = ["ssl_58_best", "random", "ssl_58_best (frozen)", "random (frozen)"]
 INIT_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd"]
 FLOOR_COLOR = "#7f7f7f"
 REF_COLOR = "#444444"
 
 
-def discover_preds(exp_dir):
-    """{(init, arch, n): path} for every combo dump under the experiment."""
-    combos = {}
-    for p in sorted(glob.glob(str(exp_dir / "*" / "*" / "n*" / "preds_val3.parquet"))):
-        parts = Path(p).parts
-        init, arch, n = parts[-4], parts[-3], int(parts[-2][1:])
-        combos[(init, arch, n)] = p
-    return combos
+def load_pred_metrics():
+    """Per-dump endpoint rows for the m6A experiments from the collection
+    parquet: (series, arch, n, rep, auroc, aupr, n_rows, pos_rate), natural
+    dumps only; the excluded keys are returned for the stats record."""
+    if not PRED_METRICS.exists():
+        raise SystemExit(f"{PRED_METRICS} absent - run pred_collect first")
+    pm = (pl.read_parquet(PRED_METRICS)
+            .filter((pl.col("split") == SPLIT) & pl.col("experiment").is_in(list(EXPERIMENTS))))
+    suffix = pl.DataFrame({"experiment": list(EXPERIMENTS), "suffix": list(EXPERIMENTS.values())})
+    pm = pm.join(suffix, on="experiment").with_columns((pl.col("init_name") + pl.col("suffix")).alias("series"))
+    excluded = [f"{r['experiment']}/{r['init_name']}/{r['arch']}/n{r['size']}_r{r['rep']}"
+                for r in pm.filter(~pl.col("natural")).iter_rows(named=True)]
+    rows = pm.filter(pl.col("natural")).select(
+        "series", "arch", pl.col("size").alias("n"), "rep", "auroc", pl.col("auprc").alias("aupr"),
+        "n_rows", pl.col("prevalence").alias("pos_rate")).sort(["series", "arch", "n", "rep"])
+    return rows, excluded
 
 
 def metrics(y, s):
@@ -95,9 +105,15 @@ def metric_panel(combo_df, floor_val, ref_val, metric_name, title, sizes,
 
     lines = alt.Chart(combo_df).mark_line(point=True).encode(
         x=x, y=y, color=color)
+    layers = []
+    replicated = combo_df.filter(pl.col("n_reps") > 1)
+    if replicated.height:  # min-max whiskers over reps
+        layers.append(alt.Chart(replicated).mark_rule(strokeWidth=1.6).encode(
+            x=x, y=alt.Y("value_min:Q", scale=alt.Scale(domain=[lo, 1.0])),
+            y2="value_max:Q", color=color))
+    layers.append(lines)
     # Value labels above the first series, below the second, so converging
     # points never overprint each other.
-    layers = [lines]
     for i, init in enumerate(inits):
         sub = combo_df.filter(pl.col("init") == init)
         if sub.height:
@@ -119,30 +135,31 @@ def metric_panel(combo_df, floor_val, ref_val, metric_name, title, sizes,
 
 
 def main():
-    combos = discover_preds(EXP_DIR)
-    if not combos:
-        raise SystemExit(f"no preds_val3.parquet under {EXP_DIR}/*/*/n*/ - "
-                         f"run the pred_m6a_grid_2_2_* targets first")
-
-    stats = {"split": SPLIT, "combos": {}, "excluded": []}
+    per_rep, excluded = load_pred_metrics()
+    stats = {"split": SPLIT, "source": str(PRED_METRICS.relative_to(ROOT)),
+             "experiments": EXPERIMENTS, "combos": {}, "excluded": excluded}
+    for key in excluded:
+        print(f"EXCLUDED {key}: balanced dump; rerun its pred target with natural_val3")
+    if per_rep.is_empty():
+        raise SystemExit("every collected dump was excluded; nothing to plot")
+    cells = (per_rep.group_by(["series", "arch", "n"])
+                    .agg(pl.col("auroc").mean().alias("auroc"), pl.col("aupr").mean().alias("aupr"),
+                         pl.col("auroc").min().alias("auroc_min"), pl.col("auroc").max().alias("auroc_max"),
+                         pl.col("aupr").min().alias("aupr_min"), pl.col("aupr").max().alias("aupr_max"),
+                         pl.len().alias("n_reps"))
+                    .sort(["series", "arch", "n"]))
     rows = []
-    for (init, arch, n), path in sorted(combos.items()):
-        df = pl.scan_parquet(path).select("label", "prob").collect()
-        m = metrics(df["label"].to_numpy(), df["prob"].to_numpy())
-        key = f"{init}/{arch}/n{n}"
-        if 0.35 < m["pos_rate"] < 0.65:
-            print(f"EXCLUDED {key}: pos rate {m['pos_rate']:.2f} looks "
-                  f"balanced; rerun its pred target with natural_val3")
-            stats["excluded"].append(key)
-            continue
-        stats["combos"][key] = m
-        print(f"{key}: AUROC={m['auroc']:.4f} AUPR={m['aupr']:.4f} "
-              f"(N={m['n']:,}, pos {m['pos_rate']:.1%})")
+    for c in cells.iter_rows(named=True):
+        key = f"{c['series']}/{c['arch']}/n{c['n']}"
+        reps = per_rep.filter((pl.col("series") == c["series"]) & (pl.col("arch") == c["arch"])
+                              & (pl.col("n") == c["n"]))
+        stats["combos"][key] = {"n_reps": c["n_reps"], "auroc": c["auroc"], "aupr": c["aupr"],
+                                "reps": reps.select("rep", "auroc", "aupr", "n_rows", "pos_rate").to_dicts()}
+        print(f"{key}: AUROC={c['auroc']:.4f} AUPR={c['aupr']:.4f} (reps {c['n_reps']})")
         for metric in ("auroc", "aupr"):
-            rows.append({"init": init, "arch": arch, "n": n,
-                         "metric": metric, "value": m[metric]})
-    if not rows:
-        raise SystemExit("every discovered dump was excluded; nothing to plot")
+            rows.append({"init": c["series"], "arch": c["arch"], "n": c["n"], "metric": metric,
+                         "value": c[metric], "value_min": c[f"{metric}_min"],
+                         "value_max": c[f"{metric}_max"], "n_reps": c["n_reps"]})
 
     ipd, yv = split_center_ipd(M6A_ROOT, SPLIT)
     floor = metrics(yv, ipd)
@@ -179,9 +196,10 @@ def main():
 
     chart = alt.hconcat(*panels).properties(
         title=alt.TitleParams(
-            "m6A pilot vs floor",
+            "m6A classifiers vs floor",
             subtitle=[f"full {SPLIT}, natural prevalence; dashed rules: "
-                      "center-IPD floor and fibertools final 2.2 CNN"],
+                      "center-IPD floor and fibertools final 2.2 CNN; "
+                      "whiskers = min-max over reps"],
         )
     ).configure_axis(grid=True)
 

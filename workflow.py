@@ -546,8 +546,9 @@ def register_analysis(config_path):
     """Register the analysis half for one fine-tune experiment: one predict
     target per combo (val3 + own-training-subset dumps; rep 0 only unless the
     config sets `analysis.replicate_preds`) and one ft_eval evaluate target
-    for the experiment's held-out val3 inter-SSL CSV. Returns that CSV's path
-    (the ft_collect input), or None when the config opts out of fteval.
+    for the experiment's held-out val3 inter-SSL CSV. Returns
+    {'fteval_csv': path or None, 'pred_val3': [dump paths]}: the ft_collect and
+    pred_collect inputs.
 
     Mirrors register_finetune's grid walk. Predict inputs name each combo's
     best_ckpt.pt via the shared combo_out_dir join, so the finetune -> predict
@@ -594,7 +595,7 @@ def register_analysis(config_path):
     reps_by_size = config.get('replicates_by_train_size') or {}
     recipes = expand_recipe_axes(config.get('recipe_axes'))
 
-    combo_files = []
+    combo_files, pred_val3 = [], []
     for arch_name in config['architectures']:
         for init_name in config['inits']:
             for recipe_name in recipes:
@@ -608,6 +609,7 @@ def register_analysis(config_path):
                         if not preds_on or (rep > 0 and not replicate_preds):
                             continue
                         rep_suffix = '' if rep == 0 else f'_r{rep}'
+                        pred_val3.append(os.path.join(out_dir, 'preds_val3.parquet'))
                         gwf.target_from_template(
                             name=(f'pred_{exp_name}{recipe_part}_{init_name}_{arch_name}'
                                   f'_n{train_size}{rep_suffix}'),
@@ -626,7 +628,7 @@ def register_analysis(config_path):
         register_collect(exp_name, exp_dir, combo_files, config)
 
     if not fteval_on:
-        return None
+        return {'fteval_csv': None, 'pred_val3': pred_val3}
     target = gwf.target_from_template(
         name=f'fteval_{exp_name}',
         template=templates.ft_evaluate(
@@ -638,7 +640,7 @@ def register_analysis(config_path):
             data_inputs=[pos_root, neg_root],
         ),
     )
-    return target.outputs[0]
+    return {'fteval_csv': target.outputs[0], 'pred_val3': pred_val3}
 
 
 # GenomeDK's sbatch cli_filter (lua) refuses a job that declares more than
@@ -731,12 +733,34 @@ for _ssl_dir, _ssl_cfg in _needs_reprobe.items():
     register_reprobe(_ssl_dir, _ssl_cfg)
 
 # Analysis half: prediction dumps + the held-out val3 eval, per experiment.
-# Each experiment that keeps its fteval contributes its CSV to ft_collect.
-_eval_csvs = []
+# Each experiment that keeps its fteval contributes its CSV to ft_collect;
+# each experiment with pred targets contributes its dumps to pred_collect.
+_eval_csvs, _pred_exps, _pred_files = [], [], []
 for _cfg in FINETUNE_EXPERIMENTS:
-    _csv = register_analysis(templates.abs_path(_cfg))
-    if _csv:
-        _eval_csvs.append((os.path.basename(os.path.dirname(templates.abs_path(_cfg))), _csv))
+    _exp_dir = os.path.dirname(templates.abs_path(_cfg))
+    _reg = register_analysis(templates.abs_path(_cfg))
+    if _reg['fteval_csv']:
+        _eval_csvs.append((os.path.basename(_exp_dir), _reg['fteval_csv']))
+    if _reg['pred_val3']:
+        _pred_exps.append((os.path.basename(_exp_dir), _exp_dir))
+        _pred_files += _reg['pred_val3']
+
+# The pred-side analysis interface: every prediction dump's endpoint metrics
+# (AUPR / AUROC at the dump's prevalence) in one parquet, with provenance.
+# The m6A endpoint figures read this, not the dumps. Same Slurm dependency
+# cap as the grid collectors; shard per experiment if it is ever exceeded.
+if len(_pred_files) > MAX_SLURM_DEPS:
+    raise ValueError(f'pred_collect would declare {len(_pred_files)} dependencies, above the '
+                     f'{MAX_SLURM_DEPS} cap: shard it per experiment')
+gwf.target_from_template(
+    name='pred_collect',
+    template=templates.pred_collect(
+        exp_dirs=_pred_exps,
+        pred_files=_pred_files,
+        out_parquet=templates.abs_path('data/02_analysis/pred_metrics.parquet'),
+        group='analysis',
+    ),
+)
 
 # The analysis interface: every experiment's fteval CSV joined into one parquet
 # (one row per experiment x init x arch x size x rep). Registry-driven off
