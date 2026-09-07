@@ -20,10 +20,10 @@ notebooks/scratch.ipynb
 wave2vec2.0.pdf
 simCLR.pdf
 simCLR2.pdf
-report/vis_nn
+analysis/vis_nn
 randnn_images_neylon.ipynb
-report/report_v1.md
-report/rep_arch.md
+analysis/report_v1.md
+analysis/rep_arch.md
 MANIFEST.txt
 *plot.summary.json
 *.out

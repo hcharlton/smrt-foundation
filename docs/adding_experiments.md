@@ -205,11 +205,18 @@ runs, not targets.
 
 ## Plots
 
-Plots live in self-contained folders: `report/<name>/plot.py` plus its outputs
-at the same level. Plain python (`python report/<name>/plot.py`), polars +
+Two trees since 2026-09-07. `analysis/<name>/` holds diagnostics and probes
+(the former `report/`); `report/<name>/` holds manuscript figures only, one
+folder per figure. Both use self-contained folders: `plot.py` plus its outputs
+at the same level. Plain python (`python analysis/<name>/plot.py`), polars +
 altair, no gwf, no shared helper modules, no repo imports; a path dict at the
 top of the file names the inputs. Downsample by default when reading
 prediction dumps (never load the feature list columns for histograms).
+Manuscript figures are bare (constants at the top, no argparse), write png at
+300 ppi + svg + stats.json, and use the fixed series vocabulary and palette
+(frozen SSL #eb6834, frozen random #8a8984, from scratch #4a3aa7, SSL
+fine-tuned #2a78d6; architectures on a blue ramp). Cross-tree inputs (floors,
+reference stats) are read from `analysis/...` at fixed paths.
 
 Engineer the data, do not glob: a per-run scalar a figure needs comes from
 a collection parquet under `data/02_analysis/` (`ft_metrics.parquet` for
@@ -219,12 +226,14 @@ row-level analyses (joins against the reference-score sidecar) read dumps.
 
 Folder names carry the benchmark: `5mc_*` for the CpG methylation grid,
 `m6a_*` for the fiberseq m6A task (renamed 2026-08-31; unprefixed names are
-pre-rename history). CpG folders: `report/5mc_auroc_scaling/` (headline
-AUROC vs train size, `--s53-overlay` for the legacy grid, val3 points from
-`inter_ssl_eval.csv` when present), `report/5mc_model_size_scaling/` (AUROC
-vs d_model at a fixed `--train-size`, size-suffixed outputs) and
-`report/5mc_confidence_histogram/` (logit distributions by class from the
-`pred_*` parquet dumps).
+pre-rename history). CpG diagnostics: `analysis/5mc_model_size_scaling/`
+(AUROC vs d_model at a fixed `--train-size`, size-suffixed outputs),
+`analysis/5mc_grid_gap/` (paired lift vs train size) and
+`analysis/5mc_confidence_histogram/` (logit distributions by class from the
+`pred_*` parquet dumps); `analysis/5mc_auroc_scaling/` is superseded (best-val2
+oracle endpoint). Manuscript figures: `report/5mc_label_efficiency/`,
+`report/capacity_scaling/`, `report/m6a_label_efficiency/`,
+`report/readout_stability/`, `report/tables/`.
 
 ## Research record (required, per CLAUDE.md)
 

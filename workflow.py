@@ -216,7 +216,7 @@ FINETUNE_EXPERIMENTS = [
     # Full-budget frozen arms (2026-09-04): early_stop_patience 0 on the full
     # five-size ladder with the replicate block, on BOTH benchmarks, both
     # inits (random-frozen = feature-quality control). The replicate analysis
-    # (log 2026-09-01, report/5mc_val2_val3_tracking) showed the low-n spread
+    # (log 2026-09-01, analysis/5mc_val2_val3_tracking) showed the low-n spread
     # is an early-stopping lottery (patience 8 eval points is ~18 steps on
     # the geomspace schedule; killed reps score 0.07-0.10 below same-cell
     # survivors), and the truncated frozen anchor does not escape it.

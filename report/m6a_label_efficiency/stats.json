@@ -1,0 +1,226 @@
+{
+  "metric": "AUPR at natural prevalence on full val3 from the prediction dumps; mean over reps, whiskers min-max",
+  "source": "data/02_analysis/pred_metrics.parquet",
+  "series": {
+    "m6a_frozen_full/ssl_58_best": "frozen SSL",
+    "m6a_frozen_full/random": "frozen random",
+    "m6a_grid_2_2/random": "from scratch"
+  },
+  "anchors": {
+    "ipd_floor_aupr": 0.864267862574613,
+    "reference_cnn_aupr": 0.9653781460778618
+  },
+  "levels": [
+    {
+      "series": "from scratch",
+      "arch": "d128_L4",
+      "size": 1000,
+      "mean": 0.8831271927142452,
+      "sd": 0.046815726217555864,
+      "lo": 0.801084688065879,
+      "hi": 0.9135453345886384,
+      "n_reps": 5
+    },
+    {
+      "series": "from scratch",
+      "arch": "d128_L4",
+      "size": 5000,
+      "mean": 0.9358037278096436,
+      "sd": 0.003671211754942765,
+      "lo": 0.932231557301279,
+      "hi": 0.9402532831839352,
+      "n_reps": 5
+    },
+    {
+      "series": "from scratch",
+      "arch": "d128_L4",
+      "size": 10000,
+      "mean": 0.9466265460276251,
+      "sd": 0.004740120585118982,
+      "lo": 0.9413533798352857,
+      "hi": 0.9505335746725867,
+      "n_reps": 3
+    },
+    {
+      "series": "from scratch",
+      "arch": "d128_L4",
+      "size": 100000,
+      "mean": 0.963080903360039,
+      "sd": null,
+      "lo": 0.963080903360039,
+      "hi": 0.963080903360039,
+      "n_reps": 1
+    },
+    {
+      "series": "from scratch",
+      "arch": "d128_L4",
+      "size": 8000000,
+      "mean": 0.9781805276906024,
+      "sd": null,
+      "lo": 0.9781805276906024,
+      "hi": 0.9781805276906024,
+      "n_reps": 1
+    },
+    {
+      "series": "from scratch",
+      "arch": "d256_L8",
+      "size": 1000,
+      "mean": 0.8905153023648008,
+      "sd": 0.028992382270170602,
+      "lo": 0.8398396205086469,
+      "hi": 0.9130447967181214,
+      "n_reps": 5
+    },
+    {
+      "series": "from scratch",
+      "arch": "d256_L8",
+      "size": 5000,
+      "mean": 0.933265213325287,
+      "sd": 0.007170993888121703,
+      "lo": 0.9207868848492038,
+      "hi": 0.938052842266623,
+      "n_reps": 5
+    },
+    {
+      "series": "from scratch",
+      "arch": "d256_L8",
+      "size": 10000,
+      "mean": 0.9471033479241336,
+      "sd": 0.004478025097412242,
+      "lo": 0.9421778939440654,
+      "hi": 0.9509290261571425,
+      "n_reps": 3
+    },
+    {
+      "series": "from scratch",
+      "arch": "d256_L8",
+      "size": 100000,
+      "mean": 0.9625030461731703,
+      "sd": null,
+      "lo": 0.9625030461731703,
+      "hi": 0.9625030461731703,
+      "n_reps": 1
+    },
+    {
+      "series": "from scratch",
+      "arch": "d256_L8",
+      "size": 8000000,
+      "mean": 0.9778484595709659,
+      "sd": null,
+      "lo": 0.9778484595709659,
+      "hi": 0.9778484595709659,
+      "n_reps": 1
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 1000,
+      "mean": 0.8803541572402629,
+      "sd": 0.05331563398955893,
+      "lo": 0.8426543109029857,
+      "hi": 0.91805400357754,
+      "n_reps": 2
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 5000,
+      "mean": 0.9346649207699265,
+      "sd": null,
+      "lo": 0.9346649207699265,
+      "hi": 0.9346649207699265,
+      "n_reps": 1
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 10000,
+      "mean": 0.9467918818864502,
+      "sd": 0.005238282759931449,
+      "lo": 0.9411665296419623,
+      "hi": 0.9515296983586613,
+      "n_reps": 3
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 100000,
+      "mean": 0.9634861593414695,
+      "sd": null,
+      "lo": 0.9634861593414695,
+      "hi": 0.9634861593414695,
+      "n_reps": 1
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 8000000,
+      "mean": 0.9759383373992714,
+      "sd": null,
+      "lo": 0.9759383373992714,
+      "hi": 0.9759383373992714,
+      "n_reps": 1
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 1000,
+      "mean": 0.8906223828694595,
+      "sd": 0.024005002168161302,
+      "lo": 0.8485577497674556,
+      "hi": 0.9041860411923525,
+      "n_reps": 5
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 5000,
+      "mean": 0.9362734608381658,
+      "sd": 0.0029928510009916798,
+      "lo": 0.9330802689445947,
+      "hi": 0.9401962253572438,
+      "n_reps": 5
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 10000,
+      "mean": 0.9462984672982481,
+      "sd": 0.0004949364838113965,
+      "lo": 0.9459484943542884,
+      "hi": 0.9466484402422077,
+      "n_reps": 2
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 100000,
+      "mean": 0.964099242805203,
+      "sd": null,
+      "lo": 0.964099242805203,
+      "hi": 0.964099242805203,
+      "n_reps": 1
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 8000000,
+      "mean": 0.9735339553089029,
+      "sd": null,
+      "lo": 0.9735339553089029,
+      "hi": 0.9735339553089029,
+      "n_reps": 1
+    }
+  ],
+  "lift_frozen_ssl_minus_frozen_random": [],
+  "lift_frozen_ssl_minus_from_scratch": [],
+  "per_rep_lifts": {
+    "frozen_random": [],
+    "from_scratch": []
+  },
+  "label_efficiency": {
+    "reference_n": 1000,
+    "rule": "log-linear interpolation of the baseline mean curve between adjacent rungs",
+    "rows": []
+  }
+}

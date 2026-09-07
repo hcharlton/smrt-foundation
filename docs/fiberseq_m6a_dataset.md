@@ -48,7 +48,7 @@ their training code. Dropped by the converter.
   offset 15 (the CpG-C slot), kinetics restored to 0-255, mask 1.0 outside
   the window. KineticsNorm applies unchanged.
 
-## Task difficulty (probes, 2026-08-26; report/m6a_* folders)
+## Task difficulty (probes, 2026-08-26; analysis/m6a_* folders)
 
 - Center-IPD floor, no model (rank by features[:,4,7]): PS00109_2
   0.9843 AUROC / 0.8632 AUPR; cross-cell PS00109_3 0.9838 / 0.8584; Revio
@@ -128,17 +128,17 @@ Model + table paths live in `CONFIG['m6a_datasets']` (both 2.2 roots share
 the 2.2 model; Revio's own model deferred). Analysis probes, one figure per
 folder, run after the refscores land:
 
-- `report/m6a_label_noise/` -- suspect rates per split at t95. Expected
+- `analysis/m6a_label_noise/` -- suspect rates per split at t95. Expected
   ~10-18% suspect positives, <1% suspect negatives; deviations flag a
   conversion or threshold problem.
-- `report/m6a_reference_scores_dist/` -- per-class score distributions;
+- `analysis/m6a_reference_scores_dist/` -- per-class score distributions;
   t95 should cut a low-density region, not a shoulder.
-- `report/m6a_reference_line/` -- their CNN's AUROC/AUPR on our val2/val3 +
+- `analysis/m6a_reference_line/` -- their CNN's AUROC/AUPR on our val2/val3 +
   cell2 test vs the center-IPD floor, both computed exactly per split at
   natural prevalence (floor read straight from the shards): the reference
   line and the overparameterization check for the pilot classifiers, which
   dwarf their 2,737 parameters.
-- `report/m6a_pilot_vs_floor/` -- the pilot combos between those two lines:
+- `analysis/m6a_pilot_vs_floor/` -- the pilot combos between those two lines:
   AUPR/AUROC vs train size, discovery-driven over the experiment dir,
   balanced dumps auto-excluded.
 
@@ -176,7 +176,7 @@ gwf run ft_m6a_pilot_2_2_random_d768_L8_n10000 ft_m6a_pilot_2_2_ssl_58_best_d768
 gwf run ft_m6a_pilot_2_2_random_d768_L8_n8000000 ft_m6a_pilot_2_2_ssl_58_best_d768_L8_n8000000
 # per-combo natural-prevalence dumps as combos land, then the figure
 gwf run pred_m6a_pilot_2_2_random_d768_L8_n10000   # ... one per finished combo
-python report/m6a_pilot_vs_floor/plot.py
+python analysis/m6a_pilot_vs_floor/plot.py
 ```
 
 ## Metrics (pre-registered 2026-08-27, methodology.md)
@@ -188,7 +188,7 @@ python report/m6a_pilot_vs_floor/plot.py
   enters the table.
 - A combo counts only where it clears the per-split floor; report position
   in the floor -> reference window and the SSL-random gap per n.
-- Measured window on val3 (report/m6a_reference_line): floor -> their CNN
+- Measured window on val3 (analysis/m6a_reference_line): floor -> their CNN
   in AUPR, exact per split, natural prevalence.
 - Manual cross-cell eval on the cell-2 test set (natural prevalence):
 
@@ -202,7 +202,7 @@ python -m scripts.predict \
 
 ## Caveats for the report
 
-- Label noise (measured 2026-08-27, report/m6a_label_noise): 79% of 2.2
+- Label noise (measured 2026-08-27, analysis/m6a_label_noise): 79% of 2.2
   label-positives are confirmable at t95 (suspect positives ~21.0% on every
   split, split-invariant; ~22.5% on cell2; suspect negatives ~0.5%). Above
   the ~10-18% band their iteration curves implied, but split-invariance plus

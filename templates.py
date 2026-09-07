@@ -404,7 +404,7 @@ def m6a_reference_scores(memmap_root, source_dir, model_pt, precision_table,
     one row per source window with its routed (leaf, shard, shard_row)
     coordinates and the reference m6A probability. The sidecar is the
     reference line for every m6A figure and the input to the label-noise
-    sensitivity analysis (report/m6a_label_noise). Blocks nothing downstream.
+    sensitivity analysis (analysis/m6a_label_noise). Blocks nothing downstream.
 
     The partition.csv sentinel is the declared input, so this runs only after
     the conversion has finalized the shards the row mapping addresses.
@@ -484,7 +484,7 @@ def ssl_pretrain(exp_dir, config, *, group):
     memmap to $TMPDIR local NVMe, then `accelerate launch --num_processes=N`.
 
     Staging is REQUIRED, not cosmetic: SSL streams the dataset every step and
-    can go dataloader-bound (report/profile_ssl51_*), and GenomeDK reclaims
+    can go dataloader-bound (analysis/profile_ssl51_*), and GenomeDK reclaims
     poorly-utilized GPU jobs. Reading from local NVMe keeps the GPUs fed.
 
     Single-node only: `num_processes` GPUs on one node. Multi-node accelerate
@@ -540,7 +540,7 @@ def reprobe(ssl_dir_abs, pos_train, neg_train, pos_val1, neg_val1, resources,
             *, group, out_csv='probe_history_val1.csv', extra_inputs=()):
     """Re-run the linear probe on every SSL milestone against val1.
 
-    Regenerates the "Top1 Accuracies" curve (report/finetuning.jpg) under the
+    Regenerates the "Top1 Accuracies" curve (analysis/finetuning.jpg) under the
     current partition: the in-training probe history used the old two-way split
     and would leak val2/val3 into SSL selection. Incremental (skips steps
     already in the CSV).
@@ -661,7 +661,7 @@ touch {sentinel}
 # gpu-short L40S queue for the same reason as partition_reprobe_test_1: they
 # underuse a GPU and should not occupy an H200; gpu-short schedules immediately
 # but caps walltime at its 2h partition limit.
-# report/finetune_analysis/analyze.py stays a by-hand CPU step: it consumes the
+# analysis/finetune_analysis/analyze.py stays a by-hand CPU step: it consumes the
 # CSVs these targets produce, not the checkpoints.
 
 # gpu-short partition walltime cap (sinfo TIMELIMIT 2:00:00, checked 2026-08-24).
