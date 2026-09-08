@@ -5,16 +5,17 @@
     frozen random (random encoder frozen, same head: the feature-quality control)
     and from scratch (random init, encoder and head trained end to end). Mean
     over replicates, whiskers = min-max, dashed grey rule = no-model IPD floor.
-    The dotted black segment runs from the frozen-SSL point at n = 1k to the
-    number of labels at which training from scratch reaches the same AUROC
-    (log-linear interpolation between adjacent rungs).
 (b) Paired lift frozen SSL minus frozen random, per architecture.
 (c) Paired lift frozen SSL minus from scratch, per architecture.
     Lifts are paired per replicate: both runs share the label chunk and seed.
 
 Endpoints are the val2-selected checkpoints scored once on balanced val3
-(1M rows), collected in data/02_analysis/ft_metrics.parquet. Outputs land
-beside this script.
+(1M rows), collected in data/02_analysis/ft_metrics.parquet. stats.json also
+carries a label-efficiency estimate per architecture (the n at which each
+baseline's mean curve reaches the frozen-SSL level at n = 1k, log-linear
+between adjacent rungs); it is not drawn, because for d512 / d768 it
+interpolates across the 10k-100k decade. Quote it with its bracketing rungs.
+Outputs land beside this script.
 
   python report/5mc_label_efficiency/plot.py
 """
@@ -129,14 +130,7 @@ def level_panel(arch, first):
         x, alt.Y("lo:Q").scale(domain=y_dom), alt.Y2("hi:Q"), series_color)
     lines = alt.Chart(d).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(filled=True, size=28)).encode(
         x, y, series_color)
-    reach = mult.filter((pl.col("arch") == arch) & (pl.col("baseline") == "from scratch")
-                        & pl.col("censored").is_null()).with_columns(
-        pl.lit(REFERENCE_N).alias("x"), pl.format("{}x", pl.col("multiplier").round(0).cast(pl.Int64)).alias("label"))
-    segment = alt.Chart(reach).mark_rule(strokeDash=[2, 2], color="#0b0b0b").encode(
-        alt.X("x:Q"), alt.X2("labels_needed:Q"), alt.Y("target_auroc:Q").scale(domain=y_dom))
-    label = alt.Chart(reach).mark_text(align="left", dx=3, dy=-9, fontSize=10, color="#0b0b0b").encode(
-        alt.X("labels_needed:Q"), alt.Y("target_auroc:Q").scale(domain=y_dom), alt.Text("label:N"))
-    return alt.layer(floor, whiskers, lines, segment, label).properties(
+    return alt.layer(floor, whiskers, lines).properties(
         width=170, height=185, title=alt.TitleParams(ARCH_LABEL[arch], fontWeight="normal"))
 
 

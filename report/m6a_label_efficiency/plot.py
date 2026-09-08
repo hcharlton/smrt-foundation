@@ -5,8 +5,7 @@
     frozen SSL, frozen random, from scratch. Mean over replicates, whiskers =
     min-max. Dashed grey rule = no-model IPD floor (rank by the centre-T IPD
     codec), dashed dark rule = the fibertools reference CNN scored on the same
-    rows. The dotted black segment marks the number of from-scratch labels that
-    match frozen SSL at n = 1k (log-linear interpolation between rungs).
+    rows.
 (b) Paired lift frozen SSL minus frozen random.
 (c) Paired lift frozen SSL minus from scratch.
 
@@ -14,7 +13,9 @@ The m6A endpoint is never the balanced fteval metric: every number here comes
 from the natural-prevalence prediction dumps collected by scripts/pred_collect.py
 into data/02_analysis/pred_metrics.parquet (one row per dump). If the frozen
 series is missing the parquet has not been rebuilt since the frozen dumps
-landed. Outputs land beside this script.
+landed. stats.json carries the label-efficiency estimate (n at which each
+baseline reaches the frozen-SSL level at n = 1k, log-linear between rungs);
+not drawn, quote it with its bracketing rungs. Outputs land beside this script.
 
   python report/m6a_label_efficiency/plot.py
 """
@@ -151,14 +152,7 @@ def level_panel(arch, first):
         x, alt.Y("lo:Q").scale(domain=y_dom), alt.Y2("hi:Q"), series_color)
     lines = alt.Chart(d).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(filled=True, size=28)).encode(
         x, y, series_color)
-    reach = mult.filter((pl.col("arch") == arch) & (pl.col("baseline") == "from scratch")
-                        & pl.col("censored").is_null()).with_columns(
-        pl.lit(REFERENCE_N).alias("x"), pl.format("{}x", pl.col("multiplier").round(0).cast(pl.Int64)).alias("label"))
-    segment = alt.Chart(reach).mark_rule(strokeDash=[2, 2], color="#0b0b0b").encode(
-        alt.X("x:Q"), alt.X2("labels_needed:Q"), alt.Y("target_aupr:Q").scale(domain=y_dom))
-    label = alt.Chart(reach).mark_text(align="left", dx=3, dy=-9, fontSize=10, color="#0b0b0b").encode(
-        alt.X("labels_needed:Q"), alt.Y("target_aupr:Q").scale(domain=y_dom), alt.Text("label:N"))
-    layers = [rules, rule_text if first else rules, whiskers, lines, segment, label]
+    layers = [rules, rule_text if first else rules, whiskers, lines]
     return alt.layer(*layers).properties(
         width=170, height=185, title=alt.TitleParams(ARCH_LABEL[arch], fontWeight="normal"))
 

@@ -234,6 +234,15 @@ FINETUNE_EXPERIMENTS = [
     # (analysis knobs): selection lives in the per-run results.csv. Its own
     # gwf group (`recipe_grid`) keeps `gwf status -g finetune` readable.
     'scripts/experiments/finetune_recipe_grid/config.yaml',
+    # Stable end-to-end arm (2026-09-08): the recipe grid's winner by
+    # amplitude at n=5k (analysis/5mc_recipe_grid_selection; head 3e-3,
+    # encoder 3e-5, warmup 0.3, all blocks, no early stop, 60-epoch budget,
+    # 8M capped at 312,500 steps) on the full ladder with the replicate
+    # block, both inits, BOTH benchmarks. Same data/archs/inits/ladder as
+    # finetune_example and m6a_grid_2_2; own gwf group (`stable_joint`).
+    # Reprobe dirs dedup against finetune_example's. Submit BY NAME.
+    'scripts/experiments/finetune_stable_joint/config.yaml',
+    'scripts/experiments/m6a_stable_joint/config.yaml',
 ]
 
 # SSL pretraining runs. One multi-GPU accelerate target each.
