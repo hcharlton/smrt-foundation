@@ -1,6 +1,5 @@
 # Research Status
-
-*Last updated: 2026-09-08 (everything landed: m6A frozen endpoint + all replicate dumps collected, recipe grid collected; Fig 4, ST1 and the m6A diagnostics re-rendered; Fig 4 decision open)*
+*Last updated: 2026-09-08 (m6A frozen endpoint + recipe grid analysed; stable end-to-end arm implemented, committed and SUBMITTED; Fig 4 decision waits for it)*
 
 ## Objective
 
@@ -27,17 +26,22 @@ GenomeDK: 2 x 4 H200 (`gpu-h200`); L40S `gpu-short` (2h cap). faststorage compre
 figures only, one bare `plot.py` per folder (constants at top, no argparse,
 png 300 ppi + svg + stats.json beside it): 5mc_label_efficiency (Fig 2),
 capacity_scaling (Fig 3), m6a_label_efficiency (Fig 4, twin of Fig 2),
-readout_stability (Fig 5), tables (ST1), pretraining_runs (ST2, every value
-derived from run artifacts, provenance.json). Palette (CVD-checked): frozen
+readout_stability (Fig 5), tables (ST1, endpoints), pretraining_runs (ST2),
+datasets (ST3), evaluation_contract (ST4), recipes (ST5); every table value is
+read from configs, schema files, BAM headers, stats files or the collected
+parquets, never typed (09-09). Rename tables -> endpoints pending (git mv).
+BAM headers (ST3): pretraining = library 2025_63_sperm_pool2, Revio m84108,
+one cell, aligned; 5mC = Sequel II m64168 cells, 101-series kits; species is
+in no artifact. Palette (CVD-checked): frozen
 SSL #eb6834, frozen random #8a8984, from scratch #4a3aa7, SSL fine-tuned
-#2a78d6, archs = blue ramp. Historical docs rows keep the old paths.
+#2a78d6, archs = blue ramp.
 
 ## Workflow: gwf DAG (2909 targets), data/ssl/finetune/stable_joint/recipe_grid/analysis
 
 - `workflow.py` = registry + wiring, `templates.py` = templates. Gate
   snapshots in `scratch/gwf_gate/` (`gwf status | awk '{print $2"\t"$3}' | sort`).
-- `bash status.sh [group]`; grid group `recipe_grid`. Submit BY NAME, terminal
-  targets only. MAX_SLURM_DEPS = 1000 (per-arch collect shards + merge).
+- `bash status.sh [group]`; groups `recipe_grid`, `stable_joint`. Submit BY NAME,
+  terminal targets only (`gwf run ft_collect pred_collect` chains a new arm). MAX_SLURM_DEPS = 1000.
 - `analysis:` knobs `natural_val3`, `replicate_preds`, `preds`, `fteval`,
   `collect`; `recipe_axes:` grids via `scripts/utils/recipe_grid.py`;
   `train_top_blocks: k`.
@@ -50,15 +54,12 @@ SSL #eb6834, frozen random #8a8984, from scratch #4a3aa7, SSL fine-tuned
 
 ## Numbers the manuscript rests on (val3 endpoints, replicated)
 
-5mC (Fig 2/3, stats.json reproduce these): frozen SSL vs from scratch, d768:
-0.707 vs 0.590 (1k), 0.746 vs 0.639 (5k), 0.754 vs 0.675 (10k); from scratch
-overtakes at 100k (0.806 vs 0.798). Label-efficiency multiplier (frozen SSL
-at 1k = from scratch at): 2.0x / 3.9x / 14.5x / 17.5x (d128..d768); vs
-frozen random 5.4x / 15x / 27x / 37x. Paired frozen lift 59/60 positive,
-1k: +0.036 / +0.060 / +0.103 / +0.111; persists at 8M (+0.035..+0.061 =
-feature quality, never label efficiency). Probe AUROC at auto_best vs width
-0.718 / 0.750 / 0.780 / 0.791 / 0.784 (d1024 no better than d768).
-Floors: 5mC 0.5708 AUROC (idx 18); m6A 0.8643 AUPR; m6A reference CNN 0.9654.
+5mC (report/*/stats.json; ledger in the plan): frozen SSL vs from scratch d768
+0.707 / 0.590 (1k), 0.746 / 0.639 (5k), 0.754 / 0.675 (10k), overtaken at 100k;
+label-efficiency 2.0x / 3.9x / 14.5x / 17.5x (d128..d768, stats only); frozen
+lift 59/60 positive, +0.036..+0.111 at 1k, +0.035..+0.061 at 8M (feature
+quality, never label efficiency). Probe AUROC 0.718 / 0.750 / 0.780 / 0.791 /
+0.784. Floors 0.5708 AUROC (5mC), 0.8643 AUPR (m6A); reference CNN 0.9654.
 
 Chunk order (09-08): rows are in ZMW (chip) order of one SMRT cell, not
 shuffled; "first n" = lowest-numbered train ZMWs, replicates = adjacent
@@ -105,16 +106,17 @@ matches the frozen amplitude and beats the frozen level by ~0.02 in all archs
 (h3em3_e3em5_w0.3_topall: 0.732 vs frozen 0.714 vs landed 0.727; amp 0.0055
 vs 0.0086). Encoder LR drives instability. Best from-scratch recipe 0.680 vs
 landed 0.6725.
-IMPLEMENTED 09-08, NOT SUBMITTED: finetune_stable_joint + m6a_stable_joint
+SUBMITTED 09-08 (committed; singleton validated, then `gwf run ft_collect
+pred_collect` = the 404 non-completed targets of both arms and nothing else):
+finetune_stable_joint + m6a_stable_joint
 (group `stable_joint`) = landed configs with encoder 3e-5 / pct_start 0.3 /
 patience 0 / max_epochs 60 / max_steps 312,500 / 100k on gpu-h200 4h; full
 ladder, reps 5/5/3/1/1, both inits. Gate 24 -> 25: 2507 -> 2909 targets
 (+402, 0 removed; only ft_collect / pred_collect inputs changed). CPU smoke
 passed (34 eval points, last step 120, rep 1 / seed 43 / offset 1000). Eval
 scaffolds: analysis/{5mc,m6a}_stable_joint_eval (grid_collect the new dirs
-first for the amplitude panel). Submit by name: fteval_finetune_stable_joint
-fteval_m6a_stable_joint 'pred_finetune_stable_joint_*' 'pred_m6a_stable_joint_*';
-later ft_collect, pred_collect. Watch enc 3e-5 at 100k / 8M from scratch.
+first for the amplitude panel). `bash status.sh stable_joint` / `bash
+status.sh analysis`. Watch enc 3e-5 at 100k / 8M from scratch, 100k H200 4h fit.
 
 ## To do (next session)
 
@@ -128,9 +130,7 @@ later ft_collect, pred_collect. Watch enc 3e-5 at 100k / 8M from scratch.
 4. On landing of stable_joint: grid_collect on both dirs, the two eval
    scripts, fill the 09-08 log rows, then the Fig 2 / Fig 4 decision (B/D).
 
-## Tests
-
-.venv only. 2026-09-04: 327 passed, 12 skipped; no code under test changed since.
+Tests: .venv only; 2026-09-04: 327 passed, 12 skipped; no code under test changed since.
 
 ## Established results
 

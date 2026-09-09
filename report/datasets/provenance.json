@@ -1,0 +1,45 @@
+{
+  "bam_headers": {
+    "yoran_kinetics_diploid.bam": {
+      "instrument": "REVIO",
+      "movie": "m84108_260128_170854_s1",
+      "library": "2025_63_sperm_pool2",
+      "sample": "BioSample6",
+      "binding kit": "103-496-900",
+      "sequencing kit": "103-496-700",
+      "read type": "CCS"
+    },
+    "methylated_hifi_reads.bam": {
+      "instrument": "SEQUELII",
+      "movie": "m64168_200823_191315",
+      "library": null,
+      "sample": null,
+      "binding kit": "101-789-500",
+      "sequencing kit": "101-826-100",
+      "read type": "CCS"
+    },
+    "unmethylated_hifi_reads.bam": {
+      "instrument": "SEQUELII",
+      "movie": "m64168_200820_000733",
+      "library": null,
+      "sample": null,
+      "binding kit": "101-789-500",
+      "sequencing kit": "101-826-100",
+      "read type": "CCS"
+    }
+  },
+  "memmaps": {
+    "pretraining": "data/01_processed/ssl_sets/yoran_raw.memmap",
+    "5mC": [
+      "data/01_processed/val_sets/cpg_pos_v2.memmap",
+      "data/01_processed/val_sets/cpg_neg_v2.memmap"
+    ],
+    "m6A": "data/01_processed/val_sets/m6a_2_2.memmap"
+  },
+  "zarr": [
+    "data/01_processed/ssl_sets/cpg_pos.zarr",
+    "data/01_processed/ssl_sets/cpg_neg.zarr"
+  ],
+  "label_noise": "analysis/m6a_label_noise/stats.json",
+  "logged_segments_from": "report/pretraining_runs/pretraining_runs.csv"
+}

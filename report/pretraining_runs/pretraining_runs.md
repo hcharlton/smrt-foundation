@@ -22,6 +22,7 @@
 | selected checkpoint step (argmax val1 probe top-1) | 2,280,000 | 140,000 | 3,360,000 | 3,520,000 | 2,930,000 |
 | val1 probe top-1 / AUROC at selection | 0.6547 / 0.7178 | 0.6816 / 0.7502 | 0.7030 / 0.7801 | 0.7133 / 0.7909 | 0.7090 / 0.7841 |
 | val1 probe top-1 / AUROC at step 0 (random encoder) | 0.6150 / 0.6591 | 0.6354 / 0.6856 | 0.6382 / 0.7055 | 0.6429 / 0.7156 | 0.6576 / 0.7165 |
+| best val1 probe AUROC over all milestones (step) | 0.7178 (step 2,280,000) | 0.7505 (step 150,000) | 0.7803 (step 2,720,000) | 0.7917 (step 5,290,000) | 0.7841 (step 2,930,000) |
 | hours from job start to selected checkpoint | 91.2 | 3.1 | 61.5 | 59.2 | 49.8 |
 | GPU-hours to selected checkpoint | 730 | 25 | 492 | 474 | 399 |
 | epochs at selection | 86.3 | 2.65 | 31.79 | 16.65 | 6.93 |

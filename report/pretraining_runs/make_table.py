@@ -105,6 +105,7 @@ for arch, (names, used_in) in RUNS.items():
     cfg = final["cfg"]
     probe = pl.concat([r["probe"] for r in runs]).unique("step").sort("step")
     best = probe.row(probe["probe_top1"].arg_max(), named=True)  # first max = the auto_best rule
+    best_auroc = probe.row(probe["probe_auroc"].arg_max(), named=True)  # what an AUROC rule would have picked
     step0 = probe.filter(pl.col("step") == 0).row(0, named=True)
     best_run = next(r for r in runs if any(s == best["step"] for s, _ in r["milestones"]))
     best_mtime = dict(best_run["milestones"])[best["step"]]
@@ -141,6 +142,7 @@ for arch, (names, used_in) in RUNS.items():
         "selected checkpoint step (argmax val1 probe top-1)": best["step"],
         "val1 probe top-1 / AUROC at selection": f'{best["probe_top1"]:.4f} / {best["probe_auroc"]:.4f}',
         "val1 probe top-1 / AUROC at step 0 (random encoder)": f'{step0["probe_top1"]:.4f} / {step0["probe_auroc"]:.4f}',
+        "best val1 probe AUROC over all milestones (step)": f'{best_auroc["probe_auroc"]:.4f} (step {best_auroc["step"]:,})',
         "hours from job start to selected checkpoint": round(hours_to_best, 1),
         "GPU-hours to selected checkpoint": round(hours_to_best * final["gpus"]),
         "epochs at selection": round(best["step"] / final["steps_per_epoch"], 2),
