@@ -56,4 +56,4 @@
 | fibers per split | train 165,308; val1 23,615; val2 23,615; val3 23,615 |
 | suspect positives at the reference CNN's t95 | t95 = 0.6274; train 21.0%; val1 21.1%; val2 21.0%; val3 21.0% (negatives below 0.6% in every split) |
 
-Sources: BAM headers (@RG PM / PU / LB / SM / DS) via pysam; memmap schema.json files; .npy shard headers for row counts; zarr indptr and data shapes for reads and bases; m6a_2_2.memmap/partition.csv; analysis/m6a_label_noise/stats.json; report/pretraining_runs/pretraining_runs.csv for the logged segment count. Species and library preparation are not recorded in these artifacts.
+Sources: BAM headers (@RG PM / PU / LB / SM / DS) via pysam; memmap schema.json files; .npy shard headers for row counts; zarr indptr and data shapes for reads and bases; m6a_2_2.memmap/partition.csv; analysis/m6a_label_noise/stats.json; report/pretraining_runs/st2_pretraining_runs.csv for the logged segment count. Species and library preparation are not recorded in these artifacts.

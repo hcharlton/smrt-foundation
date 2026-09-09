@@ -8,7 +8,7 @@ and class). m6A benchmark: memmap schema (chemistry, window geometry, label
 provenance, split scheme), shard shapes, partition.csv (fibers per split) and
 the label-noise stats. Species and library preparation are not in any artifact
 and are left to the text. Shard shapes are read from the .npy headers only.
-Outputs datasets.md, datasets.csv and provenance.json beside this script.
+Outputs st3_datasets.md, st3_datasets.csv and provenance.json beside this script.
 
   python report/datasets/make_table.py
 """
@@ -27,7 +27,7 @@ OUT = Path(__file__).resolve().parent
 RAW = ROOT / "data/00_raw"
 SETS = ROOT / "data/01_processed/val_sets"
 SSL = ROOT / "data/01_processed/ssl_sets"
-PRETRAIN_CSV = ROOT / "report/pretraining_runs/pretraining_runs.csv"
+PRETRAIN_CSV = ROOT / "report/pretraining_runs/st2_pretraining_runs.csv"
 NOISE = json.loads((ROOT / "analysis/m6a_label_noise/stats.json").read_text())["datasets"]["m6a_2_2 (train cell)"]
 SPLITS = ["train", "val1", "val2", "val3"]
 LADDER = [1000, 5000, 10000, 100000, 8000000]
@@ -127,9 +127,9 @@ def md_table(title, d):
 md = ["# Datasets", "", *md_table("Pretraining corpus", corpus), *md_table("5mC benchmark", cpg_table), *md_table("m6A benchmark", m6a_table),
       "Sources: BAM headers (@RG PM / PU / LB / SM / DS) via pysam; memmap schema.json files; .npy shard headers for row counts; "
       "zarr indptr and data shapes for reads and bases; m6a_2_2.memmap/partition.csv; analysis/m6a_label_noise/stats.json; "
-      "report/pretraining_runs/pretraining_runs.csv for the logged segment count. Species and library preparation are not recorded in these artifacts."]
-(OUT / "datasets.md").write_text("\n".join(md) + "\n")
-pl.DataFrame([{"dataset": n, "item": k, "value": str(v)} for n, d in (("pretraining", corpus), ("5mC", cpg_table), ("m6A", m6a_table)) for k, v in d.items()]).write_csv(OUT / "datasets.csv")
+      "report/pretraining_runs/st2_pretraining_runs.csv for the logged segment count. Species and library preparation are not recorded in these artifacts."]
+(OUT / "st3_datasets.md").write_text("\n".join(md) + "\n")
+pl.DataFrame([{"dataset": n, "item": k, "value": str(v)} for n, d in (("pretraining", corpus), ("5mC", cpg_table), ("m6A", m6a_table)) for k, v in d.items()]).write_csv(OUT / "st3_datasets.csv")
 (OUT / "provenance.json").write_text(json.dumps({
     "bam_headers": {"yoran_kinetics_diploid.bam": ssl_bam, "methylated_hifi_reads.bam": cpg["pos"]["bam"], "unmethylated_hifi_reads.bam": cpg["neg"]["bam"]},
     "memmaps": {"pretraining": str((SSL / "yoran_raw.memmap").relative_to(ROOT)), "5mC": [str((SETS / f"cpg_{c}_v2.memmap").relative_to(ROOT)) for c in ("pos", "neg")],

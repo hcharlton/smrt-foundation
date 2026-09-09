@@ -7,9 +7,9 @@ val3 AUROC from data/02_analysis/ft_metrics.parquet; m6A rows use the
 natural-prevalence val3 AUPR from data/02_analysis/pred_metrics.parquet and are
 omitted with a note until that parquet exists (the balanced fteval metric is
 never used for m6A). A second block pairs frozen SSL against from scratch on
-5mC. Writes tables.csv and tables.md beside this script.
+5mC. Writes st1_endpoints.csv and st1_endpoints.md beside this script.
 
-  python report/tables/make_tables.py
+  python report/endpoints/make_tables.py
 """
 
 from pathlib import Path
@@ -66,7 +66,7 @@ table = (pl.concat([within, cross])
          .sort("benchmark", "arm", "arch_rank", "size").drop("arch_rank")
          .select("benchmark", "arm", "metric", "arch", "size", "a", "a_mean", "a_sd", "a_n", "b", "b_mean", "b_sd", "b_n",
                  "lift_mean", "lift_sd", "n_pos", "n_pairs"))
-table.write_csv(OUT / "tables.csv")
+table.write_csv(OUT / "st1_endpoints.csv")
 
 
 def cell(mean, sd):
@@ -82,6 +82,6 @@ for (benchmark, arm, metric), block in table.group_by(["benchmark", "arm", "metr
         lines.append(f"| {r['arch']} | {r['size']:,} | {cell(r['a_mean'], r['a_sd'])} | {cell(r['b_mean'], r['b_sd'])} "
                      f"| {cell(r['lift_mean'], r['lift_sd'])} | {r['n_pos']}/{r['n_pairs']} |")
     lines.append("")
-(OUT / "tables.md").write_text("\n".join(lines))
-print(f"{table.height} rows -> {OUT}/tables.csv, tables.md")
+(OUT / "st1_endpoints.md").write_text("\n".join(lines))
+print(f"{table.height} rows -> {OUT}/st1_endpoints.csv, st1_endpoints.md")
 print(table.filter(pl.col("size") == 1000).select("benchmark", "arm", "arch", "a", "b", pl.col("lift_mean").round(4), "n_pos", "n_pairs"))

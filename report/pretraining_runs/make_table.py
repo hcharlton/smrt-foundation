@@ -20,7 +20,7 @@ d1024 was trained as a 1M-step base run and a min-LR continuation; the first
 two continuation attempts were killed (scheduler-reset bug, negative_results
 2026-05-11) and their milestones overwritten by the third, so the timing of
 the continuation counts the surviving attempt only. Outputs land beside this
-script: pretraining_runs.csv, pretraining_runs.md, provenance.json.
+script: st2_pretraining_runs.csv, st2_pretraining_runs.md, provenance.json.
 
   python report/pretraining_runs/make_table.py
 """
@@ -163,7 +163,7 @@ for arch, (names, used_in) in RUNS.items():
     }
 
 facts = list(next(iter(table.values())).keys())
-pl.DataFrame([{"arch": a, **{k: str(v) for k, v in row.items()}} for a, row in table.items()]).write_csv(OUT / "pretraining_runs.csv")
+pl.DataFrame([{"arch": a, **{k: str(v) for k, v in row.items()}} for a, row in table.items()]).write_csv(OUT / "st2_pretraining_runs.csv")
 md = ["| | " + " | ".join(table) + " |", "|---|" + "---|" * len(table)]
 for f in facts:
     md.append(f"| {f} | " + " | ".join(f"{table[a][f]:,}" if isinstance(table[a][f], int) else str(table[a][f]) for a in table) + " |")
@@ -172,7 +172,7 @@ md += ["", "Sources per row: architecture, masking, optimizer, schedule, batch a
        "the TensorBoard event-file name under archive/training_logs/ssl/; wall clock per step from checkpoint mtimes; "
        "encoder parameters and git hash from the selected checkpoint; selection and probe values from probe_history_val1.csv "
        "(argmax top-1 over every milestone, verified one row per milestone). See provenance.json."]
-(OUT / "pretraining_runs.md").write_text("\n".join(md) + "\n")
+(OUT / "st2_pretraining_runs.md").write_text("\n".join(md) + "\n")
 (OUT / "provenance.json").write_text(json.dumps(provenance, indent=2))
 print("\n".join(md[:2] + [l for l in md[2:] if l.startswith("| selected") or l.startswith("| hours") or l.startswith("| GPU") or l.startswith("| encoder")]))
-print(f"wrote {OUT}/pretraining_runs.csv, pretraining_runs.md, provenance.json")
+print(f"wrote {OUT}/st2_pretraining_runs.csv, st2_pretraining_runs.md, provenance.json")

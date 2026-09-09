@@ -41,5 +41,5 @@
     "data/01_processed/ssl_sets/cpg_neg.zarr"
   ],
   "label_noise": "analysis/m6a_label_noise/stats.json",
-  "logged_segments_from": "report/pretraining_runs/pretraining_runs.csv"
+  "logged_segments_from": "report/pretraining_runs/st2_pretraining_runs.csv"
 }

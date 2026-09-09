@@ -10,7 +10,7 @@ Sources: split schema.json files (fractions, seed, unit); analysis/5mc_ipd_floor
 analysis/m6a_ipd_floor, analysis/m6a_pilot_vs_floor, analysis/m6a_label_noise
 stats.json; scripts/experiments/finetune_example/config.yaml (selection metric,
 val2 size); data/02_analysis/ft_metrics.parquet (cost of accuracy selection);
-report/pretraining_runs/pretraining_runs.csv (cost of top-1 selection).
+report/pretraining_runs/st2_pretraining_runs.csv (cost of top-1 selection).
 
   python report/evaluation_contract/make_table.py
 """
@@ -31,7 +31,7 @@ REF_M6A = json.loads((ROOT / "analysis/m6a_pilot_vs_floor/stats.json").read_text
 NOISE_M6A = json.loads((ROOT / "analysis/m6a_label_noise/stats.json").read_text())["datasets"]["m6a_2_2 (train cell)"]
 FT_CONFIG = yaml.safe_load((ROOT / "scripts/experiments/finetune_example/config.yaml").read_text())
 FT_METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
-PRETRAIN = ROOT / "report/pretraining_runs/pretraining_runs.csv"
+PRETRAIN = ROOT / "report/pretraining_runs/st2_pretraining_runs.csv"
 VAL3_EVAL_ROWS = 1_000_000  # scripts/ft_eval.py default --limit: rows in total, class-balanced (500k per class)
 SSL_SELECTION = "argmax of val1 linear-probe top-1 accuracy over every 10k-step milestone (auto_best)"
 
@@ -81,11 +81,11 @@ C = ["| stage | rule | split | measured cost of the rule |", "|---|---|---|---|"
 
 md = ["# Evaluation contract", "", "## A. Splits", "", *A, "", "## B. Endpoints", "", *B, "", "## C. Checkpoint selection", "", *C, "",
       "Sources: split schema.json files; analysis/{5mc_ipd_floor,m6a_ipd_floor,m6a_pilot_vs_floor,m6a_label_noise}/stats.json; "
-      "scripts/experiments/finetune_example/config.yaml; data/02_analysis/ft_metrics.parquet; report/pretraining_runs/pretraining_runs.csv. "
+      "scripts/experiments/finetune_example/config.yaml; data/02_analysis/ft_metrics.parquet; report/pretraining_runs/st2_pretraining_runs.csv. "
       f"Constants: val3 evaluation size {VAL3_EVAL_ROWS:,} rows (scripts/ft_eval.py default) and the auto_best rule (scripts/utils/select_best_ssl_checkpoint.py)."]
-(OUT / "evaluation_contract.md").write_text("\n".join(md) + "\n")
+(OUT / "st4_evaluation_contract.md").write_text("\n".join(md) + "\n")
 rows = [{"table": "A", "item": s, "value": f"5mC {a:.2f} / m6A {b:.2f}; {u}; selects {sel}; reports {rep}"} for s, a, b, u, sel, rep in splits]
 rows += [{"table": "B", "item": l.split("|")[1].strip(), "value": l.split("|", 2)[2].strip(" |")} for l in B[2:]]
 rows += [{"table": "C", "item": l.split("|")[1].strip(), "value": l.split("|", 2)[2].strip(" |")} for l in C[2:]]
-pl.DataFrame(rows).write_csv(OUT / "evaluation_contract.csv")
+pl.DataFrame(rows).write_csv(OUT / "st4_evaluation_contract.csv")
 print("\n".join(md))

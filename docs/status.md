@@ -26,10 +26,10 @@ GenomeDK: 2 x 4 H200 (`gpu-h200`); L40S `gpu-short` (2h cap). faststorage compre
 figures only, one bare `plot.py` per folder (constants at top, no argparse,
 png 300 ppi + svg + stats.json beside it): 5mc_label_efficiency (Fig 2),
 capacity_scaling (Fig 3), m6a_label_efficiency (Fig 4, twin of Fig 2),
-readout_stability (Fig 5), tables (ST1, endpoints), pretraining_runs (ST2),
+readout_stability (Fig 5), endpoints (ST1), pretraining_runs (ST2),
 datasets (ST3), evaluation_contract (ST4), recipes (ST5); every table value is
 read from configs, schema files, BAM headers, stats files or the collected
-parquets, never typed (09-09). Rename tables -> endpoints pending (git mv).
+parquets, never typed (09-09). Folder names stay descriptive; manuscript numbers live in the plan map.
 BAM headers (ST3): pretraining = library 2025_63_sperm_pool2, Revio m84108,
 one cell, aligned; 5mC = Sequel II m64168 cells, 101-series kits; species is
 in no artifact. Palette (CVD-checked): frozen
@@ -93,7 +93,7 @@ m6A panel from the end-to-end grid only (breaks the twin).
 ## Landed 09-07/08
 
 Nothing in flight. Re-rendered 09-08 from the rebuilt parquets: Fig 4
-(report/m6a_label_efficiency), ST1 (report/tables), analysis/m6a_{model_size_
+(report/m6a_label_efficiency), ST1 (report/endpoints), analysis/m6a_{model_size_
 scaling,grid_gap,pilot_gap,pilot_vs_floor} (rep-aware, frozen series). Figs
 2, 3, 5 read ft_metrics only (unchanged since 09-04). Still crashing on
 replicate leaves: analysis/m6a_confirmed_bracket/plot.py:37,
@@ -120,18 +120,18 @@ status.sh analysis`. Watch enc 3e-5 at 100k / 8M from scratch, 100k H200 4h fit.
 
 ## To do (next session)
 
-1. Commit today's delta: filled log rows, negative_results addendum, status,
-   re-rendered stats.json / tables, your Fig 2 / Fig 4 edits, report/pretraining_runs.
+1. Commit today's delta (docs, report/ st-prefixed outputs, design doc).
 2. Week 1 of the calendar: captions + claims ledger reconciled against the
    report/*/stats.json; Results 1-3 and 6 drafted; Methods skeleton from
    analysis/report_v1.md. Reads-per-chunk count (plan 3c: ~176 rows per
    read -> ~3 molecules per class at n=1k) as a small bare script.
 3. Fig 4 decision (above), then captions against report/*/stats.json.
-4. On landing of stable_joint: grid_collect on both dirs, the two eval
-   scripts, fill the 09-08 log rows, then the Fig 2 / Fig 4 decision (B/D).
+4. NEXT (new session): plan + implement ~/.claude/plans/report-dag.md (one
+   `report` target rebuilding stale figures/tables; collectors; anchors) BEFORE
+   the stable-arm landing; then landing = `gwf run report`, eval figures, log
+   rows, Fig 2 / Fig 4 decision (B/D).
 
 Tests: .venv only; 2026-09-04: 327 passed, 12 skipped; no code under test changed since.
-
 ## Established results
 
 | Result | Experiment | Notes |
