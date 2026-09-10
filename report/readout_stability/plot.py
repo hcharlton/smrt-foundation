@@ -12,13 +12,15 @@
     encoder, frozen vs fine-tuned, averaged over the four architectures
     (whiskers = range across architectures).
 
-Outputs land beside this script.
+Sources: data/02_analysis/finetune_{example,frozen_full}_curves.parquet (every
+val2 eval point of every run, from scripts/grid_collect.py) for (a),
+analysis/5mc_finetune_feature_drift/stats.json for (b) and
+data/02_analysis/ft_metrics.parquet for (c). Outputs land beside this script.
 
   python report/readout_stability/plot.py
 """
 
 import json
-import re
 from pathlib import Path
 
 import altair as alt
@@ -27,6 +29,7 @@ import polars as pl
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
+CURVES = {exp: ROOT / f"data/02_analysis/{exp}_curves.parquet" for exp in ("finetune_frozen_full", "finetune_example")}
 DRIFT = json.loads((ROOT / "analysis/5mc_finetune_feature_drift/stats.json").read_text())["rows"]
 SERIES = {  # (experiment, init_name) -> (label, recipe)
     ("finetune_frozen_full", "ssl_58_best"): ("frozen SSL", "frozen"),
@@ -38,19 +41,16 @@ COLORS = {"frozen SSL": "#eb6834", "frozen random": "#8a8984", "from scratch": "
 DASH = {"frozen": [1, 0], "end-to-end": [5, 3]}
 TRAJ_N, TRAJ_ARCHS = 1000, ("d128_L4", "d768_L8")
 SPREAD_SIZES = (1000, 5000, 10000)
-LEAF = re.compile(r"^n(\d+)(?:_r(\d+))?$")
 
 # ---------------------------------------------------------------- (a) trajectories, every replicate
 frames = []
 for (exp, init), (label, recipe) in SERIES.items():
+    runs = pl.read_parquet(CURVES[exp]).filter((pl.col("init_name") == init) & (pl.col("size") == TRAJ_N))
     for arch in TRAJ_ARCHS:
-        for csv in sorted((ROOT / "scripts/experiments" / exp / init / arch).glob("n*/results.csv")):
-            m = LEAF.match(csv.parent.name)
-            if not m or int(m.group(1)) != TRAJ_N:
-                continue
-            frames.append(pl.read_csv(csv).select("step", "val_auroc").with_columns(
-                pl.lit(label).alias("series"), pl.lit(recipe).alias("recipe"),
-                pl.lit(arch).alias("arch"), pl.lit(int(m.group(2) or 0)).alias("rep")))
+        d = runs.filter(pl.col("arch") == arch).sort("rep", "step")
+        frames.append(d.select("step", "val_auroc").with_columns(
+            pl.lit(label).alias("series"), pl.lit(recipe).alias("recipe"),
+            pl.lit(arch).alias("arch"), d["rep"]))
 traj = pl.concat(frames)
 print(traj.group_by("series", "arch").agg(pl.col("rep").n_unique().alias("reps"), pl.col("step").max().alias("last_step")).sort("series", "arch"))
 
@@ -122,7 +122,8 @@ chart.save(str(OUT / "fig5_readout_stability.svg"))
 chart.save(str(OUT / "fig5_readout_stability.png"), ppi=300)
 
 stats = {
-    "a": {"source": "results.csv per run (val2 AUROC at every eval point), all replicates at n = 1000",
+    "a": {"source": {exp: str(p.relative_to(ROOT)) for exp, p in CURVES.items()},
+          "rows": "val2 AUROC at every eval point, all replicates at n = 1000",
           "runs": traj.group_by("series", "arch").agg(pl.col("rep").n_unique().alias("reps"),
                                                        pl.col("step").max().alias("last_step")).sort("series", "arch").to_dicts()},
     "b": {"source": "analysis/5mc_finetune_feature_drift/stats.json", "rows": DRIFT},

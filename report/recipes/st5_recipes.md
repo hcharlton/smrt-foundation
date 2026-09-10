@@ -25,4 +25,4 @@
 | walltime 1k / 5k / 10k / 100k / 8M | 02:00:00 / 02:00:00 / 02:00:00 / 02:00:00 / 12:00:00 | 02:00:00 / 02:00:00 / 02:00:00 / 02:00:00 / 12:00:00 | 02:00:00 / 02:00:00 / 02:00:00 / 04:00:00 / 12:00:00 * | 02:00:00 / 02:00:00 / 02:00:00 / 02:00:00 / 12:00:00 | 02:00:00 / 02:00:00 / 02:00:00 / 02:00:00 / 12:00:00 | 02:00:00 / 02:00:00 / 02:00:00 / 04:00:00 / 12:00:00 * |
 | analysis dumps | rep-0 val3 preds, fteval | rep-0 val3 preds, fteval | rep-0 val3 preds, fteval | natural_val3=True, replicate_preds=True | natural_val3=True, replicate_preds=True | natural_val3=True, replicate_preds=True |
 
-* differs from the landed end-to-end arm of the same benchmark. Sources: scripts/experiments/<experiment>/config.yaml; encoder parameter counts from report/pretraining_runs/st2_pretraining_runs.csv; step budgets by the trainer's rule (scripts/finetune.py compute_step_budget).
+* differs from the landed end-to-end arm of the same benchmark. Sources: scripts/experiments/<experiment>/config.yaml; encoder parameter counts from data/02_analysis/ssl_runs.parquet; step budgets by the trainer's rule (scripts/finetune.py compute_step_budget).

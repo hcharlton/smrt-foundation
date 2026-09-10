@@ -472,3 +472,29 @@ Last run: 2026-08-27, 32 passed in 8s on GenomeDK (CPU, `.venv`).
 - Reuse session fixtures from `conftest.py` if one is added, or define scoped fixtures in the module as done in `test_cpg_pipeline_fidelity.py`.
 - Draw pipeline parameters from `configs/data.yaml` rather than hardcoding them, so tests stay correct when configuration changes.
 - Prefer testing against the real sample BAMs rather than synthetic data where feasible &mdash; the point is to catch pipeline bugs that only surface with real PacBio data.
+
+### `test_ssl_collect.py`
+
+`scripts/ssl_collect.py`: the ssl_58 pretraining runs into `ssl_runs`, `ssl_probe_curves` and `ssl_attempts` parquets (report DAG phase 1, 2026-09-09). Fixtures are synthetic run dirs built in `tmp_path` by `_run_dir`: config.yaml, one `<job>.out` per attempt with the anchor lines and a CANCELLED line, a `reprobe_*.out` decoy, `checkpoints/step_*.pt` saved with torch and given hourly mtimes via `os.utime`, `probe_history_val1.csv`, and the TensorBoard event-file names under a logs root. 6 tests, no cluster data.
+
+| Test | Verifies |
+|------|----------|
+| `test_single_run_facts` | Config, slurm-log (rows, parameters, steps per epoch, median it/s excluding the reprobe decoy), milestone, probe (first argmax on a top-1 tie, best AUROC, step 0), attempt (job, node, start from the event epoch, end and reason from the CANCELLED line) and encoder facts (numel sum without `pe.pe`, git hash) of one run |
+| `test_completed_run_and_multiple_attempts` | Two attempts pair with two event files in time order; a log without a CANCELLED line ends at the last milestone's mtime; the surviving (last) attempt supplies the run's job start |
+| `test_segments_selection_and_arch_order` | Segments of one arch keep command-line order, `arch_idx` follows first appearance, `selected` marks the segment holding the union's argmax, the continuation has null step-0 probe values |
+| `test_selection_can_fall_in_the_base_segment` | The base run is `selected` when its probe holds the union maximum |
+| `test_assertions` | Segments sharing a step, a probe csv missing a milestone, a log/event host mismatch and an event-count mismatch all raise |
+| `test_no_runs_exits` | No `--run` exits |
+
+### `test_dataset_inventory.py`
+
+`scripts/dataset_inventory.py`: BAM header, memmap schema and shard-header, zarr and partition facts in long format (dataset, item, JSON value, dtype, source). Fixtures: header-only BAMs written with pysam (one without LB / SM), memmap dirs in all three layouts (shards at the root, `<split>/`, `<class>/<split>/`) with small `shard_*.npy` files, a zarr v3 group, a partition.csv. 6 tests, no cluster data.
+
+| Test | Verifies |
+|------|----------|
+| `test_encode_round_trip_and_flatten` | None, bools, numpy scalars, floats (repr round trip) and lists encode with the right dtype; nested dicts flatten to dotted keys |
+| `test_bam_facts` | PM / PU / LB / SM and the DS kit fields per BAM, nulls decode to None, the class from `NAME` lands in the item, sources are the BAM paths |
+| `test_memmap_layouts_rows_and_schema` | Rows and shard counts per directory in each layout, the uniform fast path, every schema.json flattened under its directory path with list values intact |
+| `test_uniform_fast_path_assertion` | Ragged shards fail the uniform check; a single shard cannot use it; the exact count without it |
+| `test_zarr_and_partition` | reads = len(indptr) - 1, bases = data rows, fibers per split |
+| `test_nothing_given_exits` | No inputs, or a memmap root without schema or shards, exits |

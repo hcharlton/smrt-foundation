@@ -273,22 +273,8 @@
   "b": {
     "metric": "val1 probe AUROC / top-1 at the auto_best checkpoint (argmax probe top-1) and at step 0",
     "sources": {
-      "d128_L4": [
-        "scripts/experiments/ssl_58_autoencoder_grid/size_d128_L4_long/probe_history_val1.csv"
-      ],
-      "d256_L8": [
-        "scripts/experiments/ssl_58_autoencoder_grid/size_d256_L8_long/probe_history_val1.csv"
-      ],
-      "d512_L8": [
-        "scripts/experiments/ssl_58_autoencoder_grid/size_d512_L8_long/probe_history_val1.csv"
-      ],
-      "d768_L8": [
-        "scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long/probe_history_val1.csv"
-      ],
-      "d1024_L8": [
-        "scripts/experiments/ssl_58_autoencoder_grid/size_d1024_L8/probe_history_val1.csv",
-        "scripts/experiments/ssl_58_autoencoder_grid/size_d1024_L8_long/probe_history_val1.csv"
-      ]
+      "runs": "data/02_analysis/ssl_runs.parquet",
+      "curves": "data/02_analysis/ssl_probe_curves.parquet"
     },
     "rows": [
       {

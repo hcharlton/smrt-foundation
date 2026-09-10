@@ -193,6 +193,21 @@ Each entry in `FINETUNE_EXPERIMENTS` also registers an analysis half
   (`collect_<name>_<arch>`, `<name>_<arch>_{runs,curves}.parquet`) and
   `collect_<name>` becomes the merge of those shards (`MAX_SLURM_DEPS` in
   workflow.py). Submitting `collect_<name>` still chains everything.
+- `scripts/ssl_collect.py` (by hand until the report DAG lands; see
+  `~/.claude/plans/report-dag.md`) -- the ssl_58 pretraining runs behind
+  the manuscript into `data/02_analysis/ssl_runs.parquet` (one row per run
+  dir: config, slurm-log facts, the auto_best checkpoint's encoder
+  parameters and git hash, `selected` = the segment holding the arch's
+  auto_best), `ssl_probe_curves.parquet` (one row per milestone: val1 probe
+  and checkpoint mtime) and `ssl_attempts.parquet` (one row per slurm job).
+  `--run ARCH=DIR` repeats per segment in training order (d1024 = base run,
+  then `_long`). ST2-ST5 and Fig 3b read these; nothing under `report/`
+  reads an SSL run dir any more (2026-09-09).
+- `scripts/dataset_inventory.py` (by hand, same plan) -- BAM headers, memmap
+  schema.json files and shard headers, zarr shapes and the m6A partition
+  into `data/02_analysis/datasets.parquet`, long format (dataset, item,
+  JSON value, dtype, source). ST3 reads it. Walking the m6A shard headers
+  takes about four minutes; the pretraining store uses `--uniform`.
 
 ```bash
 gwf run -g analysis          # after the finetune combos have produced ckpts
@@ -221,8 +236,14 @@ reference stats) are read from `analysis/...` at fixed paths.
 Engineer the data, do not glob: a per-run scalar a figure needs comes from
 a collection parquet under `data/02_analysis/` (`ft_metrics.parquet` for
 fteval rows, `pred_metrics.parquet` for dump endpoints, `<grid>_runs.parquet`
-for trajectory metrics), read at a fixed path with `rep` as a column. Only
-row-level analyses (joins against the reference-score sidecar) read dumps.
+for trajectory metrics, `<grid>_curves.parquet` for every val2 eval point,
+`ssl_{runs,probe_curves,attempts}.parquet` for the pretraining runs,
+`datasets.parquet` for BAM / schema / shard / zarr / partition facts), read
+at a fixed path with `rep` as a column. Only row-level analyses (joins
+against the reference-score sidecar) read dumps. Since 2026-09-09 no script
+under `report/` reads a run directory, a checkpoint, a BAM or a shard, and
+no table reads another table's csv: each renderer's inputs are parquets,
+anchor stats.json files, configs and schema files only.
 
 Folder names carry the benchmark: `5mc_*` for the CpG methylation grid,
 `m6a_*` for the fiberseq m6A task (renamed 2026-08-31; unprefixed names are

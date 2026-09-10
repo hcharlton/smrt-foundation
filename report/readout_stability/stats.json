@@ -1,6 +1,10 @@
 {
   "a": {
-    "source": "results.csv per run (val2 AUROC at every eval point), all replicates at n = 1000",
+    "source": {
+      "finetune_frozen_full": "data/02_analysis/finetune_frozen_full_curves.parquet",
+      "finetune_example": "data/02_analysis/finetune_example_curves.parquet"
+    },
+    "rows": "val2 AUROC at every eval point, all replicates at n = 1000",
     "runs": [
       {
         "series": "SSL fine-tuned",

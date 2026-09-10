@@ -4,7 +4,8 @@ same benchmark are marked with *. Step budgets are derived with the trainer's
 rule (batch = min(512, n); steps = min(max(max_epochs * ceil(n / batch),
 min_steps), max_steps)); trainable parameters combine the head size
 (Linear(d, d/2), GELU, Linear(d/2, 1) = d^2/2 + d + 1) with the encoder counts
-of report/pretraining_runs. Outputs st5_recipes.md and st5_recipes.csv beside this script.
+of the selected ssl_58 checkpoints (data/02_analysis/ssl_runs.parquet, from
+scripts/ssl_collect.py). Outputs st5_recipes.md and st5_recipes.csv beside this script.
 
   python report/recipes/make_table.py
 """
@@ -25,8 +26,8 @@ ARMS = {  # column label -> (config, landed arm of the same benchmark)
     "m6A frozen readout": ("m6a_frozen_full", "m6A end-to-end (landed)"),
     "m6A end-to-end (stable)": ("m6a_stable_joint", "m6A end-to-end (landed)"),
 }
-ENCODER_PARAMS = {r["arch"]: int(r["encoder parameters (PE buffer excluded)"])
-                  for r in pl.read_csv(ROOT / "report/pretraining_runs/st2_pretraining_runs.csv").iter_rows(named=True)}
+ENCODER_PARAMS = {r["arch"]: int(r["params_encoder"])  # PE buffer excluded, at the selected checkpoint
+                  for r in pl.read_parquet(ROOT / "data/02_analysis/ssl_runs.parquet").filter(pl.col("selected")).iter_rows(named=True)}
 
 
 def budget(n, sc):
@@ -82,7 +83,7 @@ for f in fields:
         cells.append(v + (" *" if landed and v != str(table[landed][f]) and f not in ("experiment", "gwf group") else ""))
     lines.append(f"| {f} | " + " | ".join(cells) + " |")
 lines += ["", "* differs from the landed end-to-end arm of the same benchmark. Sources: scripts/experiments/<experiment>/config.yaml; "
-          "encoder parameter counts from report/pretraining_runs/st2_pretraining_runs.csv; step budgets by the trainer's rule (scripts/finetune.py compute_step_budget)."]
+          "encoder parameter counts from data/02_analysis/ssl_runs.parquet; step budgets by the trainer's rule (scripts/finetune.py compute_step_budget)."]
 (OUT / "st5_recipes.md").write_text("\n".join(lines) + "\n")
 pl.DataFrame([{"arm": label, "field": f, "value": str(table[label][f])} for label in ARMS for f in fields]).write_csv(OUT / "st5_recipes.csv")
 print("\n".join(l for l in lines if l.startswith(("| encoder LR", "| steps", "| early", "| trainable", "| partition", "| head LR", "| schedule"))))

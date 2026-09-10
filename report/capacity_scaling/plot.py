@@ -10,9 +10,9 @@
     initialised encoder (step 0). d1024 was pretrained but not fine-tuned.
     d128 has 4 transformer layers, the others 8, so width is a size proxy.
 
-Sources: data/02_analysis/ft_metrics.parquet (a) and the ssl_58 probe
-histories scripts/experiments/ssl_58_autoencoder_grid/size_*/probe_history_val1.csv
-(b). Outputs land beside this script.
+Sources: data/02_analysis/ft_metrics.parquet (a); data/02_analysis/ssl_runs.parquet
+(the selected checkpoint per arch) and ssl_probe_curves.parquet (every milestone's
+val1 probe), both from scripts/ssl_collect.py (b). Outputs land beside this script.
 
   python report/capacity_scaling/plot.py
 """
@@ -27,14 +27,9 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
 FLOOR = json.loads((ROOT / "analysis/5mc_ipd_floor/stats.json").read_text())["floor"]["auroc"]
-SSL_GRID = ROOT / "scripts/experiments/ssl_58_autoencoder_grid"
-PROBE_CSVS = {  # arch -> probe histories (d1024 resumed into a second run dir)
-    "d128_L4": ["size_d128_L4_long"],
-    "d256_L8": ["size_d256_L8_long"],
-    "d512_L8": ["size_d512_L8_long"],
-    "d768_L8": ["size_d768_L8_long"],
-    "d1024_L8": ["size_d1024_L8", "size_d1024_L8_long"],
-}
+SSL_RUNS = ROOT / "data/02_analysis/ssl_runs.parquet"
+SSL_CURVES = ROOT / "data/02_analysis/ssl_probe_curves.parquet"
+PROBE_ARCHS = ["d128_L4", "d256_L8", "d512_L8", "d768_L8", "d1024_L8"]  # d1024 = base run + continuation
 SERIES = {  # (experiment, init_name) -> series label
     ("finetune_frozen_full", "ssl_58_best"): "frozen SSL",
     ("finetune_frozen_full", "random"): "frozen random",
@@ -59,15 +54,15 @@ level = (
 )
 
 # ---------------------------------------------------------------- (b) pretraining probe
+ssl_runs, ssl_curves = pl.read_parquet(SSL_RUNS), pl.read_parquet(SSL_CURVES)
 probe_rows = []
-for arch, dirs in PROBE_CSVS.items():
-    hist = (pl.concat([pl.read_csv(SSL_GRID / d / "probe_history_val1.csv") for d in dirs])
-            .unique("step").sort("step"))
-    selected = hist.sort("probe_top1", descending=True).row(0, named=True)  # the auto_best rule
+for arch in PROBE_ARCHS:
+    hist = ssl_curves.filter(pl.col("arch") == arch).sort("step")  # every segment's milestones
+    selected = ssl_runs.filter((pl.col("arch") == arch) & pl.col("selected")).row(0, named=True)  # the auto_best rule
     step0 = hist.filter(pl.col("step") == 0).row(0, named=True)
     probe_rows += [
         {"arch": arch, "d_model": int(arch[1:].split("_")[0]), "series": "pretrained",
-         "step": selected["step"], "top1": selected["probe_top1"], "auroc": selected["probe_auroc"],
+         "step": selected["auto_best_step"], "top1": selected["auto_best_top1"], "auroc": selected["auto_best_auroc"],
          "max_step": hist["step"].max(), "best_auroc": hist["probe_auroc"].max()},
         {"arch": arch, "d_model": int(arch[1:].split("_")[0]), "series": "random init",
          "step": 0, "top1": step0["probe_top1"], "auroc": step0["probe_auroc"],
@@ -123,8 +118,7 @@ stats = {
     "a": {"metric": "val3 AUROC of the val2-selected checkpoint; mean over reps, whiskers min-max",
           "source": str(METRICS.relative_to(ROOT)), "ipd_floor_auroc": FLOOR, "rows": level.to_dicts()},
     "b": {"metric": "val1 probe AUROC / top-1 at the auto_best checkpoint (argmax probe top-1) and at step 0",
-          "sources": {a: [f"{SSL_GRID.relative_to(ROOT)}/{d}/probe_history_val1.csv" for d in ds]
-                      for a, ds in PROBE_CSVS.items()},
+          "sources": {"runs": str(SSL_RUNS.relative_to(ROOT)), "curves": str(SSL_CURVES.relative_to(ROOT))},
           "rows": probe.to_dicts()},
 }
 (OUT / "stats.json").write_text(json.dumps(stats, indent=2))
