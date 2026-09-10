@@ -8,7 +8,8 @@ Layout mirrors the pipeline:
     data pipeline   BAM -> zarr -> memmap (SSL / CpG / tissue variants etc)
     training        SSL pretraining, fine-tuning, SSL reprobe
     validation      memmap fidelity checks, norm-stat injection
-    analysis        (reserved; see the section at the bottom)
+    analysis        prediction dumps, val3 eval, collectors (flat parquets)
+    report          the manuscript renderers and the MANIFEST target (bottom)
 
 GenomeDK only. The Gefion branches were removed when that grant expired
 (2026-05-14). 
@@ -833,3 +834,81 @@ python -m scripts.ft_collect \\
     return AnonymousTarget(inputs=[csv for _, csv in eval_csvs],
                            outputs=[out_parquet], options=options,
                            spec=spec, group=group)
+
+
+############################# REPORT ###########################################
+# The manuscript layer (docs/adding_experiments.md, Report). Two collectors turn
+# the raw artifacts the tables describe into flat parquets; the renderers
+# (group `report`, one per figure or table, registry in
+# scripts/utils/report_items.py) turn parquets, anchor stats and configs into
+# the files under report/; the `report` target writes MANIFEST.json over every
+# renderer output. CPU only; seconds of work behind the scheduler's overhead.
+
+REPORT_OPTIONS = {'cores': 2, 'memory': '16gb', 'walltime': '00:30:00'}
+
+
+def ssl_collect(runs, logs_root, inputs, outputs, *, group):
+    """scripts/ssl_collect.py over the ssl_58 runs behind the manuscript. `runs`
+    is [(arch, run_dir)] with a repeated arch listing its segments in training
+    order; `inputs` are the files the parquets summarise (config.yaml, the
+    slurm logs, probe_history_val1.csv, every step checkpoint, the event
+    files), declared as files because a directory's mtime ignores changes
+    inside it; `outputs` = (runs, probe curves, attempts) parquets."""
+    run_flags = ' \\\n    '.join(f'--run {arch}={d}' for arch, d in runs)
+    spec = f"""
+{venv_prelude()}
+python -m scripts.ssl_collect \\
+    {run_flags} \\
+    --logs {logs_root} \\
+    --out-runs {outputs[0]} \\
+    --out-curves {outputs[1]} \\
+    --out-attempts {outputs[2]}
+"""
+    return AnonymousTarget(inputs=list(inputs), outputs=list(outputs),
+                           options=dict(REPORT_OPTIONS), spec=spec, group=group)
+
+
+def dataset_inventory(bams, memmaps, uniform, zarrs, partitions, inputs, out_parquet, *, group):
+    """scripts/dataset_inventory.py: BAM headers, memmap schema and shard
+    headers, zarr shapes and the m6A partition into one long-format parquet.
+    Each list is [(NAME, path)]; `uniform` names the memmaps with equal shards;
+    `inputs` are the BAMs, schema.json files, zarr metadata files, partition
+    csv and the per-split shard directories (a shard added or removed bumps
+    that directory)."""
+    flags = [f'--bam {n}={p}' for n, p in bams] + [f'--memmap {n}={p}' for n, p in memmaps] \
+        + [f'--uniform {n}' for n in uniform] + [f'--zarr {n}={p}' for n, p in zarrs] \
+        + [f'--partition {n}={p}' for n, p in partitions]
+    spec = f"""
+{venv_prelude()}
+python -m scripts.dataset_inventory \\
+    {' '.join(flags)} \\
+    --out {out_parquet}
+"""
+    return AnonymousTarget(inputs=list(inputs), outputs=[out_parquet],
+                           options=dict(REPORT_OPTIONS), spec=spec, group=group)
+
+
+def report_script(script, inputs, outputs, *, group):
+    """One manuscript figure or table: `python <script>`, a bare script that
+    writes beside itself. The script is its own first input, so editing it
+    marks only its item stale; the rest are parquets, anchor stats and
+    configs (never a run dir, a checkpoint or another renderer's output)."""
+    spec = f"""
+{venv_prelude()}
+python {script}
+"""
+    return AnonymousTarget(inputs=[script] + list(inputs), outputs=list(outputs),
+                           options=dict(REPORT_OPTIONS), spec=spec, group=group)
+
+
+def report_manifest(item_outputs, out_json, *, group):
+    """The terminal `report` target: every renderer output is an input, so
+    `gwf run report` chains whatever is stale below it, then MANIFEST.json
+    records the hash of every output and of every declared input
+    (scripts/report_manifest.py). A committed manifest is the figure freeze."""
+    spec = f"""
+{venv_prelude()}
+python -m scripts.report_manifest --out {out_json}
+"""
+    return AnonymousTarget(inputs=list(item_outputs), outputs=[out_json],
+                           options=dict(REPORT_OPTIONS), spec=spec, group=group)

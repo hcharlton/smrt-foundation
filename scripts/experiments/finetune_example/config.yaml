@@ -114,3 +114,10 @@ scaling:
   first_eval_step: 100
   early_stop_patience: 8    # eval points without a new best val loss; 0 disables
   early_stop_min_evals: 10  # never stop before this many eval points
+
+# collect: `collect_<exp>` (CPU) reads every run's results.csv into
+# data/02_analysis/<exp>_{runs,curves}.parquet (per-run trajectory metrics and
+# every val2 eval point). Fig 5a and the stable-arm eval read the curves; the
+# report DAG (docs/adding_experiments.md, Report) chains it (2026-09-10).
+analysis:
+  collect: true

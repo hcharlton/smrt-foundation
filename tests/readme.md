@@ -498,3 +498,17 @@ Last run: 2026-08-27, 32 passed in 8s on GenomeDK (CPU, `.venv`).
 | `test_uniform_fast_path_assertion` | Ragged shards fail the uniform check; a single shard cannot use it; the exact count without it |
 | `test_zarr_and_partition` | reads = len(indptr) - 1, bases = data rows, fibers per split |
 | `test_nothing_given_exits` | No inputs, or a memmap root without schema or shards, exits |
+
+### `test_report_registry.py`
+
+`scripts/utils/report_items.py` and `scripts/report_manifest.py` (report DAG phase 2, 2026-09-10). Static checks over every registered renderer script plus a synthetic manifest round trip; no cluster data beyond the declared inputs existing.
+
+| Test | Verifies |
+|------|----------|
+| `test_scripts_inputs_and_outputs_exist` | Every registered script and declared input exists; outputs sit beside their script |
+| `test_every_path_literal_is_declared` | Every quoted path literal in a renderer is a declared input or output (basenames resolve to an output beside the script or a declared input) |
+| `test_declared_inputs_are_referenced_and_allowed` | Inputs are only `data/02_analysis/*.parquet`, `analysis/*/stats.json`, experiment configs or schema files, and each is referenced by the script |
+| `test_outputs_written_and_unique` | Each output basename appears in its script; no output is claimed twice; MANIFEST.json is not an item output |
+| `test_layer_rule` | No renderer mentions results.csv, checkpoints, dumps, probe histories, slurm logs or globs, imports the repo, or reads another renderer's output |
+| `test_manifest_build_and_check` | Manifest hashes and sizes; `check` passes on a match and names the item for a changed input, a re-rendered output, a missing output, and registry / manifest mismatches |
+

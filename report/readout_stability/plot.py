@@ -29,7 +29,8 @@ import polars as pl
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
-CURVES = {exp: ROOT / f"data/02_analysis/{exp}_curves.parquet" for exp in ("finetune_frozen_full", "finetune_example")}
+CURVES = {"finetune_frozen_full": ROOT / "data/02_analysis/finetune_frozen_full_curves.parquet",
+          "finetune_example": ROOT / "data/02_analysis/finetune_example_curves.parquet"}
 DRIFT = json.loads((ROOT / "analysis/5mc_finetune_feature_drift/stats.json").read_text())["rows"]
 SERIES = {  # (experiment, init_name) -> (label, recipe)
     ("finetune_frozen_full", "ssl_58_best"): ("frozen SSL", "frozen"),

@@ -48,6 +48,7 @@ neg_data_val: 'data/01_processed/val_sets/m6a_2_2.memmap/neg/val2'
 analysis:
   natural_val3: true
   replicate_preds: true
+  collect: true   # collect_<exp>: results.csv -> <exp>_{runs,curves}.parquet (report DAG, 2026-09-10)
 
 # Full 4-arch grid since 2026-09-01 (the pilot ran d768_L8 only: the CpG
 # grid's largest SSL-vs-random delta was d768 at n=10k). n_head MUST match

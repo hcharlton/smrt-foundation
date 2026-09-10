@@ -69,7 +69,7 @@ def describe(exp):
         "replicates 1k / 5k / 10k / 100k / 8M": " / ".join(str(reps.get(n, 1)) for n in sizes),
         "partition 1k / 5k / 10k / 100k / 8M": " / ".join(routing[n]["partition"] for n in sizes),
         "walltime 1k / 5k / 10k / 100k / 8M": " / ".join(routing[n]["walltime"] for n in sizes),
-        "analysis dumps": ", ".join(f"{k}={v}" for k, v in c.get("analysis", {}).items()) or "rep-0 val3 preds, fteval",
+        "analysis dumps": ", ".join(f"{k}={v}" for k, v in c.get("analysis", {}).items() if k != "collect") or "rep-0 val3 preds, fteval",  # collect is a parquet, not a dump
     }
 
 

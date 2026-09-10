@@ -48,6 +48,7 @@ neg_data_val: 'data/01_processed/val_sets/m6a_2_2.memmap/neg/val2'
 analysis:
   natural_val3: true
   replicate_preds: true
+  collect: true   # collect_<exp>: results.csv -> <exp>_{runs,curves}.parquet (report DAG, 2026-09-10)
 
 # n_head MUST match the ssl_58 pretraining config (d128_L4 h2, NOT d/64).
 architectures:

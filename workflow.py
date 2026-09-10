@@ -9,14 +9,17 @@ and scoped with groups rather than split across files:
     bash status.sh [group]              # short view: per-group counts + failed/running
     gwf status                          # everything (2500+ lines)
     gwf status -f grouped               # per-group state counts
-    gwf status -g data | ssl | finetune | recipe_grid | analysis
+    gwf status -g data | ssl | finetune | recipe_grid | analysis | report
     gwf run -g <group>                  # submit one group
     gwf run <target> [<target> ...]     # submit specific targets
+    gwf run report                      # rebuild every stale manuscript figure / table + MANIFEST.json
 
 To add a dataset, add an entry to CONFIG['datasets']. To add an experiment, append
-its config path to FINETUNE_EXPERIMENTS or SSL_EXPERIMENTS 
+its config path to FINETUNE_EXPERIMENTS or SSL_EXPERIMENTS. To add a manuscript
+figure or table, add its entry to scripts/utils/report_items.py.
 The full procedure, including the required docs/ record, is in docs/adding_experiments.md.
 """
+import glob
 import os
 
 import yaml
@@ -24,6 +27,7 @@ from gwf import Workflow
 
 import templates
 from scripts.utils.recipe_grid import expand_recipe_axes
+from scripts.utils.report_items import MANIFEST, REPORT_ITEMS, all_outputs
 
 
 ############################# CONFIG ###########################################
@@ -785,6 +789,115 @@ gwf.target_from_template(
 
 for _cfg in SSL_EXPERIMENTS:
     register_ssl(templates.abs_path(_cfg))
+
+
+############################# REPORT ##########################################
+# The manuscript layer (docs/adding_experiments.md, Report). Two collectors
+# feed the parquets that report/ reads alongside ft_collect, pred_collect and
+# collect_<exp>; REPORT_ITEMS (scripts/utils/report_items.py) is one target per
+# figure or table; `report` writes MANIFEST.json over every renderer output.
+# `gwf run report` rebuilds exactly the stale set. Inputs are declared as files
+# (a directory's mtime ignores changes inside it), globbed at definition time,
+# so a new milestone or shard is seen on the next gwf invocation.
+
+SSL_REPORT_RUNS = [  # (arch, run dir); a repeated arch lists its segments in training order
+    ('d128_L4', 'scripts/experiments/ssl_58_autoencoder_grid/size_d128_L4_long'),
+    ('d256_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d256_L8_long'),
+    ('d512_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d512_L8_long'),
+    ('d768_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'),
+    ('d1024_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d1024_L8'),
+    ('d1024_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d1024_L8_long'),
+]
+SSL_LOGS = 'archive/training_logs/ssl'
+DATASET_INVENTORY = {  # NAME = <dataset>[.<class>], as scripts/dataset_inventory.py items are keyed
+    'bams': [('pretraining', 'data/00_raw/unlabeled/yoran_kinetics_diploid.bam'),
+             ('5mC.pos', 'data/00_raw/labeled/methylated_hifi_reads.bam'),
+             ('5mC.neg', 'data/00_raw/labeled/unmethylated_hifi_reads.bam')],
+    'memmaps': [('pretraining', 'data/01_processed/ssl_sets/yoran_raw.memmap'),
+                ('5mC.pos', 'data/01_processed/val_sets/cpg_pos_v2.memmap'),
+                ('5mC.neg', 'data/01_processed/val_sets/cpg_neg_v2.memmap'),
+                ('m6A', 'data/01_processed/val_sets/m6a_2_2.memmap')],
+    'uniform': ['pretraining'],
+    'zarrs': [('5mC.pos', 'data/01_processed/ssl_sets/cpg_pos.zarr'),
+              ('5mC.neg', 'data/01_processed/ssl_sets/cpg_neg.zarr')],
+    'partitions': [('m6A', 'data/01_processed/val_sets/m6a_2_2.memmap/partition.csv')],
+}
+
+
+def _ssl_report_inputs():
+    """The files ssl_collect reads, per run: config, slurm logs, probe csv, every
+    step checkpoint (their mtimes are the timing data) and the event files."""
+    files = []
+    for _, d in SSL_REPORT_RUNS:
+        d = templates.abs_path(d)
+        with open(os.path.join(d, 'config.yaml')) as fh:
+            exp_name = yaml.safe_load(fh)['experiment_name']
+        files += [os.path.join(d, 'config.yaml'), os.path.join(d, 'probe_history_val1.csv')]
+        files += sorted(glob.glob(os.path.join(d, '[0-9]*.out')))
+        files += sorted(glob.glob(os.path.join(d, 'checkpoints', 'step_*.pt')))
+        files += sorted(glob.glob(os.path.join(templates.abs_path(SSL_LOGS), exp_name, 'events.out.tfevents.*')))
+    return files
+
+
+def _inventory_inputs(inv):
+    """The BAMs, every schema.json, the zarr metadata files, the partition csv and
+    the directories holding shards (shard_00000.npy at depth 0, 1 or 2)."""
+    files = [templates.abs_path(p) for _, p in inv['bams']] + [templates.abs_path(p) for _, p in inv['partitions']]
+    for _, root in inv['memmaps']:
+        root = templates.abs_path(root)
+        files += sorted(glob.glob(os.path.join(root, '**', 'schema.json'), recursive=True))
+        files += sorted({os.path.dirname(f) for depth in ('', '*', '*/*')
+                         for f in glob.glob(os.path.join(root, depth, 'shard_00000.npy'))})
+    for _, z in inv['zarrs']:
+        z = templates.abs_path(z)
+        files += [os.path.join(z, 'zarr.json'), os.path.join(z, 'indptr', 'zarr.json'), os.path.join(z, 'data', 'zarr.json')]
+    return files
+
+
+gwf.target_from_template(
+    name='ssl_collect',
+    template=templates.ssl_collect(
+        runs=[(a, templates.abs_path(d)) for a, d in SSL_REPORT_RUNS],
+        logs_root=templates.abs_path(SSL_LOGS),
+        inputs=_ssl_report_inputs(),
+        outputs=[templates.abs_path(f'data/02_analysis/{n}.parquet') for n in ('ssl_runs', 'ssl_probe_curves', 'ssl_attempts')],
+        group='analysis',
+    ),
+)
+
+gwf.target_from_template(
+    name='dataset_inventory',
+    template=templates.dataset_inventory(
+        bams=[(n, templates.abs_path(p)) for n, p in DATASET_INVENTORY['bams']],
+        memmaps=[(n, templates.abs_path(p)) for n, p in DATASET_INVENTORY['memmaps']],
+        uniform=DATASET_INVENTORY['uniform'],
+        zarrs=[(n, templates.abs_path(p)) for n, p in DATASET_INVENTORY['zarrs']],
+        partitions=[(n, templates.abs_path(p)) for n, p in DATASET_INVENTORY['partitions']],
+        inputs=_inventory_inputs(DATASET_INVENTORY),
+        out_parquet=templates.abs_path('data/02_analysis/datasets.parquet'),
+        group='analysis',
+    ),
+)
+
+for _name, _item in REPORT_ITEMS.items():
+    gwf.target_from_template(
+        name=_name,
+        template=templates.report_script(
+            script=templates.abs_path(_item['script']),
+            inputs=[templates.abs_path(p) for p in _item['inputs']],
+            outputs=[templates.abs_path(p) for p in _item['outputs']],
+            group='report',
+        ),
+    )
+
+gwf.target_from_template(
+    name='report',
+    template=templates.report_manifest(
+        item_outputs=[templates.abs_path(p) for p in all_outputs()],
+        out_json=templates.abs_path(MANIFEST),
+        group='report',
+    ),
+)
 
 
 ############################# SMOKE TARGETS ####################################

@@ -256,6 +256,46 @@ oracle endpoint). Manuscript figures: `report/5mc_label_efficiency/`,
 `report/capacity_scaling/`, `report/m6a_label_efficiency/`,
 `report/readout_stability/`, `report/endpoints/`; tables ST3-ST5 in `report/datasets/`, `report/evaluation_contract/`, `report/recipes/`. Table outputs carry their manuscript number as a filename prefix (`st1_endpoints.csv`), figures theirs (`fig2_...png`); folders stay descriptive.
 
+## Report
+
+The manuscript layer is a DAG since 2026-09-10 (design and tracking sheet:
+`~/.claude/plans/report-dag.md`). Four layers, each reading only the one
+below: raw artifacts (run dirs, checkpoints, logs, memmaps, BAMs) -> collectors
+(group `analysis`, CPU: ft_collect, pred_collect, collect_<exp>, ssl_collect,
+dataset_inventory -> flat parquets under `data/02_analysis/`) -> anchors (the
+analysis/ stats.json files a table cites; targets in phase 3) -> renderers
+(group `report`, one target per figure or table, registry
+`scripts/utils/report_items.py`: script, inputs, outputs). Renderers are
+leaves: a table never reads another table's csv.
+
+```bash
+gwf status -g report                 # nine renderers + report
+gwf run --dry-run report             # the stale set, in dependency order
+gwf run report                       # rebuild it, then rewrite report/MANIFEST.json
+python -m scripts.report_manifest --check    # after a checkout: outputs vs recorded input hashes
+python -m pytest tests/test_report_registry.py -v
+```
+
+`report/MANIFEST.json` (the `report` target's output) records sha256 and size
+of every renderer output and the sha256 of every declared input and script at
+render time, plus the git commit. Committing it is the figure freeze.
+`--check` closes the mtime hole (a checkout can leave a committed output
+newer than an input whose content changed): it exits 1 listing items rendered
+from other content or re-rendered without a manifest rewrite.
+
+Adding a figure or table: one bare script under `report/<name>/` writing beside
+itself, one `REPORT_ITEMS` entry naming the script, every file it reads and
+every file it writes. `tests/test_report_registry.py` enforces the layer rule:
+every path literal in the script is declared, every declared input exists and
+is referenced, every declared output is written and unique, inputs are only
+collected parquets / anchor stats / configs / schema files, and no renderer
+reads results.csv, checkpoints, dumps, probe histories, slurm logs, or another
+renderer's output. Inputs are declared as files, never directories (a
+directory's mtime ignores changes inside it), globbed at workflow-definition
+time; a new SSL milestone or memmap shard is seen on the next gwf call.
+Developing a script by hand is fine (`python report/<name>/plot.py`); then
+`gwf run report` registers the result in the manifest.
+
 ## Research record (required, per CLAUDE.md)
 
 Registering the target is the mechanical half. Also:

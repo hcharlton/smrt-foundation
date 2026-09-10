@@ -1,5 +1,5 @@
 # Research Status
-*Last updated: 2026-09-09 (report DAG phase 1 landed: two collectors, six renderers over parquets, byte-identical outputs; stable arms LANDED per the rebuilt parquets, not yet analysed)*
+*Last updated: 2026-09-10 (report DAG phase 2 done: gwf group `report`, one `report` target + MANIFEST.json, gate additions only; stable arms LANDED per the rebuilt parquets, not yet analysed)*
 
 ## Objective
 
@@ -35,24 +35,29 @@ scratch #4a3aa7, SSL fine-tuned #2a78d6, archs = blue ramp.
 
 ## Report DAG (plan + tracking sheet: `~/.claude/plans/report-dag.md`)
 
-Phase 1 DONE 09-09 (uncommitted at write time): `scripts/ssl_collect.py` ->
-ssl_runs / ssl_probe_curves / ssl_attempts.parquet (6 runs, 2087 milestones,
-8 slurm jobs; `selected` = the segment holding the arch's auto_best);
+Phase 1 committed 09-09 (3b21862): `scripts/ssl_collect.py` -> ssl_runs /
+ssl_probe_curves / ssl_attempts.parquet (6 runs, 2087 milestones, 8 slurm
+jobs; `selected` = the segment holding the arch's auto_best);
 `scripts/dataset_inventory.py` -> datasets.parquet (375 facts, long format,
-JSON values; 4 min wall on the m6A shard headers); tests
-test_ssl_collect.py (6) + test_dataset_inventory.py (6). ST2-ST5, Fig 3b and
-Fig 5a rewritten over the parquets: 18/26 outputs byte-identical to the
-morning's, the rest differ only in source-path fields and md footers (plus
-ST4's row C, which follows ft_metrics). Corrections to the design are listed
-in the plan (three ssl parquets not one; declare files not dirs as gwf inputs
-in phase 2; ST2's hours-to-selected formula fixed for a base-segment
-selection; one selection rule for ST2 and Fig 3b).
-Phase 2 NEXT: `collect: true` on the six arms, ssl_collect / dataset_inventory
-targets, `report_script` template, REPORT_ITEMS, terminal `report` target +
-MANIFEST.json (`--check`), registry test, runbook + methodology entry. Gate
-diff must be additions only. Phase 3: the five analysis anchors as targets.
+JSON values; 4 min on the m6A shard headers). ST2-ST5, Fig 3b, Fig 5a read
+the parquets; 18/26 outputs byte-identical through the migration, the rest
+differ only in source-path fields and md footers.
+Phase 2 DONE 09-10 (uncommitted at write time): `analysis.collect: true` on
+the six manuscript arms; targets ssl_collect + dataset_inventory (group
+analysis, file-level inputs: 2115 and 44); group `report` = one target per
+figure / table (registry `scripts/utils/report_items.py`: script, inputs,
+outputs) + terminal `report` writing report/MANIFEST.json
+(`scripts/report_manifest.py`, `--check` for the checkout mtime hole);
+`tests/test_report_registry.py` (6) enforces the layer rule. Gate 26 -> 27:
+2909 -> 2927 targets, +18, 0 removed, 0 spec / state changes on pre-existing
+targets. `gwf run --dry-run report` = fig2, fig4, st1, st4, report. Not below
+`report` (no renderer reads them yet): collect_{finetune,m6a}_stable_joint,
+collect_m6a_grid_2_2, collect_m6a_frozen_full; submit by name.
+Phase 3 NEXT: the five analysis anchors (5mc_ipd_floor, m6a_ipd_floor,
+m6a_pilot_vs_floor, m6a_label_noise, 5mc_finetune_feature_drift) as targets
+with declared inputs; REPORT_ITEMS inputs switch to their outputs.
 
-## Workflow: gwf DAG (2909 targets), data/ssl/finetune/stable_joint/recipe_grid/analysis
+## Workflow: gwf DAG (2927 targets), data/ssl/finetune/stable_joint/recipe_grid/analysis/report
 
 - `workflow.py` = registry + wiring, `templates.py` = templates. Gate
   snapshots in `scratch/gwf_gate/`. `bash status.sh [group]`. Submit BY NAME,
@@ -100,17 +105,21 @@ Watch: enc 3e-5 at 100k / 8M from scratch.
 
 ## To do (next session)
 
-1. Commit phase 1 (git block handed over 09-09), then report-DAG phase 2
-   (additive edits; gate snapshot before and after) so the stable-arm landing
-   becomes `gwf run report` + the two eval figures + the log rows.
-2. Stable-arm analysis: `python -m scripts.grid_collect collect` on both
-   dirs, then the two eval scaffolds; fill the two [pending] log rows;
-   Fig 2 / Fig 4 decision (B/D).
-3. Week 1 of the calendar: captions + claims ledger against report/*/stats.json;
-   Results 1-3 and 6 drafted; Methods skeleton from analysis/report_v1.md.
+1. Commit phase 2 (git block handed over 09-10), then in one submission:
+   `gwf run report collect_finetune_stable_joint collect_m6a_stable_joint
+   collect_m6a_grid_2_2 collect_m6a_frozen_full`; commit report/MANIFEST.json
+   and the re-rendered md files (fig2 / fig4 / st1 / st4 should come back
+   byte-identical: they filter by experiment).
+2. Stable-arm analysis over the new curves parquets: the two eval scaffolds
+   (analysis/{5mc,m6a}_stable_joint_eval), fill the two [pending] log rows,
+   Fig 2 / Fig 4 decision (B/D); a stable-arm series in Fig 2 / Fig 4 is a
+   renderer edit + REPORT_ITEMS inputs + `gwf run report`.
+3. Report-DAG phase 3 (anchors), then week 1 of the calendar: captions +
+   claims ledger against report/*/stats.json; Results 1-3 and 6; Methods
+   skeleton from analysis/report_v1.md.
 
-Tests: .venv only; 2026-09-04: 327 passed, 12 skipped; 09-09 + 12 new
-(test_ssl_collect, test_dataset_inventory), test_pred_collect 3 passed.
+Tests: .venv only; 2026-09-04: 327 passed, 12 skipped; 09-09 + 12 (test_ssl_collect,
+test_dataset_inventory); 09-10 + 6 (test_report_registry); the five collector-side files: 49 passed.
 
 ## Established results
 
