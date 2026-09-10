@@ -1,4 +1,4 @@
-| | 5mC end-to-end (landed) | 5mC frozen readout | 5mC end-to-end (stable) | m6A end-to-end (landed) | m6A frozen readout | m6A end-to-end (stable) |
+| | 5mC end-to-end (early-stopped) | 5mC frozen readout | 5mC end-to-end (stable) | m6A end-to-end (early-stopped) | m6A frozen readout | m6A end-to-end (stable) |
 |---|---|---|---|---|---|---|
 | experiment | finetune_example | finetune_frozen_full | finetune_stable_joint | m6a_grid_2_2 | m6a_frozen_full | m6a_stable_joint |
 | gwf group | finetune | finetune | stable_joint | finetune | finetune | stable_joint |
@@ -25,4 +25,4 @@
 | walltime 1k / 5k / 10k / 100k / 8M | 02:00:00 / 02:00:00 / 02:00:00 / 02:00:00 / 12:00:00 | 02:00:00 / 02:00:00 / 02:00:00 / 02:00:00 / 12:00:00 | 02:00:00 / 02:00:00 / 02:00:00 / 04:00:00 / 12:00:00 * | 02:00:00 / 02:00:00 / 02:00:00 / 02:00:00 / 12:00:00 | 02:00:00 / 02:00:00 / 02:00:00 / 02:00:00 / 12:00:00 | 02:00:00 / 02:00:00 / 02:00:00 / 04:00:00 / 12:00:00 * |
 | analysis dumps | rep-0 val3 preds, fteval | rep-0 val3 preds, fteval | rep-0 val3 preds, fteval | natural_val3=True, replicate_preds=True | natural_val3=True, replicate_preds=True | natural_val3=True, replicate_preds=True |
 
-* differs from the landed end-to-end arm of the same benchmark. Sources: scripts/experiments/<experiment>/config.yaml; encoder parameter counts from data/02_analysis/ssl_runs.parquet; step budgets by the trainer's rule (scripts/finetune.py compute_step_budget).
+* differs from the early-stopped end-to-end arm of the same benchmark. Sources: scripts/experiments/<experiment>/config.yaml; encoder parameter counts from data/02_analysis/ssl_runs.parquet; step budgets by the trainer's rule (scripts/finetune.py compute_step_budget).

@@ -1,6 +1,6 @@
 """val2 AUROC trajectories at n = 5k for a handful of end-to-end recipes from
 the grid (SSL init, 600 steps, val2 200k rows) against the frozen SSL readout
-(finetune_frozen_full, rep 0, 200 steps, val2 1M rows) and the landed ladder
+(finetune_frozen_full, rep 0, 200 steps, val2 1M rows) and the early-stopped ladder
 recipe as run inside the grid. One panel per architecture.
 
   python analysis/5mc_recipe_grid_selection/plot_trajectories.py
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 ARCHS = ["d128_L4", "d256_L8", "d512_L8", "d768_L8"]
 RECIPES = {  # recipe -> label, drawn in this order
-    "h3em3_e3em4_w0.1_topall": "landed: head 3e-3, enc 3e-4, w0.1, all",
+    "h3em3_e3em4_w0.1_topall": "early-stopped: head 3e-3, enc 3e-4, w0.1, all",
     "h3em3_e3em5_w0.3_topall": "head 3e-3, enc 3e-5, w0.3, all",
     "h3em3_e1em4_w0.3_topall": "head 3e-3, enc 1e-4, w0.3, all",
     "h3em4_e3em5_w0.1_top1": "head 3e-4, enc 3e-5, w0.1, top 1 (passes gate)",

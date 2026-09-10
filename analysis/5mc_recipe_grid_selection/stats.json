@@ -37,7 +37,7 @@
       "ref_best": 0.7462474
     }
   ],
-  "landed_recipe": [
+  "early_stopped_recipe": [
     {
       "recipe": "h3em3_e3em4_w0.1_topall",
       "head_lr": 0.003,

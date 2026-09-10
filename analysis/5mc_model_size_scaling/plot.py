@@ -17,7 +17,7 @@ one rep stays a bare point (single run - the fteval `rep` column is absent
 entirely in pre-replicate CSVs, read as rep 0). No CIs at n <= 5.
 
 Series: random and ssl_58_best under the shared joint-FT recipe
-(finetune_example; early-stopped, the landed grid), plus both inits under
+(finetune_example; the early-stopped grid), plus both inits under
 the full-budget frozen readout (finetune_frozen_full, 2026-09-04: encoder
 frozen, head trained to the planned step budget with no early stop, same
 chunks and seeds per rep). ssl (frozen) is the recipe-robust measure of what

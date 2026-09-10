@@ -12,7 +12,7 @@ outside 0.35-0.65 (the old balanced-dump guard), AUPR and AUROC. No run-dir
 globbing here; a missing parquet is a hard stop.
 
 Series: random and ssl_58_best under the joint recipe (m6a_grid_2_2, the
-landed grid), plus both inits under the full-budget frozen readout
+early-stopped grid), plus both inits under the full-budget frozen readout
 (m6a_frozen_full, 2026-09-04) once its dumps have landed. Replicates
 (2026-09-04 retrofit): one dump per rep, so a cell with several reps draws
 the mean with min-max whiskers and faint per-rep points, exactly as the 5mC

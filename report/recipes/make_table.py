@@ -1,5 +1,5 @@
 """Supplementary Table 5: the fine-tune recipes, one column per arm, read from
-the experiment configs. Fields that differ from the landed end-to-end arm of the
+the experiment configs. Fields that differ from the early-stopped end-to-end arm of the
 same benchmark are marked with *. Step budgets are derived with the trainer's
 rule (batch = min(512, n); steps = min(max(max_epochs * ceil(n / batch),
 min_steps), max_steps)); trainable parameters combine the head size
@@ -18,13 +18,13 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
-ARMS = {  # column label -> (config, landed arm of the same benchmark)
-    "5mC end-to-end (landed)": ("finetune_example", None),
-    "5mC frozen readout": ("finetune_frozen_full", "5mC end-to-end (landed)"),
-    "5mC end-to-end (stable)": ("finetune_stable_joint", "5mC end-to-end (landed)"),
-    "m6A end-to-end (landed)": ("m6a_grid_2_2", None),
-    "m6A frozen readout": ("m6a_frozen_full", "m6A end-to-end (landed)"),
-    "m6A end-to-end (stable)": ("m6a_stable_joint", "m6A end-to-end (landed)"),
+ARMS = {  # column label -> (config, early-stopped arm of the same benchmark)
+    "5mC end-to-end (early-stopped)": ("finetune_example", None),
+    "5mC frozen readout": ("finetune_frozen_full", "5mC end-to-end (early-stopped)"),
+    "5mC end-to-end (stable)": ("finetune_stable_joint", "5mC end-to-end (early-stopped)"),
+    "m6A end-to-end (early-stopped)": ("m6a_grid_2_2", None),
+    "m6A frozen readout": ("m6a_frozen_full", "m6A end-to-end (early-stopped)"),
+    "m6A end-to-end (stable)": ("m6a_stable_joint", "m6A end-to-end (early-stopped)"),
 }
 ENCODER_PARAMS = {r["arch"]: int(r["params_encoder"])  # PE buffer excluded, at the selected checkpoint
                   for r in pl.read_parquet(ROOT / "data/02_analysis/ssl_runs.parquet").filter(pl.col("selected")).iter_rows(named=True)}
@@ -78,11 +78,11 @@ fields = list(next(iter(table.values())).keys())
 lines = ["| | " + " | ".join(ARMS) + " |", "|---|" + "---|" * len(ARMS)]
 for f in fields:
     cells = []
-    for label, (exp, landed) in ARMS.items():
+    for label, (exp, base) in ARMS.items():
         v = str(table[label][f])
-        cells.append(v + (" *" if landed and v != str(table[landed][f]) and f not in ("experiment", "gwf group") else ""))
+        cells.append(v + (" *" if base and v != str(table[base][f]) and f not in ("experiment", "gwf group") else ""))
     lines.append(f"| {f} | " + " | ".join(cells) + " |")
-lines += ["", "* differs from the landed end-to-end arm of the same benchmark. Sources: scripts/experiments/<experiment>/config.yaml; "
+lines += ["", "* differs from the early-stopped end-to-end arm of the same benchmark. Sources: scripts/experiments/<experiment>/config.yaml; "
           "encoder parameter counts from data/02_analysis/ssl_runs.parquet; step budgets by the trainer's rule (scripts/finetune.py compute_step_budget)."]
 (OUT / "st5_recipes.md").write_text("\n".join(lines) + "\n")
 pl.DataFrame([{"arm": label, "field": f, "value": str(table[label][f])} for label in ARMS for f in fields]).write_csv(OUT / "st5_recipes.csv")

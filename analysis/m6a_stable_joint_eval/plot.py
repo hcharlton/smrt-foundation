@@ -1,5 +1,5 @@
 """Initial look at the stable end-to-end arm (m6a_stable_joint) on m6A against
-the landed arms, before anything enters report/. Natural-prevalence val3 AUPR
+the early-stopped arms, before anything enters report/. Natural-prevalence val3 AUPR
 from data/02_analysis/pred_metrics.parquet (rerun pred_collect after the dumps
 land). (a) AUPR vs labelled windows per architecture with the IPD floor and
 the fibertools reference CNN; (b) paired SSL-minus-random lift per arm. A
@@ -19,13 +19,13 @@ OUT = Path(__file__).resolve().parent
 PRED = ROOT / "data/02_analysis/pred_metrics.parquet"
 FLOOR = json.loads((ROOT / "analysis/m6a_ipd_floor/stats.json").read_text())["floor"]["aupr"]
 REFERENCE = json.loads((ROOT / "analysis/m6a_pilot_vs_floor/stats.json").read_text())["reference_cnn"]["aupr"]
-ARMS = {"m6a_stable_joint": "stable end-to-end", "m6a_grid_2_2": "landed end-to-end", "m6a_frozen_full": "frozen"}
+ARMS = {"m6a_stable_joint": "stable end-to-end", "m6a_grid_2_2": "early-stopped end-to-end", "m6a_frozen_full": "frozen"}
 SERIES = {("stable end-to-end", "ssl_58_best"): "stable SSL fine-tuned", ("stable end-to-end", "random"): "stable from scratch",
-          ("landed end-to-end", "ssl_58_best"): "landed SSL fine-tuned", ("landed end-to-end", "random"): "landed from scratch",
+          ("early-stopped end-to-end", "ssl_58_best"): "early-stopped SSL fine-tuned", ("early-stopped end-to-end", "random"): "early-stopped from scratch",
           ("frozen", "ssl_58_best"): "frozen SSL"}
-COLORS = {"stable SSL fine-tuned": "#2a78d6", "stable from scratch": "#104281", "landed SSL fine-tuned": "#e34948",
-          "landed from scratch": "#4a3aa7", "frozen SSL": "#eb6834"}
-ARM_COLORS = {"stable end-to-end": "#2a78d6", "landed end-to-end": "#e34948", "frozen": "#eb6834"}
+COLORS = {"stable SSL fine-tuned": "#2a78d6", "stable from scratch": "#104281", "early-stopped SSL fine-tuned": "#e34948",
+          "early-stopped from scratch": "#4a3aa7", "frozen SSL": "#eb6834"}
+ARM_COLORS = {"stable end-to-end": "#2a78d6", "early-stopped end-to-end": "#e34948", "frozen": "#eb6834"}
 ARCHS = ["d128_L4", "d256_L8", "d512_L8", "d768_L8"]
 LADDER = [1000, 5000, 10000, 100000, 8000000]
 

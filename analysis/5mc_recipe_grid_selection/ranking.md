@@ -43,7 +43,7 @@
 | h1em3_e1em4_w0.3_topall | 1 | 1 | 4 | 0.7283 | 0.6726 | 0.0556 | 0.0141 | 0.0071 | 0.0312 | 0.4145 |
 | h1em4_e1em3_w0.3_topall | 0 | 0 | 3 | 0.7277 | 0.6766 | 0.0511 | 0.0136 | 0.0103 | 0.0389 | 0.5789 |
 
-## The landed ladder recipe inside the grid
+## The early-stopped ladder recipe inside the grid
 
 | recipe | archs_pass_prereg | archs_pass_amp | archs_above_frozen | mean_level | mean_rnd_level | mean_lift_sel | mean_vs_frozen | mean_amp | worst_drop | mean_flips |
 |---|---|---|---|---|---|---|---|---|---|---|

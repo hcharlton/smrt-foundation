@@ -1,10 +1,10 @@
 """Initial look at the stable end-to-end arm (finetune_stable_joint) on 5mC
-against the landed arms, before anything enters report/.
+against the early-stopped arms, before anything enters report/.
 
 (a) val3 AUROC vs labelled windows per architecture: stable SSL fine-tuned,
-    stable from scratch, landed SSL fine-tuned (early-stopped), landed from
+    stable from scratch, early-stopped SSL fine-tuned, early-stopped from
     scratch, frozen SSL. Mean over reps, min-max whiskers, IPD floor rule.
-(b) Paired SSL-minus-random lift per arm (stable vs landed vs frozen).
+(b) Paired SSL-minus-random lift per arm (stable vs early-stopped vs frozen).
 (c) Trajectory amplitude of the SSL-init runs per arm at 1k / 5k / 10k, from
     the per-run parquets written by scripts/grid_collect.py
     (`python -m scripts.grid_collect collect --exp_dir scripts/experiments/<exp>
@@ -27,19 +27,19 @@ METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
 FLOOR = json.loads((ROOT / "analysis/5mc_ipd_floor/stats.json").read_text())["floor"]["auroc"]
 ARMS = {  # experiment -> arm label
     "finetune_stable_joint": "stable end-to-end",
-    "finetune_example": "landed end-to-end",
+    "finetune_example": "early-stopped end-to-end",
     "finetune_frozen_full": "frozen",
 }
 SERIES = {  # (arm, init) -> series label
     ("stable end-to-end", "ssl_58_best"): "stable SSL fine-tuned",
     ("stable end-to-end", "random"): "stable from scratch",
-    ("landed end-to-end", "ssl_58_best"): "landed SSL fine-tuned",
-    ("landed end-to-end", "random"): "landed from scratch",
+    ("early-stopped end-to-end", "ssl_58_best"): "early-stopped SSL fine-tuned",
+    ("early-stopped end-to-end", "random"): "early-stopped from scratch",
     ("frozen", "ssl_58_best"): "frozen SSL",
 }
-COLORS = {"stable SSL fine-tuned": "#2a78d6", "stable from scratch": "#104281", "landed SSL fine-tuned": "#e34948",
-          "landed from scratch": "#4a3aa7", "frozen SSL": "#eb6834"}
-ARM_COLORS = {"stable end-to-end": "#2a78d6", "landed end-to-end": "#e34948", "frozen": "#eb6834"}
+COLORS = {"stable SSL fine-tuned": "#2a78d6", "stable from scratch": "#104281", "early-stopped SSL fine-tuned": "#e34948",
+          "early-stopped from scratch": "#4a3aa7", "frozen SSL": "#eb6834"}
+ARM_COLORS = {"stable end-to-end": "#2a78d6", "early-stopped end-to-end": "#e34948", "frozen": "#eb6834"}
 ARCHS = ["d128_L4", "d256_L8", "d512_L8", "d768_L8"]
 LADDER = [1000, 5000, 10000, 100000, 8000000]
 

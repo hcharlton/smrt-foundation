@@ -118,7 +118,7 @@ md = [
     "", fmt(amp_pass) if amp_pass.height else "(none)",
     "", f"## Stable AND above the frozen SSL level in all 4 archs: {competitive.height} recipes", "", fmt(competitive) if competitive.height else "(none)",
     "", "## Highest SSL-init level regardless of stability", "", fmt(by_level),
-    "", "## The landed ladder recipe inside the grid", "", fmt(landed, 1),
+    "", "## The early-stopped ladder recipe inside the grid", "", fmt(landed, 1),
     "", "## Axis marginals (SSL-init runs, means over the other axes; top_blocks 99 = all)", "",
 ]
 for axis, rows in marginals.items():
@@ -128,7 +128,7 @@ for axis, rows in marginals.items():
 (OUT / "ranking.md").write_text("\n".join(md))
 (OUT / "stats.json").write_text(json.dumps({
     "sources": {"grid": str(GRID.relative_to(ROOT)), "frozen_reference": str(FROZEN.relative_to(ROOT))},
-    "reference": ref_ssl.sort("arch").to_dicts(), "landed_recipe": landed.to_dicts(),
+    "reference": ref_ssl.sort("arch").to_dicts(), "early_stopped_recipe": landed.to_dicts(),
     "n_pass_preregistered": prereg.height, "n_pass_amplitude": amp_pass.height, "n_competitive": competitive.height,
     "top_preregistered": prereg.head(TOP_N).to_dicts(), "top_amplitude": amp_pass.head(TOP_N).to_dicts(),
     "competitive": competitive.to_dicts(), "top_by_level": by_level.head(TOP_N).to_dicts(), "marginals": marginals}, indent=2))
@@ -153,7 +153,7 @@ def panel(arch, first):
 
 chart = (alt.hconcat(*[panel(a, i == 0) for i, a in enumerate(ARCHS)], spacing=8)
          .properties(title=alt.TitleParams("End-to-end recipes at n = 5k: stability vs level. Dashed orange = frozen SSL level, "
-                                           "dashed grey = frozen SSL amplitude, diamond = the landed ladder recipe", fontSize=11, fontWeight="normal"))
+                                           "dashed grey = frozen SSL amplitude, diamond = the early-stopped ladder recipe", fontSize=11, fontWeight="normal"))
          .configure_axis(labelFontSize=10, titleFontSize=11, gridColor="#ececec").configure_view(strokeWidth=0))
 chart.save(str(OUT / "recipe_grid_5k.svg")); chart.save(str(OUT / "recipe_grid_5k.png"), ppi=200)
 print("\n".join(md[:40]))
