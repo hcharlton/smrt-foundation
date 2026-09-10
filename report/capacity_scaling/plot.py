@@ -1,8 +1,9 @@
 """Manuscript Fig 3: the lift grows with model capacity when labels are scarce.
 
 (a) Held-out val3 AUROC vs model width at n = 1k and n = 5k labelled windows,
-    for frozen SSL, frozen random and from scratch (same series and endpoints
-    as Fig 2). Mean over replicates, whiskers = min-max, dashed rule = IPD floor.
+    for frozen SSL, SSL fine-tuned and from scratch (the Fig 2 series: every
+    arm full budget, no early stop; from scratch = the stable recipe's random
+    init). Mean over replicates, whiskers = min-max, dashed rule = IPD floor.
 (b) Quality of the pretrained representation itself: val1 AUROC of a linear
     probe (Linear(d, 1) on the centre latent, 500k balanced training windows)
     at the checkpoint selected for every downstream run (argmax of probe top-1
@@ -30,12 +31,12 @@ FLOOR = json.loads((ROOT / "analysis/5mc_ipd_floor/stats.json").read_text())["fl
 SSL_RUNS = ROOT / "data/02_analysis/ssl_runs.parquet"
 SSL_CURVES = ROOT / "data/02_analysis/ssl_probe_curves.parquet"
 PROBE_ARCHS = ["d128_L4", "d256_L8", "d512_L8", "d768_L8", "d1024_L8"]  # d1024 = base run + continuation
-SERIES = {  # (experiment, init_name) -> series label
+SERIES = {  # (experiment, init_name) -> series label; as Fig 2
     ("finetune_frozen_full", "ssl_58_best"): "frozen SSL",
-    ("finetune_frozen_full", "random"): "frozen random",
-    ("finetune_example", "random"): "from scratch",
+    ("finetune_stable_joint", "ssl_58_best"): "SSL fine-tuned",
+    ("finetune_stable_joint", "random"): "from scratch",
 }
-COLORS = {"frozen SSL": "#eb6834", "frozen random": "#8a8984", "from scratch": "#4a3aa7"}
+COLORS = {"frozen SSL": "#eb6834", "SSL fine-tuned": "#2a78d6", "from scratch": "#4a3aa7"}
 PROBE_COLORS = {"pretrained": "#eb6834", "random init": "#8a8984"}
 SIZES = (1000, 5000)
 

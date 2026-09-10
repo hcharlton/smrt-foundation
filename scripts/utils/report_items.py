@@ -41,13 +41,14 @@ REPORT_ITEMS = {
                     'report/m6a_label_efficiency/fig4_m6a_label_efficiency.png',
                     'report/m6a_label_efficiency/stats.json'],
     },
-    'fig5_readout_stability': {
-        'script': 'report/readout_stability/plot.py',
+    's3_readout_stability': {  # supplement: report/supplement/<folder>/, same rules as report/
+        'script': 'report/supplement/readout_stability/plot.py',
         'inputs': [f'{A}/finetune_frozen_full_curves.parquet', f'{A}/finetune_example_curves.parquet',
+                   f'{A}/finetune_stable_joint_curves.parquet',
                    'analysis/5mc_finetune_feature_drift/stats.json', f'{A}/ft_metrics.parquet'],
-        'outputs': ['report/readout_stability/fig5_readout_stability.svg',
-                    'report/readout_stability/fig5_readout_stability.png',
-                    'report/readout_stability/stats.json'],
+        'outputs': ['report/supplement/readout_stability/s3_readout_stability.svg',
+                    'report/supplement/readout_stability/s3_readout_stability.png',
+                    'report/supplement/readout_stability/stats.json'],
     },
     'st1_endpoints': {
         'script': 'report/endpoints/make_tables.py',

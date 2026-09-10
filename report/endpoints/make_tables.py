@@ -1,13 +1,16 @@
-"""Supplementary Table 1: every cell of both benchmarks, both arms.
+"""Supplementary Table 1: every cell of both benchmarks, all three arms.
 
 One row per (benchmark, arm, architecture, train size): mean and sd of the
 val3 endpoint per init, the paired SSL-minus-random lift (both inits share the
-label chunk and seed within a replicate), and the sign count. 5mC rows use the
-val3 AUROC from data/02_analysis/ft_metrics.parquet; m6A rows use the
-natural-prevalence val3 AUPR from data/02_analysis/pred_metrics.parquet and are
-omitted with a note until that parquet exists (the balanced fteval metric is
-never used for m6A). A second block pairs frozen SSL against from scratch on
-5mC. Writes st1_endpoints.csv and st1_endpoints.md beside this script.
+label chunk and seed within a replicate), and the sign count. Arms: frozen
+readout, end-to-end (stable) and end-to-end (early-stopped); the stable arm's
+within-arm block is Fig 2 / Fig 4 panel c. 5mC rows use the val3 AUROC from
+data/02_analysis/ft_metrics.parquet; m6A rows use the natural-prevalence val3
+AUPR from data/02_analysis/pred_metrics.parquet and are omitted with a note
+until that parquet exists (the balanced fteval metric is never used for m6A).
+A cross-arm block pairs frozen SSL against the stable arm's from scratch on
+both benchmarks (Fig 2 / Fig 4 panel b). Writes st1_endpoints.csv and
+st1_endpoints.md beside this script.
 
   python report/endpoints/make_tables.py
 """
@@ -22,10 +25,13 @@ FT_METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
 PRED_METRICS = ROOT / "data/02_analysis/pred_metrics.parquet"
 ARMS = {  # experiment -> (benchmark, arm)
     "finetune_frozen_full": ("5mC", "frozen readout"),
-    "finetune_example": ("5mC", "end-to-end"),
+    "finetune_stable_joint": ("5mC", "end-to-end (stable)"),
+    "finetune_example": ("5mC", "end-to-end (early-stopped)"),
     "m6a_frozen_full": ("m6A", "frozen readout"),
-    "m6a_grid_2_2": ("m6A", "end-to-end"),
+    "m6a_stable_joint": ("m6A", "end-to-end (stable)"),
+    "m6a_grid_2_2": ("m6A", "end-to-end (early-stopped)"),
 }
+FROM_SCRATCH_ARM = "end-to-end (stable)"  # the from-scratch baseline of Fig 2 / Fig 4
 ARCH_ORDER = ["d128_L4", "d256_L8", "d512_L8", "d768_L8"]
 
 arms = pl.DataFrame([{"experiment": e, "benchmark": b, "arm": a} for e, (b, a) in ARMS.items()])
@@ -54,12 +60,11 @@ def summarise(df, a, b, keys):
 
 keys = ["benchmark", "arm", "metric", "arch", "size"]
 within = summarise(runs.with_columns(pl.col("init_name").alias("series")), "ssl_58_best", "random", keys)
-cross = summarise(
-    runs.filter((pl.col("benchmark") == "5mC") & (
-        ((pl.col("arm") == "frozen readout") & (pl.col("init_name") == "ssl_58_best"))
-        | ((pl.col("arm") == "end-to-end") & (pl.col("init_name") == "random"))))
+cross = summarise(  # both benchmarks: frozen SSL against the stable arm's random init, paired on chunk + seed
+    runs.filter(((pl.col("arm") == "frozen readout") & (pl.col("init_name") == "ssl_58_best"))
+                | ((pl.col("arm") == FROM_SCRATCH_ARM) & (pl.col("init_name") == "random")))
     .with_columns(pl.when(pl.col("arm") == "frozen readout").then(pl.lit("frozen SSL")).otherwise(pl.lit("from scratch")).alias("series"),
-                  pl.lit("frozen SSL vs from scratch").alias("arm")),
+                  pl.lit("frozen SSL vs from scratch (stable)").alias("arm")),
     "frozen SSL", "from scratch", keys)
 table = (pl.concat([within, cross])
          .with_columns(pl.col("arch").replace_strict({a: i for i, a in enumerate(ARCH_ORDER)}, return_dtype=pl.Int64).alias("arch_rank"))

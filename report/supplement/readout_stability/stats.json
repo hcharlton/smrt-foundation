@@ -2,33 +2,58 @@
   "a": {
     "source": {
       "finetune_frozen_full": "data/02_analysis/finetune_frozen_full_curves.parquet",
-      "finetune_example": "data/02_analysis/finetune_example_curves.parquet"
+      "finetune_example": "data/02_analysis/finetune_example_curves.parquet",
+      "finetune_stable_joint": "data/02_analysis/finetune_stable_joint_curves.parquet"
     },
     "rows": "val2 AUROC at every eval point, all replicates at n = 1000",
     "runs": [
       {
-        "series": "SSL fine-tuned",
+        "series": "SSL fine-tuned (early-stopped)",
         "arch": "d128_L4",
         "reps": 5,
         "last_step": 20
       },
       {
-        "series": "SSL fine-tuned",
+        "series": "SSL fine-tuned (early-stopped)",
         "arch": "d768_L8",
         "reps": 5,
         "last_step": 12
       },
       {
-        "series": "from scratch",
+        "series": "SSL fine-tuned (stable)",
+        "arch": "d128_L4",
+        "reps": 5,
+        "last_step": 120
+      },
+      {
+        "series": "SSL fine-tuned (stable)",
+        "arch": "d768_L8",
+        "reps": 5,
+        "last_step": 120
+      },
+      {
+        "series": "from scratch (early-stopped)",
         "arch": "d128_L4",
         "reps": 5,
         "last_step": 22
       },
       {
-        "series": "from scratch",
+        "series": "from scratch (early-stopped)",
         "arch": "d768_L8",
         "reps": 5,
         "last_step": 36
+      },
+      {
+        "series": "from scratch (stable)",
+        "arch": "d128_L4",
+        "reps": 5,
+        "last_step": 120
+      },
+      {
+        "series": "from scratch (stable)",
+        "arch": "d768_L8",
+        "reps": 5,
+        "last_step": 120
       },
       {
         "series": "frozen SSL",
@@ -58,6 +83,7 @@
   },
   "b": {
     "source": "analysis/5mc_finetune_feature_drift/stats.json",
+    "checkpoints": "finetune_example (early-stopped recipe)",
     "rows": [
       {
         "arch": "d128_L4",
@@ -129,7 +155,7 @@
     "source": "data/02_analysis/ft_metrics.parquet",
     "rows": [
       {
-        "series": "SSL fine-tuned",
+        "series": "SSL fine-tuned (early-stopped)",
         "size": 1000,
         "mean": 0.025447489684088512,
         "lo": 0.017775459936977548,
@@ -137,7 +163,7 @@
         "n": "1k"
       },
       {
-        "series": "SSL fine-tuned",
+        "series": "SSL fine-tuned (early-stopped)",
         "size": 5000,
         "mean": 0.027685971157053995,
         "lo": 0.017318274543084915,
@@ -145,11 +171,35 @@
         "n": "5k"
       },
       {
-        "series": "SSL fine-tuned",
+        "series": "SSL fine-tuned (early-stopped)",
         "size": 10000,
         "mean": 0.038158803552700404,
         "lo": 0.01575395784764991,
         "hi": 0.09124754039715735,
+        "n": "10k"
+      },
+      {
+        "series": "SSL fine-tuned (stable)",
+        "size": 1000,
+        "mean": 0.020080942081165922,
+        "lo": 0.013644945983345385,
+        "hi": 0.026512250088225633,
+        "n": "1k"
+      },
+      {
+        "series": "SSL fine-tuned (stable)",
+        "size": 5000,
+        "mean": 0.016798114496805638,
+        "lo": 0.010733720743071648,
+        "hi": 0.026680506547837355,
+        "n": "5k"
+      },
+      {
+        "series": "SSL fine-tuned (stable)",
+        "size": 10000,
+        "mean": 0.01654794765557534,
+        "lo": 0.01225852166436474,
+        "hi": 0.02156181394358121,
         "n": "10k"
       },
       {

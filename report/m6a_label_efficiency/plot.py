@@ -1,21 +1,26 @@
-"""Manuscript Fig 4: m6A label efficiency of the frozen readout (twin of Fig 2).
+"""Manuscript Fig 4: m6A label efficiency under both readouts (twin of Fig 2).
 
 (a) AUPR at natural prevalence (12.9%) on the full val3 split vs number of
-    labelled training windows, one panel per architecture. Series as in Fig 2:
-    frozen SSL, frozen random, from scratch. Mean over replicates, whiskers =
-    min-max. Dashed grey rule = no-model IPD floor (rank by the centre-T IPD
-    codec), dashed dark rule = the fibertools reference CNN scored on the same
-    rows.
-(b) Paired lift frozen SSL minus frozen random.
-(c) Paired lift frozen SSL minus from scratch.
+    labelled training windows, one panel per architecture. Series as in Fig 2,
+    all full-budget arms with no early stopping: frozen SSL (m6a_frozen_full),
+    SSL fine-tuned (m6a_stable_joint, ssl init) and from scratch
+    (m6a_stable_joint, random init). Mean over replicates, whiskers = min-max.
+    Dashed grey rule = no-model IPD floor (rank by the centre-T IPD codec),
+    dashed dark rule = the fibertools reference CNN scored on the same rows.
+(b) Paired lift frozen SSL minus from scratch.
+(c) Paired lift SSL fine-tuned minus from scratch.
+    The early-stopped grid (m6a_grid_2_2) is not drawn; the frozen random
+    control is a supplement figure.
 
 The m6A endpoint is never the balanced fteval metric: every number here comes
 from the natural-prevalence prediction dumps collected by scripts/pred_collect.py
-into data/02_analysis/pred_metrics.parquet (one row per dump). If the frozen
-series is missing the parquet has not been rebuilt since the frozen dumps
-landed. stats.json carries the label-efficiency estimate (n at which each
-baseline reaches the frozen-SSL level at n = 1k, log-linear between rungs);
-not drawn, quote it with its bracketing rungs. Outputs land beside this script.
+into data/02_analysis/pred_metrics.parquet (one row per dump). If a series is
+missing the parquet has not been rebuilt since its dumps landed. stats.json
+carries the label-efficiency estimate (n at which from scratch reaches each
+SSL series' level at n = 1k, log-linear between rungs); not drawn, quote it
+with its bracketing rungs. The 1k budget (120 steps) under-trains the
+from-scratch side on m6A (log row 2026-09-08, filled 09-10). Outputs land
+beside this script.
 
   python report/m6a_label_efficiency/plot.py
 """
@@ -33,12 +38,12 @@ OUT = Path(__file__).resolve().parent
 PRED_METRICS = ROOT / "data/02_analysis/pred_metrics.parquet"
 FLOOR = json.loads((ROOT / "analysis/m6a_ipd_floor/stats.json").read_text())["floor"]["aupr"]
 REFERENCE = json.loads((ROOT / "analysis/m6a_pilot_vs_floor/stats.json").read_text())["reference_cnn"]["aupr"]
-SERIES = {  # (experiment, init_name) -> series label
+SERIES = {  # (experiment, init_name) -> series label; every arm full budget, no early stop
     ("m6a_frozen_full", "ssl_58_best"): "frozen SSL",
-    ("m6a_frozen_full", "random"): "frozen random",
-    ("m6a_grid_2_2", "random"): "from scratch",
+    ("m6a_stable_joint", "ssl_58_best"): "SSL fine-tuned",
+    ("m6a_stable_joint", "random"): "from scratch",
 }
-COLORS = {"frozen SSL": "#eb6834", "frozen random": "#8a8984", "from scratch": "#4a3aa7"}
+COLORS = {"frozen SSL": "#eb6834", "SSL fine-tuned": "#2a78d6", "from scratch": "#4a3aa7"}
 ARCHS = {"d128_L4": "#b7d3f6", "d256_L8": "#6da7ec", "d512_L8": "#2a78d6", "d768_L8": "#104281"}
 ARCH_LABEL = {"d128_L4": "d128 (1.2M)", "d256_L8": "d256 (8.0M)",
               "d512_L8": "d512 (32M)", "d768_L8": "d768 (72M)"}
@@ -106,27 +111,25 @@ def labels_needed(target, curve):
 
 multipliers = []
 for arch in ARCHS:
-    ref = level.filter((pl.col("series") == "frozen SSL") & (pl.col("arch") == arch) & (pl.col("size") == REFERENCE_N))
-    if ref.is_empty():
-        continue
-    target = ref["mean"][0]
-    for baseline in ("from scratch", "frozen random"):
-        curve = (level.filter((pl.col("series") == baseline) & (pl.col("arch") == arch))
-                 .sort("size").select("size", "mean").rows())
-        if not curve:
+    curve = (level.filter((pl.col("series") == "from scratch") & (pl.col("arch") == arch))
+             .sort("size").select("size", "mean").rows())
+    for target_series in ("frozen SSL", "SSL fine-tuned"):
+        ref = level.filter((pl.col("series") == target_series) & (pl.col("arch") == arch) & (pl.col("size") == REFERENCE_N))
+        if ref.is_empty() or not curve:
             continue
+        target = ref["mean"][0]
         n_star, censored = labels_needed(target, curve)
-        multipliers.append({"arch": arch, "baseline": baseline, "target_aupr": target,
+        multipliers.append({"arch": arch, "series": target_series, "baseline": "from scratch", "target_aupr": target,
                             "labels_needed": n_star, "multiplier": n_star / REFERENCE_N, "censored": censored})
 mult = pl.DataFrame(multipliers) if multipliers else pl.DataFrame(
-    schema={"arch": pl.Utf8, "baseline": pl.Utf8, "target_aupr": pl.Float64,
+    schema={"arch": pl.Utf8, "series": pl.Utf8, "baseline": pl.Utf8, "target_aupr": pl.Float64,
             "labels_needed": pl.Float64, "multiplier": pl.Float64, "censored": pl.Utf8})
 
-lift_random_rep, lift_random = paired_lift("frozen SSL", "frozen random")
-lift_scratch_rep, lift_scratch = paired_lift("frozen SSL", "from scratch")
+lift_frozen_rep, lift_frozen = paired_lift("frozen SSL", "from scratch")
+lift_ft_rep, lift_ft = paired_lift("SSL fine-tuned", "from scratch")
 
 print(level.filter(pl.col("size") == REFERENCE_N).pivot(on="series", index="arch", values="mean"))
-print(mult.filter(pl.col("baseline") == "from scratch").select("arch", "multiplier", "censored"))
+print(mult.select("arch", "series", "multiplier", "censored"))
 
 # ---------------------------------------------------------------- panels
 x_n = alt.X("size:Q").scale(type="log").axis(values=LADDER, format="~s").title("labelled windows")
@@ -168,9 +171,9 @@ def lift_panel(agg, y_title):
 top = alt.hconcat(*[level_panel(a, i == 0) for i, a in enumerate(ARCHS)], spacing=6).properties(
     title=alt.TitleParams("a", anchor="start", fontWeight="bold", fontSize=13))
 bottom = alt.hconcat(
-    lift_panel(lift_random, "frozen SSL minus frozen random (val3 AUPR)").properties(
+    lift_panel(lift_frozen, "frozen SSL minus from scratch (val3 AUPR)").properties(
         title=alt.TitleParams("b", anchor="start", fontWeight="bold", fontSize=13)),
-    lift_panel(lift_scratch, "frozen SSL minus from scratch (val3 AUPR)").properties(
+    lift_panel(lift_ft, "SSL fine-tuned minus from scratch (val3 AUPR)").properties(
         title=alt.TitleParams("c", anchor="start", fontWeight="bold", fontSize=13)),
     spacing=40)
 chart = (
@@ -189,11 +192,13 @@ stats = {
     "series": {f"{e}/{i}": s for (e, i), s in SERIES.items()},
     "anchors": {"ipd_floor_aupr": FLOOR, "reference_cnn_aupr": REFERENCE},
     "levels": level.to_dicts(),
-    "lift_frozen_ssl_minus_frozen_random": lift_random.to_dicts(),
-    "lift_frozen_ssl_minus_from_scratch": lift_scratch.to_dicts(),
-    "per_rep_lifts": {"frozen_random": lift_random_rep.to_dicts(), "from_scratch": lift_scratch_rep.to_dicts()},
-    "label_efficiency": {"reference_n": REFERENCE_N,
-                         "rule": "log-linear interpolation of the baseline mean curve between adjacent rungs",
+    "lift_frozen_ssl_minus_from_scratch": lift_frozen.to_dicts(),
+    "lift_ssl_finetuned_minus_from_scratch": lift_ft.to_dicts(),
+    "per_rep_lifts": {"frozen_ssl_minus_from_scratch": lift_frozen_rep.to_dicts(),
+                      "ssl_finetuned_minus_from_scratch": lift_ft_rep.to_dicts()},
+    "label_efficiency": {"reference_n": REFERENCE_N, "baseline": "from scratch",
+                         "rule": "log-linear interpolation of the from-scratch mean curve between adjacent rungs",
+                         "caveat": "from-scratch recipe selected for the SSL init (encoder LR 3e-5); under-trains a random encoder at 100k by about 0.02",
                          "rows": multipliers},
 }
 (OUT / "stats.json").write_text(json.dumps(stats, indent=2))

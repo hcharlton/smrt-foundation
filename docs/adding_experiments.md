@@ -260,7 +260,7 @@ pre-rename history). CpG diagnostics: `analysis/5mc_model_size_scaling/`
 `pred_*` parquet dumps); `analysis/5mc_auroc_scaling/` is superseded (best-val2
 oracle endpoint). Manuscript figures: `report/5mc_label_efficiency/`,
 `report/capacity_scaling/`, `report/m6a_label_efficiency/`,
-`report/readout_stability/`, `report/endpoints/`; tables ST3-ST5 in `report/datasets/`, `report/evaluation_contract/`, `report/recipes/`. Table outputs carry their manuscript number as a filename prefix (`st1_endpoints.csv`), figures theirs (`fig2_...png`); folders stay descriptive.
+`report/endpoints/`; tables ST3-ST5 in `report/datasets/`, `report/evaluation_contract/`, `report/recipes/`. Supplement figures live one level down in `report/supplement/<folder>/` under the same rules (declared inputs, outputs beside the script, registered in `scripts/utils/report_items.py`); the first is `report/supplement/readout_stability/` (S3, the former Fig 5, moved 2026-09-10). Table outputs carry their manuscript number as a filename prefix (`st1_endpoints.csv`), figures theirs (`fig2_...png`, `s3_...png`); folders stay descriptive.
 
 ## Report
 
