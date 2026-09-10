@@ -12,7 +12,7 @@ and scoped with groups rather than split across files:
     gwf status -g data | ssl | finetune | recipe_grid | analysis | report
     gwf run -g <group>                  # submit one group
     gwf run <target> [<target> ...]     # submit specific targets
-    gwf run report                      # rebuild every stale manuscript figure / table + MANIFEST.json
+    gwf run report collect_all          # manuscript figures / tables + MANIFEST.json; every collected parquet + INDEX.md
 
 To add a dataset, add an entry to CONFIG['datasets']. To add an experiment, append
 its config path to FINETUNE_EXPERIMENTS or SSL_EXPERIMENTS. To add a manuscript
@@ -662,6 +662,11 @@ def register_analysis(config_path):
 # target was submitted: the runs went in, the collector was rejected.
 MAX_SLURM_DEPS = 1000
 
+# Every collector's final parquet, as (target name, path): the inputs of
+# `collect_all` (REPORT section). Appended where each collector is registered,
+# so a new collector joins the umbrella and INDEX.md with no edit there.
+COLLECTED_PARQUETS = []
+
 
 def register_collect(exp_name, exp_dir, combo_files, config):
     """`collect_<exp>`: the experiment's results.csv files -> runs/curves
@@ -674,6 +679,7 @@ def register_collect(exp_name, exp_dir, combo_files, config):
     out_runs = templates.abs_path(f'data/02_analysis/{exp_name}_runs.parquet')
     out_curves = templates.abs_path(f'data/02_analysis/{exp_name}_curves.parquet')
     result_csvs = [f for f in combo_files if f.endswith('results.csv')]
+    COLLECTED_PARQUETS.extend([(f'collect_{exp_name}', out_runs), (f'collect_{exp_name}', out_curves)])
     if len(result_csvs) <= MAX_SLURM_DEPS:
         gwf.target_from_template(
             name=f'collect_{exp_name}',
@@ -774,6 +780,7 @@ gwf.target_from_template(
         group='analysis',
     ),
 )
+COLLECTED_PARQUETS.append(('pred_collect', templates.abs_path('data/02_analysis/pred_metrics.parquet')))
 
 # The analysis interface: every experiment's fteval CSV joined into one parquet
 # (one row per experiment x init x arch x size x rep). Registry-driven off
@@ -786,6 +793,7 @@ gwf.target_from_template(
         group='analysis',
     ),
 )
+COLLECTED_PARQUETS.append(('ft_collect', templates.abs_path('data/02_analysis/ft_metrics.parquet')))
 
 for _cfg in SSL_EXPERIMENTS:
     register_ssl(templates.abs_path(_cfg))
@@ -864,6 +872,8 @@ gwf.target_from_template(
         group='analysis',
     ),
 )
+COLLECTED_PARQUETS.extend(('ssl_collect', templates.abs_path(f'data/02_analysis/{n}.parquet'))
+                          for n in ('ssl_runs', 'ssl_probe_curves', 'ssl_attempts'))
 
 gwf.target_from_template(
     name='dataset_inventory',
@@ -875,6 +885,19 @@ gwf.target_from_template(
         partitions=[(n, templates.abs_path(p)) for n, p in DATASET_INVENTORY['partitions']],
         inputs=_inventory_inputs(DATASET_INVENTORY),
         out_parquet=templates.abs_path('data/02_analysis/datasets.parquet'),
+        group='analysis',
+    ),
+)
+COLLECTED_PARQUETS.append(('dataset_inventory', templates.abs_path('data/02_analysis/datasets.parquet')))
+
+# The analysis interface's own terminal target: every collector's parquet is
+# an input, INDEX.md beside them is the output. `gwf run report collect_all`
+# is the standing pair: the manuscript, and everything by-hand analysis reads.
+gwf.target_from_template(
+    name='collect_all',
+    template=templates.collect_index(
+        parquets=COLLECTED_PARQUETS,
+        out_md=templates.abs_path('data/02_analysis/INDEX.md'),
         group='analysis',
     ),
 )

@@ -512,3 +512,13 @@ Last run: 2026-08-27, 32 passed in 8s on GenomeDK (CPU, `.venv`).
 | `test_layer_rule` | No renderer mentions results.csv, checkpoints, dumps, probe histories, slurm logs or globs, imports the repo, or reads another renderer's output |
 | `test_manifest_build_and_check` | Manifest hashes and sizes; `check` passes on a match and names the item for a changed input, a re-rendered output, a missing output, and registry / manifest mismatches |
 
+### `test_collect_index.py`
+
+`scripts/collect_index.py` (the `collect_all` target's INDEX.md over the collected parquets, 2026-09-10). Synthetic parquets in `tmp_path`; 3 tests.
+
+| Test | Verifies |
+|------|----------|
+| `test_purpose_patterns` | Fixed names and the `<exp>_runs` / `<exp>_curves` patterns resolve to their purpose text; an unknown name reads as unregistered |
+| `test_describe_and_index` | Rows, columns and target per parquet; the markdown table and column list |
+| `test_missing_parquet_exits` | A `--parquet` path that does not exist exits |
+

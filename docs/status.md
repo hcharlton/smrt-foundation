@@ -52,7 +52,11 @@ outputs) + terminal `report` writing report/MANIFEST.json
 2909 -> 2927 targets, +18, 0 removed, 0 spec / state changes on pre-existing
 targets. `gwf run --dry-run report` = fig2, fig4, st1, st4, report. Not below
 `report` (no renderer reads them yet): collect_{finetune,m6a}_stable_joint,
-collect_m6a_grid_2_2, collect_m6a_frozen_full; submit by name.
+collect_m6a_grid_2_2, collect_m6a_frozen_full (all four LANDED 09-10 13:41 with
+the first `gwf run report`; fig2 / fig4 / st1 / st4 came back byte-identical,
+MANIFEST.json written, `--check` passes). `collect_all` (09-10, uncommitted at
+write time): every collector's parquet -> data/02_analysis/INDEX.md (target,
+rows, columns, purpose per parquet); standing pair `gwf run report collect_all`.
 Phase 3 NEXT: the five analysis anchors (5mc_ipd_floor, m6a_ipd_floor,
 m6a_pilot_vs_floor, m6a_label_noise, 5mc_finetune_feature_drift) as targets
 with declared inputs; REPORT_ITEMS inputs switch to their outputs.
@@ -105,11 +109,8 @@ Watch: enc 3e-5 at 100k / 8M from scratch.
 
 ## To do (next session)
 
-1. Commit phase 2 (git block handed over 09-10), then in one submission:
-   `gwf run report collect_finetune_stable_joint collect_m6a_stable_joint
-   collect_m6a_grid_2_2 collect_m6a_frozen_full`; commit report/MANIFEST.json
-   and the re-rendered md files (fig2 / fig4 / st1 / st4 should come back
-   byte-identical: they filter by experiment).
+1. Commit `collect_all` + report/MANIFEST.json (git block handed over 09-10),
+   then `gwf run collect_all` once (writes INDEX.md).
 2. Stable-arm analysis over the new curves parquets: the two eval scaffolds
    (analysis/{5mc,m6a}_stable_joint_eval), fill the two [pending] log rows,
    Fig 2 / Fig 4 decision (B/D); a stable-arm series in Fig 2 / Fig 4 is a
@@ -119,7 +120,7 @@ Watch: enc 3e-5 at 100k / 8M from scratch.
    skeleton from analysis/report_v1.md.
 
 Tests: .venv only; 2026-09-04: 327 passed, 12 skipped; 09-09 + 12 (test_ssl_collect,
-test_dataset_inventory); 09-10 + 6 (test_report_registry); the five collector-side files: 49 passed.
+test_dataset_inventory); 09-10 + 6 (test_report_registry) + 3 (test_collect_index); collector-side files: 52 passed.
 
 ## Established results
 

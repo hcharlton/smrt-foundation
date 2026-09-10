@@ -193,8 +193,7 @@ Each entry in `FINETUNE_EXPERIMENTS` also registers an analysis half
   (`collect_<name>_<arch>`, `<name>_<arch>_{runs,curves}.parquet`) and
   `collect_<name>` becomes the merge of those shards (`MAX_SLURM_DEPS` in
   workflow.py). Submitting `collect_<name>` still chains everything.
-- `scripts/ssl_collect.py` (by hand until the report DAG lands; see
-  `~/.claude/plans/report-dag.md`) -- the ssl_58 pretraining runs behind
+- `ssl_collect` (`scripts/ssl_collect.py`, report DAG 2026-09-10) -- the ssl_58 pretraining runs behind
   the manuscript into `data/02_analysis/ssl_runs.parquet` (one row per run
   dir: config, slurm-log facts, the auto_best checkpoint's encoder
   parameters and git hash, `selected` = the segment holding the arch's
@@ -203,11 +202,18 @@ Each entry in `FINETUNE_EXPERIMENTS` also registers an analysis half
   `--run ARCH=DIR` repeats per segment in training order (d1024 = base run,
   then `_long`). ST2-ST5 and Fig 3b read these; nothing under `report/`
   reads an SSL run dir any more (2026-09-09).
-- `scripts/dataset_inventory.py` (by hand, same plan) -- BAM headers, memmap
+- `dataset_inventory` (`scripts/dataset_inventory.py`) -- BAM headers, memmap
   schema.json files and shard headers, zarr shapes and the m6A partition
   into `data/02_analysis/datasets.parquet`, long format (dataset, item,
   JSON value, dtype, source). ST3 reads it. Walking the m6A shard headers
   takes about four minutes; the pretraining store uses `--uniform`.
+- `collect_all` (one target, registry-wide) -- every collector's parquet is
+  an input (`COLLECTED_PARQUETS` in workflow.py, appended where each
+  collector is registered); writes `data/02_analysis/INDEX.md`
+  (`scripts/collect_index.py`): per parquet the producing target, rows,
+  columns, last write and purpose. Read INDEX.md before opening workflow.py
+  or a job spec to recall what a parquet is. Submitting `collect_all`
+  chains whatever an in-flight arm still owes; `report` never does.
 
 ```bash
 gwf run -g analysis          # after the finetune combos have produced ckpts
@@ -270,8 +276,8 @@ leaves: a table never reads another table's csv.
 
 ```bash
 gwf status -g report                 # nine renderers + report
-gwf run --dry-run report             # the stale set, in dependency order
-gwf run report                       # rebuild it, then rewrite report/MANIFEST.json
+gwf run --dry-run report collect_all # the stale set, in dependency order
+gwf run report collect_all           # the standing pair: manuscript files + MANIFEST.json; every parquet + INDEX.md
 python -m scripts.report_manifest --check    # after a checkout: outputs vs recorded input hashes
 python -m pytest tests/test_report_registry.py -v
 ```

@@ -912,3 +912,21 @@ python -m scripts.report_manifest --out {out_json}
 """
     return AnonymousTarget(inputs=list(item_outputs), outputs=[out_json],
                            options=dict(REPORT_OPTIONS), spec=spec, group=group)
+
+
+def collect_index(parquets, out_md, *, group):
+    """The `collect_all` target: every collector's parquet is an input, so
+    `gwf run collect_all` brings the whole analysis interface up to date
+    (chaining whatever runs an in-flight arm still owes, which `report` never
+    does), then scripts/collect_index.py writes INDEX.md beside the parquets:
+    producing target, rows, columns, last write and purpose of each."""
+    flags = ' \\\n    '.join(f'--parquet {t}={p}' for t, p in parquets)
+    spec = f"""
+{venv_prelude()}
+python -m scripts.collect_index \\
+    {flags} \\
+    --out {out_md}
+"""
+    return AnonymousTarget(inputs=[p for _, p in parquets], outputs=[out_md],
+                           options=dict(REPORT_OPTIONS), spec=spec, group=group)
+
