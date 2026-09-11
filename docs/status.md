@@ -35,7 +35,7 @@ GenomeDK: 2 x 4 H200 (`gpu-h200`); L40S `gpu-short` (2h cap). faststorage compre
 `analysis/` = diagnostics; `report/` = manuscript figures and tables only,
 one bare script per folder (png 300 ppi + svg + stats.json; folder per
 figure / table in the plan's section 2); supplement figures in
-`report/supplement/<folder>/` under the same rules (S3 = the former Fig 5, S4 = probe, S7 = aggregation theory). No script under report/ reads a run
+`report/supplement/<folder>/` under the same rules (S3 = the former Fig 5, S4 = probe). No script under report/ reads a run
 dir, checkpoint, BAM or shard: inputs are the parquets under
 data/02_analysis/, the analysis/ anchor stats.json files, configs and schema
 files. Palette (CVD-checked): frozen SSL #eb6834, frozen random #8a8984, from
@@ -109,11 +109,14 @@ level (+0.02) and a measured crossover; <= 10k and 8M unchanged.
 Also parked: empirical site-level aggregation on 5mC (PacBio public set,
 human): pbmm2 on the val3 reads, full-val3 inference for 2-3 models (~43M
 windows, 1-2 H200-h each), group by site (val3 alone: millions of CpGs with a
-read from each library). Until then the reply to "is 0.75 AUROC useful" is
-S7 (theory); its assumptions checked 09-11 (assumptions.md beside the plot):
-shape and the two-view k=2 step hold, reads at a site are context-correlated
-(ICC ~0.10), ceiling ~0.95 for the frozen 1k readout. DECIDE: add the
-equicorrelated curves to S7.
+read from each library). The aggregation theory (S7 for one day) is a
+diagnostic in analysis/5mc_aggregation_theory since 09-11: band at the
+measured rho (ceiling 0.955 for the d768 frozen 1k readout, 0.84 for d128;
+0.99 needs per-read AUROC 0.769), fraction-estimation coverage multiplier
+7.8x vs a perfect caller (2.3x at 8M). Dropped from the manuscript because
+the one-state-per-site model does not describe Fiber-seq or heterogeneous
+CpGs (methodology 09-11); the Discussion answers "is 0.71 useful" in two
+sentences.
 
 ## To do (next session)
 
