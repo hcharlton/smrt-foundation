@@ -56,6 +56,13 @@ REPORT_ITEMS = {
                     'report/supplement/pretraining_probe/s4_pretraining_probe.png',
                     'report/supplement/pretraining_probe/stats.json'],
     },
+    's7_aggregation_theory': {
+        'script': 'report/supplement/aggregation_theory/plot.py',
+        'inputs': [f'{A}/ft_metrics.parquet', 'analysis/5mc_ipd_floor/stats.json'],
+        'outputs': ['report/supplement/aggregation_theory/s7_aggregation_theory.svg',
+                    'report/supplement/aggregation_theory/s7_aggregation_theory.png',
+                    'report/supplement/aggregation_theory/stats.json'],
+    },
     'st1_endpoints': {
         'script': 'report/endpoints/make_tables.py',
         'inputs': [f'{A}/ft_metrics.parquet', f'{A}/pred_metrics.parquet'],

@@ -133,7 +133,7 @@ panel_a = alt.hconcat(cross_section(SIZES[0], True), cross_section(SIZES[1], Fal
 panel_b = alt.hconcat(*[lift_panel(l, i == 0) for i, l in enumerate(LIFTS)], spacing=8).properties(
     title=alt.TitleParams("b", anchor="start", fontWeight="bold", fontSize=13))
 chart = (
-    alt.hconcat(panel_a, panel_b, spacing=50)
+    alt.vconcat(panel_a, panel_b, spacing=28)
     .resolve_scale(color="independent")
     .configure_axis(labelFontSize=10, titleFontSize=11, gridColor="#ececec", domainColor="#52514e")
     .configure_legend(labelFontSize=10, titleFontSize=11)

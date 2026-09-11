@@ -30,13 +30,12 @@ status word only (an arm has finished).
 ## Compute
 
 GenomeDK: 2 x 4 H200 (`gpu-h200`); L40S `gpu-short` (2h cap). faststorage compresses: verify outputs by content.
-
 ## Directory split (09-07) and report DAG (09-09/10)
 
 `analysis/` = diagnostics; `report/` = manuscript figures and tables only,
 one bare script per folder (png 300 ppi + svg + stats.json; folder per
 figure / table in the plan's section 2); supplement figures in
-`report/supplement/<folder>/` under the same rules (S3 = the former Fig 5, S4 = probe). No script under report/ reads a run
+`report/supplement/<folder>/` under the same rules (S3 = the former Fig 5, S4 = probe, S7 = aggregation theory). No script under report/ reads a run
 dir, checkpoint, BAM or shard: inputs are the parquets under
 data/02_analysis/, the analysis/ anchor stats.json files, configs and schema
 files. Palette (CVD-checked): frozen SSL #eb6834, frozen random #8a8984, from
@@ -89,15 +88,14 @@ AUROC, no natural dump): footnote or dump it before the freeze.
 
 ## Stable arms (finetune_stable_joint, m6a_stable_joint): ANALYSED 09-10
 
-Log rows 09-08 filled; negative_results 09-10 (two entries); figures + stats.json in analysis/{5mc,m6a}_stable_joint_eval.
-5mC, hypothesis MET: 120/120 to budget; amplitude of the SSL runs 0.0065 /
-0.0049 / 0.0046 at 1k / 5k / 10k = frozen, a third of the early-stopped
-recipe's; spread = frozen; d128 negative transfer gone; lift 59/60,
-capacity-ordered at 1k. Stable from scratch vs early-stopped from scratch:
-+0.013..+0.025 at 1k, equal at 5k / 10k, -0.02..-0.025 at 100k (encoder 3e-5
-under-trains a random encoder), -0.003 at 8M. m6A, PARTIAL: within 0.01 of
-the early-stopped SSL series except d768@1k (-0.022); 15/40 runs at 1k still
-rising at step 120 (11 random).
+Log rows 09-08 filled; negative_results 09-10 (two); analysis/{5mc,m6a}_stable_joint_eval.
+5mC MET: 120/120 to budget; SSL-run amplitude 0.0065 / 0.0049 / 0.0046 at
+1k / 5k / 10k = frozen, a third of the early-stopped; spread = frozen; d128
+negative transfer gone; lift 59/60, capacity-ordered at 1k. Stable vs
+early-stopped from scratch: +0.013..+0.025 at 1k, equal at 5k / 10k, -0.02
+at 100k (encoder 3e-5 under-trains a random encoder), -0.003 at 8M. m6A
+PARTIAL: within 0.01 of the early-stopped SSL series except d768@1k
+(-0.022); 15/40 runs at 1k still rising at step 120 (11 random).
 
 ## PARKED (after this manuscript version): from-scratch arm with its own encoder LR
 
@@ -108,6 +106,14 @@ early-stopped arm's from-scratch 8M runs reached the 312,500 cap at 3e-4
 (5mC 4/4, m6A 3/4; d768 m6A stopped at 90,610 after a collapse that
 post-dates its selected checkpoint). Buys one rung: the 100k from-scratch
 level (+0.02) and a measured crossover; <= 10k and 8M unchanged.
+Also parked: empirical site-level aggregation on 5mC (PacBio public set,
+human): pbmm2 on the val3 reads, full-val3 inference for 2-3 models (~43M
+windows, 1-2 H200-h each), group by site (val3 alone: millions of CpGs with a
+read from each library). Until then the reply to "is 0.75 AUROC useful" is
+S7 (theory); its assumptions checked 09-11 (assumptions.md beside the plot):
+shape and the two-view k=2 step hold, reads at a site are context-correlated
+(ICC ~0.10), ceiling ~0.95 for the frozen 1k readout. DECIDE: add the
+equicorrelated curves to S7.
 
 ## To do (next session)
 
