@@ -11,6 +11,9 @@
 (c) Paired lift SSL fine-tuned minus from scratch.
     The early-stopped grid (m6a_grid_2_2) is not drawn; the frozen random
     control is a supplement figure.
+    The from-scratch d512 cell at 100k is drawn hollow in every panel: its
+    val2-accuracy-selected checkpoint is a memorised model (ARTIFACTS below;
+    stats.json flags the rows). Both lifts at that cell subtract it.
 
 The m6A endpoint is never the balanced fteval metric: every number here comes
 from the natural-prevalence prediction dumps collected by scripts/pred_collect.py
@@ -49,6 +52,14 @@ ARCH_LABEL = {"d128_L4": "d128 (1.2M)", "d256_L8": "d256 (8.0M)",
               "d512_L8": "d512 (32M)", "d768_L8": "d768 (72M)"}
 LADDER = [1000, 5000, 10000, 100000, 8000000]
 REFERENCE_N = 1000
+ARTIFACTS = {  # (series, arch, size) -> why the cell is drawn hollow; stats.json carries the same text
+    ("from scratch", "d512_L8", 100000): (
+        "single run; the checkpoint selected by val2 accuracy is a memorised model (0.911 AUPR). The AUROC-selected "
+        "checkpoint of the same run (step 1,302 of 11,760) scores 0.9945 vs 0.9910 balanced val2 AUROC and has no "
+        "natural-prevalence dump (negative_results 2026-09-10). Both lifts at this cell subtract the same value."),
+}
+artifact_keys = pl.DataFrame([{"series": s, "arch": a, "size": n, "artifact": True} for (s, a, n) in ARTIFACTS],
+                             schema={"series": pl.Utf8, "arch": pl.Utf8, "size": pl.Int64, "artifact": pl.Boolean})
 
 # ---------------------------------------------------------------- data
 if not PRED_METRICS.exists():
@@ -69,6 +80,7 @@ level = (
          pl.col("aupr").min().alias("lo"), pl.col("aupr").max().alias("hi"),
          pl.len().alias("n_reps"))
     .sort("series", "arch", "size")
+    .join(artifact_keys, on=["series", "arch", "size"], how="left").with_columns(pl.col("artifact").fill_null(False))
 )
 
 
@@ -78,7 +90,8 @@ def paired_lift(a, b):
         empty = pl.DataFrame(schema={"arch": pl.Utf8, "size": pl.Int64, "rep": pl.Int64, "lift": pl.Float64})
         return empty, empty.group_by("arch", "size").agg(
             pl.col("lift").mean().alias("mean"), pl.col("lift").std().alias("sd"), pl.col("lift").min().alias("lo"),
-            pl.col("lift").max().alias("hi"), (pl.col("lift") > 0).sum().alias("n_pos"), pl.len().alias("n_reps"))
+            pl.col("lift").max().alias("hi"), (pl.col("lift") > 0).sum().alias("n_pos"), pl.len().alias("n_reps")).with_columns(
+            pl.lit(False).alias("artifact"))
     per_rep = (
         runs.filter(pl.col("series").is_in([a, b]))
         .pivot(on="series", index=["arch", "size", "rep"], values="aupr")
@@ -92,6 +105,8 @@ def paired_lift(a, b):
              pl.col("lift").min().alias("lo"), pl.col("lift").max().alias("hi"),
              (pl.col("lift") > 0).sum().alias("n_pos"), pl.len().alias("n_reps"))
         .sort("arch", "size")
+        .join(artifact_keys.filter(pl.col("series") == b).drop("series"), on=["arch", "size"], how="left")
+        .with_columns(pl.col("artifact").fill_null(False))
     )
     return per_rep, agg
 
@@ -145,17 +160,24 @@ def level_panel(arch, first):
     d = level.filter(pl.col("arch") == arch)
     x = x_n.axis(values=LADDER, format="~s", labelAngle=-35, labelOverlap=False)
     # every y channel in the layer carries the domain, or the shared scale snaps back to zero
-    rules = alt.Chart(anchors).mark_rule(strokeDash=[4, 4]).encode(
-        alt.Y("y:Q").scale(domain=y_dom), alt.Color("color:N").scale(None).legend(None))
-    rule_text = alt.Chart(anchors).mark_text(align="left", baseline="bottom", dy=-2, fontSize=9).encode(
-        alt.X(value=3), alt.Y("y:Q").scale(domain=y_dom), alt.Text("label:N"), alt.Color("color:N").scale(None).legend(None))
+    # anchor rules carry their colour as a mark property: a colour encoding with a null scale in this layer
+    # suppressed the row's shared series legend under altair 6.1 (found 2026-09-11; the committed script had it)
+    rules = alt.layer(*[alt.Chart(anchors.filter(pl.col("label") == lab)).mark_rule(strokeDash=[4, 4], color=col).encode(
+        alt.Y("y:Q").scale(domain=y_dom)) for lab, col in zip(anchors["label"], anchors["color"])])
+    rule_text = alt.layer(*[alt.Chart(anchors.filter(pl.col("label") == lab)).mark_text(
+        align="left", baseline="bottom", dy=-2, fontSize=9, color=col).encode(
+        alt.X(value=3), alt.Y("y:Q").scale(domain=y_dom), alt.Text("label:N")) for lab, col in zip(anchors["label"], anchors["color"])])
     y = alt.Y("mean:Q").scale(domain=y_dom).title("val3 AUPR, natural prevalence" if first else None)
     y = y if first else y.axis(labels=False, ticks=False)
     whiskers = alt.Chart(d.filter(pl.col("n_reps") > 1)).mark_rule(strokeWidth=1.2).encode(
         x, alt.Y("lo:Q").scale(domain=y_dom), alt.Y2("hi:Q"), series_color)
-    lines = alt.Chart(d).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(filled=True, size=28)).encode(
-        x, y, series_color)
-    layers = [rules, rule_text if first else rules, whiskers, lines]
+    lines = alt.Chart(d).mark_line(strokeWidth=2).encode(x, y, series_color)
+    points = alt.Chart(d.filter(~pl.col("artifact"))).mark_point(filled=True, size=28).encode(x, y, series_color)
+    layers = [rules, rule_text if first else rules, whiskers, lines, points]
+    flagged = d.filter(pl.col("artifact"))  # hollow marker: white disc under an unfilled point in the series colour
+    if not flagged.is_empty():  # an empty layer in a facet drops the shared legend
+        layers += [alt.Chart(flagged).mark_point(filled=True, color="white", size=36).encode(x, y),
+                   alt.Chart(flagged).mark_point(filled=False, size=36, strokeWidth=1.8).encode(x, y, series_color)]
     return alt.layer(*layers).properties(
         width=170, height=185, title=alt.TitleParams(ARCH_LABEL[arch], fontWeight="normal"))
 
@@ -163,9 +185,14 @@ def level_panel(arch, first):
 def lift_panel(agg, y_title):
     whiskers = alt.Chart(agg.filter(pl.col("n_reps") > 1)).mark_rule(strokeWidth=1.2).encode(
         x_n, alt.Y("lo:Q"), alt.Y2("hi:Q"), arch_color)
-    lines = alt.Chart(agg).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(filled=True, size=28)).encode(
-        x_n, alt.Y("mean:Q").title(y_title), arch_color)
-    return alt.layer(zero_rule, whiskers, lines).properties(width=290, height=200)
+    lines = alt.Chart(agg).mark_line(strokeWidth=2).encode(x_n, alt.Y("mean:Q").title(y_title), arch_color)
+    points = alt.Chart(agg.filter(~pl.col("artifact"))).mark_point(filled=True, size=28).encode(x_n, alt.Y("mean:Q"), arch_color)
+    layers = [zero_rule, whiskers, lines, points]
+    flagged = agg.filter(pl.col("artifact"))
+    if not flagged.is_empty():
+        layers += [alt.Chart(flagged).mark_point(filled=True, color="white", size=36).encode(x_n, alt.Y("mean:Q")),
+                   alt.Chart(flagged).mark_point(filled=False, size=36, strokeWidth=1.8).encode(x_n, alt.Y("mean:Q"), arch_color)]
+    return alt.layer(*layers).properties(width=290, height=200)
 
 
 top = alt.hconcat(*[level_panel(a, i == 0) for i, a in enumerate(ARCHS)], spacing=6).properties(
@@ -191,6 +218,8 @@ stats = {
     "source": str(PRED_METRICS.relative_to(ROOT)),
     "series": {f"{e}/{i}": s for (e, i), s in SERIES.items()},
     "anchors": {"ipd_floor_aupr": FLOOR, "reference_cnn_aupr": REFERENCE},
+    "artifacts": [{"series": s, "arch": a, "size": n, "reason": r, "drawn": "hollow marker in panels a, b and c; rows below carry artifact = true"}
+                  for (s, a, n), r in ARTIFACTS.items()],
     "levels": level.to_dicts(),
     "lift_frozen_ssl_minus_from_scratch": lift_frozen.to_dicts(),
     "lift_ssl_finetuned_minus_from_scratch": lift_ft.to_dicts(),

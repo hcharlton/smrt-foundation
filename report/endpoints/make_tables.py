@@ -9,8 +9,9 @@ data/02_analysis/ft_metrics.parquet; m6A rows use the natural-prevalence val3
 AUPR from data/02_analysis/pred_metrics.parquet and are omitted with a note
 until that parquet exists (the balanced fteval metric is never used for m6A).
 A cross-arm block pairs frozen SSL against the stable arm's from scratch on
-both benchmarks (Fig 2 / Fig 4 panel b). Writes st1_endpoints.csv and
-st1_endpoints.md beside this script.
+both benchmarks (Fig 2 / Fig 4 panel b). Cells listed in FOOTNOTES get a
+bracketed marker and a note under their block in the markdown only; the csv
+is unmarked. Writes st1_endpoints.csv and st1_endpoints.md beside this script.
 
   python report/endpoints/make_tables.py
 """
@@ -32,6 +33,15 @@ ARMS = {  # experiment -> (benchmark, arm)
     "m6a_grid_2_2": ("m6A", "end-to-end (early-stopped)"),
 }
 FROM_SCRATCH_ARM = "end-to-end (stable)"  # the from-scratch baseline of Fig 2 / Fig 4
+FOOTNOTES = {  # (benchmark, arm, arch, size) -> note under the block, marked on the random / from-scratch cell and the lift (md only)
+    ("m6A", "end-to-end (stable)", "d512_L8", 100000):
+        "random d512_L8 at 100,000 (single run): the val2-accuracy-selected checkpoint is a memorised model (0.911 AUPR); "
+        "its AUROC-selected sibling (step 1,302 of 11,760) scores 0.9945 vs 0.9910 balanced val2 AUROC and has no "
+        "natural-prevalence dump. Drawn hollow in Fig 4.",
+    ("m6A", "frozen SSL vs from scratch (stable)", "d512_L8", 100000):
+        "from scratch d512_L8 at 100,000 is the accuracy-selection artifact noted under the m6A end-to-end (stable) block; "
+        "drawn hollow in Fig 4.",
+}
 ARCH_ORDER = ["d128_L4", "d256_L8", "d512_L8", "d768_L8"]
 
 arms = pl.DataFrame([{"experiment": e, "benchmark": b, "arm": a} for e, (b, a) in ARMS.items()])
@@ -83,10 +93,15 @@ for (benchmark, arm, metric), block in table.group_by(["benchmark", "arm", "metr
     a, b = block["a"][0], block["b"][0]
     lines += [f"## {benchmark}, {arm} ({metric})", "",
               f"| arch | n | {a} | {b} | {a} - {b} | positive / pairs |", "|---|---|---|---|---|---|"]
+    notes = []
     for r in block.iter_rows(named=True):
-        lines.append(f"| {r['arch']} | {r['size']:,} | {cell(r['a_mean'], r['a_sd'])} | {cell(r['b_mean'], r['b_sd'])} "
-                     f"| {cell(r['lift_mean'], r['lift_sd'])} | {r['n_pos']}/{r['n_pairs']} |")
-    lines.append("")
+        mark = ""
+        if (benchmark, arm, r["arch"], r["size"]) in FOOTNOTES:
+            mark = f" [{chr(97 + len(notes))}]"
+            notes.append(f"{mark.strip()} {FOOTNOTES[(benchmark, arm, r['arch'], r['size'])]}")
+        lines.append(f"| {r['arch']} | {r['size']:,} | {cell(r['a_mean'], r['a_sd'])} | {cell(r['b_mean'], r['b_sd'])}{mark} "
+                     f"| {cell(r['lift_mean'], r['lift_sd'])}{mark} | {r['n_pos']}/{r['n_pairs']} |")
+    lines += ([""] + notes if notes else []) + [""]
 (OUT / "st1_endpoints.md").write_text("\n".join(lines))
 print(f"{table.height} rows -> {OUT}/st1_endpoints.csv, st1_endpoints.md")
 print(table.filter(pl.col("size") == 1000).select("benchmark", "arm", "arch", "a", "b", pl.col("lift_mean").round(4), "n_pos", "n_pairs"))

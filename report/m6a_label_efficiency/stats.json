@@ -10,6 +10,15 @@
     "ipd_floor_aupr": 0.864267862574613,
     "reference_cnn_aupr": 0.9653781460778618
   },
+  "artifacts": [
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 100000,
+      "reason": "single run; the checkpoint selected by val2 accuracy is a memorised model (0.911 AUPR). The AUROC-selected checkpoint of the same run (step 1,302 of 11,760) scores 0.9945 vs 0.9910 balanced val2 AUROC and has no natural-prevalence dump (negative_results 2026-09-10). Both lifts at this cell subtract the same value.",
+      "drawn": "hollow marker in panels a, b and c; rows below carry artifact = true"
+    }
+  ],
   "levels": [
     {
       "series": "SSL fine-tuned",
@@ -19,7 +28,8 @@
       "sd": 0.035795934227797366,
       "lo": 0.861283230175627,
       "hi": 0.9376796023338676,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -29,7 +39,8 @@
       "sd": 0.0076681832603854045,
       "lo": 0.9283222669822178,
       "hi": 0.9490669537316138,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -39,7 +50,8 @@
       "sd": 0.0014741007152067485,
       "lo": 0.9467239524924151,
       "hi": 0.9493922710890189,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -49,7 +61,8 @@
       "sd": null,
       "lo": 0.9650834240615839,
       "hi": 0.9650834240615839,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -59,7 +72,8 @@
       "sd": null,
       "lo": 0.97851217515296,
       "hi": 0.97851217515296,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -69,7 +83,8 @@
       "sd": 0.015340402012639573,
       "lo": 0.8995921786643397,
       "hi": 0.9386788393253472,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -79,7 +94,8 @@
       "sd": 0.0063755465509253905,
       "lo": 0.932165027846198,
       "hi": 0.9477553733154258,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -89,7 +105,8 @@
       "sd": 0.010161344737896266,
       "lo": 0.932886565027497,
       "hi": 0.9504955265102911,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -99,7 +116,8 @@
       "sd": null,
       "lo": 0.9643481547439368,
       "hi": 0.9643481547439368,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -109,7 +127,8 @@
       "sd": null,
       "lo": 0.9778111442506565,
       "hi": 0.9778111442506565,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -119,7 +138,8 @@
       "sd": 0.02216384994355685,
       "lo": 0.8883574765942409,
       "hi": 0.9458473275326085,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -129,7 +149,8 @@
       "sd": 0.007250701394826029,
       "lo": 0.9374755513048348,
       "hi": 0.9546481222103992,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -139,7 +160,8 @@
       "sd": 0.0009683658191064407,
       "lo": 0.9541233939739595,
       "hi": 0.9559972671410084,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -149,7 +171,8 @@
       "sd": null,
       "lo": 0.9645930616241107,
       "hi": 0.9645930616241107,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -159,7 +182,8 @@
       "sd": null,
       "lo": 0.9788868615029901,
       "hi": 0.9788868615029901,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -169,7 +193,8 @@
       "sd": 0.04533472394126477,
       "lo": 0.8306645582639178,
       "hi": 0.9429517038648951,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -179,7 +204,8 @@
       "sd": 0.008547235189794639,
       "lo": 0.9335634807054115,
       "hi": 0.9531002176536704,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -189,7 +215,8 @@
       "sd": 0.001450319192186715,
       "lo": 0.9548646153000505,
       "hi": 0.957671652463812,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -199,7 +226,8 @@
       "sd": null,
       "lo": 0.9638625054318781,
       "hi": 0.9638625054318781,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "SSL fine-tuned",
@@ -209,7 +237,8 @@
       "sd": null,
       "lo": 0.9790224403362198,
       "hi": 0.9790224403362198,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -219,7 +248,8 @@
       "sd": 0.07139616937209517,
       "lo": 0.7295668641741508,
       "hi": 0.9019890815222608,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -229,7 +259,8 @@
       "sd": 0.0034422957776433782,
       "lo": 0.920329679099423,
       "hi": 0.928431649215671,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -239,7 +270,8 @@
       "sd": 0.002211900862740745,
       "lo": 0.9330405228656342,
       "hi": 0.9369515285355826,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -249,7 +281,8 @@
       "sd": null,
       "lo": 0.9580647629479645,
       "hi": 0.9580647629479645,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -259,7 +292,8 @@
       "sd": null,
       "lo": 0.9764755759681862,
       "hi": 0.9764755759681862,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -269,7 +303,8 @@
       "sd": 0.03285843048573877,
       "lo": 0.8327592483020668,
       "hi": 0.9163232897595595,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -279,7 +314,8 @@
       "sd": 0.003157107304680953,
       "lo": 0.9289189994498046,
       "hi": 0.9371330622064146,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -289,7 +325,8 @@
       "sd": 0.0036880431119265472,
       "lo": 0.935211281552673,
       "hi": 0.9419488702376128,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -299,7 +336,8 @@
       "sd": null,
       "lo": 0.9590205572952671,
       "hi": 0.9590205572952671,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -309,7 +347,8 @@
       "sd": null,
       "lo": 0.9774476014135208,
       "hi": 0.9774476014135208,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -319,7 +358,8 @@
       "sd": 0.031356993270742435,
       "lo": 0.8476355660633115,
       "hi": 0.9285046586729272,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -329,7 +369,8 @@
       "sd": 0.002539137956461941,
       "lo": 0.9320838474925273,
       "hi": 0.9389422108958646,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -339,7 +380,8 @@
       "sd": 0.009824892242174641,
       "lo": 0.9242721040059285,
       "hi": 0.9434723052112645,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -349,7 +391,8 @@
       "sd": null,
       "lo": 0.9106936814634313,
       "hi": 0.9106936814634313,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": true
     },
     {
       "series": "from scratch",
@@ -359,7 +402,8 @@
       "sd": null,
       "lo": 0.9773948001281264,
       "hi": 0.9773948001281264,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -369,7 +413,8 @@
       "sd": 0.03924270242163555,
       "lo": 0.8274886836168709,
       "hi": 0.9245867962076562,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -379,7 +424,8 @@
       "sd": 0.0025565679126372553,
       "lo": 0.9352724856255744,
       "hi": 0.9407169355424866,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -389,7 +435,8 @@
       "sd": 0.009443886105895095,
       "lo": 0.9269044767731912,
       "hi": 0.9438449655747345,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -399,7 +446,8 @@
       "sd": null,
       "lo": 0.9552464338031439,
       "hi": 0.9552464338031439,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "from scratch",
@@ -409,7 +457,8 @@
       "sd": null,
       "lo": 0.9772945526391563,
       "hi": 0.9772945526391563,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -419,7 +468,8 @@
       "sd": 0.05088967746199811,
       "lo": 0.6917435709016341,
       "hi": 0.8187404222743189,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -429,7 +479,8 @@
       "sd": 0.004942448600105582,
       "lo": 0.8466689033889113,
       "hi": 0.85980708028384,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -439,7 +490,8 @@
       "sd": 0.003247735689687968,
       "lo": 0.8674148418584762,
       "hi": 0.8738638145942755,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -449,7 +501,8 @@
       "sd": null,
       "lo": 0.9193554381992511,
       "hi": 0.9193554381992511,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -459,7 +512,8 @@
       "sd": null,
       "lo": 0.9408853544379056,
       "hi": 0.9408853544379056,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -469,7 +523,8 @@
       "sd": 0.03027602750698753,
       "lo": 0.8530709588941108,
       "hi": 0.9267358682384988,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -479,7 +534,8 @@
       "sd": 0.00150345738437778,
       "lo": 0.9337696229221213,
       "hi": 0.9372097496647238,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -489,7 +545,8 @@
       "sd": 0.0005742924208296619,
       "lo": 0.941427599737708,
       "hi": 0.9424566935940102,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -499,7 +556,8 @@
       "sd": null,
       "lo": 0.9527877059654485,
       "hi": 0.9527877059654485,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -509,7 +567,8 @@
       "sd": null,
       "lo": 0.9673515416193048,
       "hi": 0.9673515416193048,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -519,7 +578,8 @@
       "sd": 0.026149075455864347,
       "lo": 0.8723547998922699,
       "hi": 0.9388427700212761,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -529,7 +589,8 @@
       "sd": 0.004710253611494405,
       "lo": 0.9340378519310298,
       "hi": 0.9452583783623314,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -539,7 +600,8 @@
       "sd": 0.001863225808521024,
       "lo": 0.9458740835812472,
       "hi": 0.949237798564218,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -549,7 +611,8 @@
       "sd": null,
       "lo": 0.9557420186201583,
       "hi": 0.9557420186201583,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -559,7 +622,8 @@
       "sd": null,
       "lo": 0.9693841226199833,
       "hi": 0.9693841226199833,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -569,7 +633,8 @@
       "sd": 0.04882542397845365,
       "lo": 0.8186113787622221,
       "hi": 0.9310621562715622,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -579,7 +644,8 @@
       "sd": 0.0017837508251985462,
       "lo": 0.9397065532809905,
       "hi": 0.9437810692067189,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -589,7 +655,8 @@
       "sd": 0.0007769516205066332,
       "lo": 0.945166273871403,
       "hi": 0.9466959343587517,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -599,7 +666,8 @@
       "sd": null,
       "lo": 0.9534714460830062,
       "hi": 0.9534714460830062,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "series": "frozen SSL",
@@ -609,7 +677,8 @@
       "sd": null,
       "lo": 0.971058792710375,
       "hi": 0.971058792710375,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     }
   ],
   "lift_frozen_ssl_minus_from_scratch": [
@@ -621,7 +690,8 @@
       "lo": -0.10678153027665926,
       "hi": -0.03782329327251677,
       "n_pos": 0,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d128_L4",
@@ -631,7 +701,8 @@
       "lo": -0.07670761487052746,
       "hi": -0.06696195749459144,
       "n_pos": 0,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d128_L4",
@@ -641,7 +712,8 @@
       "lo": -0.06937158666468457,
       "hi": -0.06172931345935673,
       "n_pos": 0,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "arch": "d128_L4",
@@ -651,7 +723,8 @@
       "lo": -0.03870932474871336,
       "hi": -0.03870932474871336,
       "n_pos": 0,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d128_L4",
@@ -661,7 +734,8 @@
       "lo": -0.035590221530280686,
       "hi": -0.035590221530280686,
       "n_pos": 0,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d256_L8",
@@ -671,7 +745,8 @@
       "lo": 0.010412578478939394,
       "hi": 0.020311710592043952,
       "n_pos": 5,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d256_L8",
@@ -681,7 +756,8 @@
       "lo": -0.00031808611774941653,
       "hi": 0.0064448465329572935,
       "n_pos": 4,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d256_L8",
@@ -691,7 +767,8 @@
       "lo": -0.0004484924367248455,
       "hi": 0.006216318185034986,
       "n_pos": 2,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "arch": "d256_L8",
@@ -701,7 +778,8 @@
       "lo": -0.006232851329818656,
       "hi": -0.006232851329818656,
       "n_pos": 0,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d256_L8",
@@ -711,7 +789,8 @@
       "lo": -0.010096059794216017,
       "hi": -0.010096059794216017,
       "n_pos": 0,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d512_L8",
@@ -721,7 +800,8 @@
       "lo": 0.010119106295407798,
       "hi": 0.024719233828958465,
       "n_pos": 5,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d512_L8",
@@ -731,7 +811,8 @@
       "lo": -0.0004927557700424856,
       "hi": 0.012135170490212288,
       "n_pos": 4,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d512_L8",
@@ -741,7 +822,8 @@
       "lo": 0.0026947883624171,
       "hi": 0.024965694558289453,
       "n_pos": 3,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "arch": "d512_L8",
@@ -751,7 +833,8 @@
       "lo": 0.04504833715672696,
       "hi": 0.04504833715672696,
       "n_pos": 1,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": true
     },
     {
       "arch": "d512_L8",
@@ -761,7 +844,8 @@
       "lo": -0.008010677508143105,
       "hi": -0.008010677508143105,
       "n_pos": 0,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d768_L8",
@@ -771,7 +855,8 @@
       "lo": -0.008877304854648771,
       "hi": 0.020844192664126626,
       "n_pos": 4,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d768_L8",
@@ -781,7 +866,8 @@
       "lo": -0.00022893484692942945,
       "hi": 0.00850858358114448,
       "n_pos": 4,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d768_L8",
@@ -791,7 +877,8 @@
       "lo": 0.0025578929240650528,
       "hi": 0.01926340900694201,
       "n_pos": 3,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "arch": "d768_L8",
@@ -801,7 +888,8 @@
       "lo": -0.0017749877201377329,
       "hi": -0.0017749877201377329,
       "n_pos": 0,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d768_L8",
@@ -811,7 +899,8 @@
       "lo": -0.006235759928781337,
       "hi": -0.006235759928781337,
       "n_pos": 0,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     }
   ],
   "lift_ssl_finetuned_minus_from_scratch": [
@@ -823,7 +912,8 @@
       "lo": 0.009420500229272544,
       "hi": 0.13171636600147618,
       "n_pos": 5,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d128_L4",
@@ -833,7 +923,8 @@
       "lo": 0.007992587882794777,
       "hi": 0.022297915953182312,
       "n_pos": 5,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d128_L4",
@@ -843,7 +934,8 @@
       "lo": 0.012357489721756654,
       "hi": 0.01368342962678093,
       "n_pos": 3,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "arch": "d128_L4",
@@ -853,7 +945,8 @@
       "lo": 0.007018661113619373,
       "hi": 0.007018661113619373,
       "n_pos": 1,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d128_L4",
@@ -863,7 +956,8 @@
       "lo": 0.002036599184773724,
       "hi": 0.002036599184773724,
       "n_pos": 1,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d256_L8",
@@ -873,7 +967,8 @@
       "lo": 0.02235554956578778,
       "hi": 0.06683293036227289,
       "n_pos": 5,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d256_L8",
@@ -883,7 +978,8 @@
       "lo": -0.0019226811936726707,
       "hi": 0.01704426078212562,
       "n_pos": 4,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d256_L8",
@@ -893,7 +989,8 @@
       "lo": -0.0023247165251759627,
       "hi": 0.009297702253021956,
       "n_pos": 2,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "arch": "d256_L8",
@@ -903,7 +1000,8 @@
       "lo": 0.005327597448669619,
       "hi": 0.005327597448669619,
       "n_pos": 1,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d256_L8",
@@ -913,7 +1011,8 @@
       "lo": 0.0003635428371356886,
       "hi": 0.0003635428371356886,
       "n_pos": 1,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d512_L8",
@@ -923,7 +1022,8 @@
       "lo": 0.017342668859681276,
       "hi": 0.04072191053092944,
       "n_pos": 5,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d512_L8",
@@ -933,7 +1033,8 @@
       "lo": 0.0010888611181367747,
       "hi": 0.02251407521855664,
       "n_pos": 5,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d512_L8",
@@ -943,7 +1044,8 @@
       "lo": 0.01252496192974395,
       "hi": 0.031212073922907035,
       "n_pos": 3,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "arch": "d512_L8",
@@ -953,7 +1055,8 @@
       "lo": 0.05389938016067941,
       "hi": 0.05389938016067941,
       "n_pos": 1,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": true
     },
     {
       "arch": "d512_L8",
@@ -963,7 +1066,8 @@
       "lo": 0.0014920613748636846,
       "hi": 0.0014920613748636846,
       "n_pos": 1,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d768_L8",
@@ -973,7 +1077,8 @@
       "lo": 0.0010780807093020428,
       "hi": 0.02549503052241142,
       "n_pos": 5,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d768_L8",
@@ -983,7 +1088,8 @@
       "lo": -0.0026796724463199473,
       "hi": 0.01289551082066942,
       "n_pos": 3,
-      "n_reps": 5
+      "n_reps": 5,
+      "artifact": false
     },
     {
       "arch": "d768_L8",
@@ -993,7 +1099,8 @@
       "lo": 0.013026756845646803,
       "hi": 0.0279601385268593,
       "n_pos": 3,
-      "n_reps": 3
+      "n_reps": 3,
+      "artifact": false
     },
     {
       "arch": "d768_L8",
@@ -1003,7 +1110,8 @@
       "lo": 0.008616071628734234,
       "hi": 0.008616071628734234,
       "n_pos": 1,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     },
     {
       "arch": "d768_L8",
@@ -1013,7 +1121,8 @@
       "lo": 0.001727887697063446,
       "hi": 0.001727887697063446,
       "n_pos": 1,
-      "n_reps": 1
+      "n_reps": 1,
+      "artifact": false
     }
   ],
   "per_rep_lifts": {

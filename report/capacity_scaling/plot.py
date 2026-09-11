@@ -38,7 +38,7 @@ SERIES = {  # (experiment, init_name) -> series label; as Fig 2
 COLORS = {"frozen SSL": "#eb6834", "SSL fine-tuned": "#2a78d6", "from scratch": "#4a3aa7"}
 SIZES = (1000, 5000)  # panel a cross-sections
 LIFT_SIZES = {1000: "1k", 5000: "5k", 10000: "10k"}  # panel b
-N_COLORS = {"1k": "#104281", "5k": "#2a78d6", "10k": "#8fc0f0"}
+N_COLORS = {"1k": "#1f1f1f", "5k": "#767676", "10k": "#b8b8b8"}  # grey ramp: the blue ramp means architecture everywhere else
 LIFTS = {"frozen SSL minus from scratch": ("frozen SSL", "from scratch"),
          "SSL fine-tuned minus from scratch": ("SSL fine-tuned", "from scratch")}
 
