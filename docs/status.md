@@ -1,5 +1,5 @@
 # Research Status
-*Last updated: 2026-09-10 (stable arms analysed; arm names fixed; Figs 2-4 + ST1 on the full-budget arms only; Fig 5 -> report/supplement S3; from-scratch rerun PARKED)*
+*Last updated: 2026-09-11 (Figs 2-4 + ST1 on the full-budget arms; Fig 3b = lift vs width; probe -> S4, Fig 5 -> S3; d1024 excluded, plateau claim withdrawn; from-scratch rerun PARKED)*
 
 ## Objective
 
@@ -16,6 +16,8 @@ Linear(d/2, 1); say "shallow readout", never "one linear layer"); m6A in the
 main text. Decision 09-10: main figures draw FULL-BUDGET arms only; series =
 frozen SSL / SSL fine-tuned (stable, ssl init) / from scratch (stable, random
 init); frozen random (control) and the early-stopped grid go to the supplement.
+Decision 09-11: no plateau claim; d1024 excluded (schedule not comparable, ST2
+column kept as excluded); Fig 3b = paired lift vs width; probe = S4.
 
 Arm names (fixed 09-10; "landed" in log rows before 09-10 = early-stopped):
 early-stopped = finetune_example / m6a_grid_2_2 (end-to-end, head 3e-3,
@@ -34,7 +36,7 @@ GenomeDK: 2 x 4 H200 (`gpu-h200`); L40S `gpu-short` (2h cap). faststorage compre
 `analysis/` = diagnostics; `report/` = manuscript figures and tables only,
 one bare script per folder (png 300 ppi + svg + stats.json; folder per
 figure / table in the plan's section 2); supplement figures in
-`report/supplement/<folder>/` under the same rules (S3 = the former Fig 5). No script under report/ reads a run
+`report/supplement/<folder>/` under the same rules (S3 = the former Fig 5, S4 = probe). No script under report/ reads a run
 dir, checkpoint, BAM or shard: inputs are the parquets under
 data/02_analysis/, the analysis/ anchor stats.json files, configs and schema
 files. Palette (CVD-checked): frozen SSL #eb6834, frozen random #8a8984, from
@@ -68,8 +70,10 @@ early-stopped 100k / 8M runs (S3: 0.806 vs 0.798 at 100k). SSL fine-tuned vs
 from scratch 59/60, 1k +0.007 / +0.048 / +0.092 / +0.104; ties frozen at 1k,
 ahead from 5k (20/20). Label efficiency vs from scratch: frozen 1.6x / 4.1x /
 14.2x / 17.7x, fine-tuned 1.3x / 4.5x / 17.9x / 20.6x (d512 / d768 bracketed
-by 10k and 100k). Frozen SSL minus frozen random 59/60 (supplement). Probe
-AUROC 0.718 / 0.750 / 0.780 / 0.791 / 0.784. Floors 0.5708 AUROC (5mC),
+by 10k and 100k). Frozen SSL minus frozen random 59/60 (supplement). Fig 3b
+rise over width (d768 minus d128) at 1k / 5k / 10k: frozen +0.084 / +0.059 /
++0.046, fine-tuned +0.098 / +0.040 / +0.019. Probe AUROC (S4, d128..d768)
+0.718 / 0.750 / 0.780 / 0.791 vs random encoder 0.659..0.716. Floors 0.5708 AUROC (5mC),
 0.8643 AUPR (m6A); reference CNN 0.9654. Molecules per class per replicate
 (5mC): 1k 2-4, 5k 12-17, 10k 26-31, 100k ~290; m6A 1k: 13 pos / 2 neg fibers.
 
@@ -107,8 +111,8 @@ level (+0.02) and a measured crossover; <= 10k and 8M unchanged.
 
 ## To do (next session)
 
-1. After commit: `gwf run report` (MANIFEST.json; target fig5 -> s3, gate
-   snapshot +1 / -1; figure outputs are fresh). Main text = Figs 1-4 + tables,
+1. After commit: `gwf run report` (MANIFEST.json; targets fig5 -> s3, + s4;
+   gate snapshot +2 / -1; figure outputs are fresh). Main text = Figs 1-4 + tables,
    all on full-budget arms (done 09-10). Next: supplement figure for frozen SSL
    vs frozen random (S2 from analysis/5mc_model_size_scaling, into
    report/supplement/); decide the d512@100k m6A artifact cell; Fig 1 schematic.
@@ -117,7 +121,7 @@ level (+0.02) and a measured crossover; <= 10k and 8M unchanged.
    against report/*/stats.json; Results 1-3 and 6; Methods skeleton from
    analysis/report_v1.md.
 
-Tests (.venv): 09-04 327 passed / 12 skipped; +12 (09-09), +9 (09-10); test_report_registry 6 passed after the Fig 2-4 / ST1 / S3 edits.
+Tests (.venv): 09-04 327 passed / 12 skipped; +12 (09-09), +9 (09-10); test_report_registry 6 passed after the 09-11 edits (Fig 3, S4, ST2).
 
 ## Established results
 

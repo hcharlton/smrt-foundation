@@ -4,16 +4,18 @@
     for frozen SSL, SSL fine-tuned and from scratch (the Fig 2 series: every
     arm full budget, no early stop; from scratch = the stable recipe's random
     init). Mean over replicates, whiskers = min-max, dashed rule = IPD floor.
-(b) Quality of the pretrained representation itself: val1 AUROC of a linear
-    probe (Linear(d, 1) on the centre latent, 500k balanced training windows)
-    at the checkpoint selected for every downstream run (argmax of probe top-1
-    over the pretraining trajectory), against the same probe on the randomly
-    initialised encoder (step 0). d1024 was pretrained but not fine-tuned.
-    d128 has 4 transformer layers, the others 8, so width is a size proxy.
+(b) The same endpoints as paired lifts vs width at n = 1k, 5k and 10k: frozen
+    SSL minus from scratch (left) and SSL fine-tuned minus from scratch
+    (right), every pair sharing its label chunk and seed. Mean over
+    replicates, whiskers = min-max. The rise over width is steepest at 1k and
+    flattens as labels are added: the fewer the labels, the more capacity
+    helps. d128 has 4 transformer layers, the others 8, so width is a size
+    proxy.
 
-Sources: data/02_analysis/ft_metrics.parquet (a); data/02_analysis/ssl_runs.parquet
-(the selected checkpoint per arch) and ssl_probe_curves.parquet (every milestone's
-val1 probe), both from scripts/ssl_collect.py (b). Outputs land beside this script.
+Source: data/02_analysis/ft_metrics.parquet (val3 AUROC of the val2-selected
+checkpoint). The pretraining-side linear probe (vs width and vs pretraining
+step) is supplement S4; d1024 is not an analysis point (methodology
+2026-09-11). Outputs land beside this script.
 
   python report/capacity_scaling/plot.py
 """
@@ -28,58 +30,71 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
 FLOOR = json.loads((ROOT / "analysis/5mc_ipd_floor/stats.json").read_text())["floor"]["auroc"]
-SSL_RUNS = ROOT / "data/02_analysis/ssl_runs.parquet"
-SSL_CURVES = ROOT / "data/02_analysis/ssl_probe_curves.parquet"
-PROBE_ARCHS = ["d128_L4", "d256_L8", "d512_L8", "d768_L8", "d1024_L8"]  # d1024 = base run + continuation
 SERIES = {  # (experiment, init_name) -> series label; as Fig 2
     ("finetune_frozen_full", "ssl_58_best"): "frozen SSL",
     ("finetune_stable_joint", "ssl_58_best"): "SSL fine-tuned",
     ("finetune_stable_joint", "random"): "from scratch",
 }
 COLORS = {"frozen SSL": "#eb6834", "SSL fine-tuned": "#2a78d6", "from scratch": "#4a3aa7"}
-PROBE_COLORS = {"pretrained": "#eb6834", "random init": "#8a8984"}
-SIZES = (1000, 5000)
+SIZES = (1000, 5000)  # panel a cross-sections
+LIFT_SIZES = {1000: "1k", 5000: "5k", 10000: "10k"}  # panel b
+N_COLORS = {"1k": "#104281", "5k": "#2a78d6", "10k": "#8fc0f0"}
+LIFTS = {"frozen SSL minus from scratch": ("frozen SSL", "from scratch"),
+         "SSL fine-tuned minus from scratch": ("SSL fine-tuned", "from scratch")}
 
-# ---------------------------------------------------------------- (a) downstream cross-sections
+# ---------------------------------------------------------------- data
 series = pl.DataFrame([{"experiment": e, "init_name": i, "series": s} for (e, i), s in SERIES.items()])
-level = (
+runs = (
     pl.read_parquet(METRICS)
     .join(series, on=["experiment", "init_name"])
-    .filter(pl.col("size").is_in(SIZES))
     .with_columns(pl.col("arch").str.extract(r"^d(\d+)").cast(pl.Int64).alias("d_model"))
+    .select("series", "arch", "d_model", "size", "rep", pl.col("test_auroc").alias("auroc"))
+)
+level = (
+    runs.filter(pl.col("size").is_in(SIZES))
     .group_by("series", "arch", "d_model", "size")
-    .agg(pl.col("test_auroc").mean().alias("mean"), pl.col("test_auroc").std().alias("sd"),
-         pl.col("test_auroc").min().alias("lo"), pl.col("test_auroc").max().alias("hi"),
-         pl.len().alias("n_reps"))
+    .agg(pl.col("auroc").mean().alias("mean"), pl.col("auroc").std().alias("sd"),
+         pl.col("auroc").min().alias("lo"), pl.col("auroc").max().alias("hi"), pl.len().alias("n_reps"))
     .sort("series", "d_model", "size")
 )
-
-# ---------------------------------------------------------------- (b) pretraining probe
-ssl_runs, ssl_curves = pl.read_parquet(SSL_RUNS), pl.read_parquet(SSL_CURVES)
-probe_rows = []
-for arch in PROBE_ARCHS:
-    hist = ssl_curves.filter(pl.col("arch") == arch).sort("step")  # every segment's milestones
-    selected = ssl_runs.filter((pl.col("arch") == arch) & pl.col("selected")).row(0, named=True)  # the auto_best rule
-    step0 = hist.filter(pl.col("step") == 0).row(0, named=True)
-    probe_rows += [
-        {"arch": arch, "d_model": int(arch[1:].split("_")[0]), "series": "pretrained",
-         "step": selected["auto_best_step"], "top1": selected["auto_best_top1"], "auroc": selected["auto_best_auroc"],
-         "max_step": hist["step"].max(), "best_auroc": hist["probe_auroc"].max()},
-        {"arch": arch, "d_model": int(arch[1:].split("_")[0]), "series": "random init",
-         "step": 0, "top1": step0["probe_top1"], "auroc": step0["probe_auroc"],
-         "max_step": hist["step"].max(), "best_auroc": None},
-    ]
-probe = pl.DataFrame(probe_rows).sort("series", "d_model")
-print(probe.select("arch", "series", "step", pl.col("top1").round(4), pl.col("auroc").round(4)))
+lift_frames = []
+for label, (a, b) in LIFTS.items():
+    per_rep = (
+        runs.filter(pl.col("series").is_in([a, b]) & pl.col("size").is_in(list(LIFT_SIZES)))
+        .pivot(on="series", index=["arch", "d_model", "size", "rep"], values="auroc")
+        .drop_nulls()  # both runs of the pair present: same chunk and seed by construction
+        .select("arch", "d_model", "size", "rep", (pl.col(a) - pl.col(b)).alias("lift"))
+    )
+    lift_frames.append(
+        per_rep.group_by("arch", "d_model", "size")
+        .agg(pl.col("lift").mean().alias("mean"), pl.col("lift").std().alias("sd"),
+             pl.col("lift").min().alias("lo"), pl.col("lift").max().alias("hi"),
+             (pl.col("lift") > 0).sum().alias("n_pos"), pl.len().alias("n_reps"))
+        .with_columns(pl.lit(label).alias("lift_of")))
+lift = (pl.concat(lift_frames)
+        .with_columns(pl.col("size").replace_strict(LIFT_SIZES, return_dtype=pl.Utf8).alias("n"))
+        .sort("lift_of", "size", "d_model"))
+rise = (  # mean lift at the widest model minus at the narrowest, per lift and n
+    lift.group_by("lift_of", "size", "n")
+    .agg((pl.col("mean").filter(pl.col("d_model") == pl.col("d_model").max()).first()
+          - pl.col("mean").filter(pl.col("d_model") == pl.col("d_model").min()).first()).alias("d768_minus_d128"))
+    .sort("lift_of", "size")
+)
+print(level.filter(pl.col("size") == 1000).pivot(on="series", index="arch", values="mean"))
+print(lift.pivot(on="n", index=["lift_of", "arch"], values="mean").sort("lift_of", "arch"))
+print(rise)
 
 # ---------------------------------------------------------------- panels
 def x_width(values, angle=0):
     return alt.X("d_model:Q").scale(type="log").axis(values=values, format="d", labelAngle=angle, labelOverlap=False).title("model width (d_model)")
 
 
+WIDTHS = sorted(runs["d_model"].unique())
+
+
 def cross_section(size, first):
     d = level.filter(pl.col("size") == size)
-    x = x_width(sorted(d["d_model"].unique()))
+    x = x_width(WIDTHS)
     y_dom = [0.55, 0.78]
     color = alt.Color("series:N").scale(domain=list(COLORS), range=list(COLORS.values())).title(None)
     y = alt.Y("mean:Q").scale(domain=y_dom).title("val3 AUROC" if first else None)
@@ -91,20 +106,32 @@ def cross_section(size, first):
     lines = alt.Chart(d).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(filled=True, size=32)).encode(
         x, y, color)
     return alt.layer(floor, whiskers, lines).properties(
-        width=210, height=220, title=alt.TitleParams(f"n = {size:,} labelled windows", fontWeight="normal"))
+        width=200, height=220, title=alt.TitleParams(f"n = {size:,} labelled windows", fontWeight="normal"))
 
 
-probe_panel = (
-    alt.Chart(probe).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(filled=True, size=32)).encode(
-        x_width(sorted(probe["d_model"].unique()), angle=-35),
-        alt.Y("auroc:Q").scale(zero=False).title("val1 linear-probe AUROC"),
-        alt.Color("series:N").scale(domain=list(PROBE_COLORS), range=list(PROBE_COLORS.values())).title(None))
-    .properties(width=260, height=220, title=alt.TitleParams("pretrained encoder, no labels", fontWeight="normal"))
-)
+lift_dom = [min(0.0, float(lift["lo"].min())) - 0.01, float(lift["hi"].max()) + 0.01]
+
+
+def lift_panel(label, first):
+    d = lift.filter(pl.col("lift_of") == label)
+    x = x_width(WIDTHS)
+    color = alt.Color("n:N").scale(domain=list(N_COLORS), range=list(N_COLORS.values())).title("labelled windows")
+    y = alt.Y("mean:Q").scale(domain=lift_dom).title("paired lift (val3 AUROC)" if first else None)
+    y = y if first else y.axis(labels=False, ticks=False)
+    zero = alt.Chart(pl.DataFrame({"y": [0.0]})).mark_rule(strokeDash=[4, 4], color="#9c9c9c").encode(
+        alt.Y("y:Q").scale(domain=lift_dom))
+    whiskers = alt.Chart(d.filter(pl.col("n_reps") > 1)).mark_rule(strokeWidth=1.2).encode(
+        x, alt.Y("lo:Q").scale(domain=lift_dom), alt.Y2("hi:Q"), color)
+    lines = alt.Chart(d).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(filled=True, size=32)).encode(
+        x, y, color)
+    return alt.layer(zero, whiskers, lines).properties(
+        width=200, height=220, title=alt.TitleParams(label, fontWeight="normal"))
+
 
 panel_a = alt.hconcat(cross_section(SIZES[0], True), cross_section(SIZES[1], False), spacing=8).properties(
     title=alt.TitleParams("a", anchor="start", fontWeight="bold", fontSize=13))
-panel_b = probe_panel.properties(title=alt.TitleParams("b", anchor="start", fontWeight="bold", fontSize=13))
+panel_b = alt.hconcat(*[lift_panel(l, i == 0) for i, l in enumerate(LIFTS)], spacing=8).properties(
+    title=alt.TitleParams("b", anchor="start", fontWeight="bold", fontSize=13))
 chart = (
     alt.hconcat(panel_a, panel_b, spacing=50)
     .resolve_scale(color="independent")
@@ -116,11 +143,12 @@ chart.save(str(OUT / "fig3_capacity_scaling.svg"))
 chart.save(str(OUT / "fig3_capacity_scaling.png"), ppi=300)
 
 stats = {
-    "a": {"metric": "val3 AUROC of the val2-selected checkpoint; mean over reps, whiskers min-max",
-          "source": str(METRICS.relative_to(ROOT)), "ipd_floor_auroc": FLOOR, "rows": level.to_dicts()},
-    "b": {"metric": "val1 probe AUROC / top-1 at the auto_best checkpoint (argmax probe top-1) and at step 0",
-          "sources": {"runs": str(SSL_RUNS.relative_to(ROOT)), "curves": str(SSL_CURVES.relative_to(ROOT))},
-          "rows": probe.to_dicts()},
+    "metric": "val3 AUROC of the val2-selected checkpoint; mean over reps, whiskers min-max",
+    "source": str(METRICS.relative_to(ROOT)),
+    "series": {f"{e}/{i}": s for (e, i), s in SERIES.items()},
+    "a": {"ipd_floor_auroc": FLOOR, "rows": level.to_dicts()},
+    "b": {"lifts": {k: list(v) for k, v in LIFTS.items()}, "rows": lift.to_dicts(),
+          "rise_over_width": rise.to_dicts()},
 }
 (OUT / "stats.json").write_text(json.dumps(stats, indent=2))
 print(f"wrote {OUT}/fig3_capacity_scaling.svg/.png and stats.json")

@@ -1,8 +1,8 @@
 """Supplementary Table 2: the ssl_58 pretraining runs behind the headline figures.
 
 One column per encoder (d128_L4, d256_L8, d512_L8, d768_L8 are the fine-tuned
-models of Figs 2-5; d1024_L8 appears only in the pretraining-probe panel of
-Fig 3b). Every value is derived from the run's own artifacts, never typed in.
+models of Figs 2-4; d1024_L8 was pretrained but is not an analysis point, see
+its column note). Every value is derived from the run's own artifacts, never typed in.
 The raw reads happen once in scripts/ssl_collect.py; this script reads its
 three parquets under data/02_analysis/:
 
@@ -42,11 +42,11 @@ RUNS = ROOT / "data/02_analysis/ssl_runs.parquet"
 CURVES = ROOT / "data/02_analysis/ssl_probe_curves.parquet"
 ATTEMPTS = ROOT / "data/02_analysis/ssl_attempts.parquet"
 ARCHS = {  # arch -> where the manuscript uses it (table column order)
-    "d128_L4": "Figs 2-5 (fine-tuned)",
-    "d256_L8": "Figs 2-5 (fine-tuned)",
-    "d512_L8": "Figs 2-5 (fine-tuned)",
-    "d768_L8": "Figs 2-5 (fine-tuned)",
-    "d1024_L8": "Fig 3b only (probe)",
+    "d128_L4": "Figs 2-4, S3, S4 (fine-tuned)",
+    "d256_L8": "Figs 2-4, S3, S4 (fine-tuned)",
+    "d512_L8": "Figs 2-4, S3, S4 (fine-tuned)",
+    "d768_L8": "Figs 2-4, S3, S4 (fine-tuned)",
+    "d1024_L8": "excluded: base run + min-LR continuation, schedule not comparable (methodology 2026-09-11)",
 }
 
 runs_all, curves_all, attempts_all = (pl.read_parquet(p) for p in (RUNS, CURVES, ATTEMPTS))

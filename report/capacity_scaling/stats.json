@@ -1,7 +1,12 @@
 {
+  "metric": "val3 AUROC of the val2-selected checkpoint; mean over reps, whiskers min-max",
+  "source": "data/02_analysis/ft_metrics.parquet",
+  "series": {
+    "finetune_frozen_full/ssl_58_best": "frozen SSL",
+    "finetune_stable_joint/ssl_58_best": "SSL fine-tuned",
+    "finetune_stable_joint/random": "from scratch"
+  },
   "a": {
-    "metric": "val3 AUROC of the val2-selected checkpoint; mean over reps, whiskers min-max",
-    "source": "data/02_analysis/ft_metrics.parquet",
     "ipd_floor_auroc": 0.5707990936789868,
     "rows": [
       {
@@ -271,111 +276,366 @@
     ]
   },
   "b": {
-    "metric": "val1 probe AUROC / top-1 at the auto_best checkpoint (argmax probe top-1) and at step 0",
-    "sources": {
-      "runs": "data/02_analysis/ssl_runs.parquet",
-      "curves": "data/02_analysis/ssl_probe_curves.parquet"
+    "lifts": {
+      "frozen SSL minus from scratch": [
+        "frozen SSL",
+        "from scratch"
+      ],
+      "SSL fine-tuned minus from scratch": [
+        "SSL fine-tuned",
+        "from scratch"
+      ]
     },
     "rows": [
       {
         "arch": "d128_L4",
         "d_model": 128,
-        "series": "pretrained",
-        "step": 2280000,
-        "top1": 0.65466,
-        "auroc": 0.717767,
-        "max_step": 2400000,
-        "best_auroc": 0.717767
+        "size": 1000,
+        "mean": 0.006621646881103516,
+        "sd": 0.02701135508022453,
+        "lo": -0.02772688865661621,
+        "hi": 0.04694896936416626,
+        "n_pos": 4,
+        "n_reps": 5,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "1k"
       },
       {
         "arch": "d256_L8",
         "d_model": 256,
-        "series": "pretrained",
-        "step": 140000,
-        "top1": 0.681564,
-        "auroc": 0.750228,
-        "max_step": 4390000,
-        "best_auroc": 0.750504
+        "size": 1000,
+        "mean": 0.04776773452758789,
+        "sd": 0.013359170573128874,
+        "lo": 0.03470104932785034,
+        "hi": 0.06820756196975708,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "1k"
       },
       {
         "arch": "d512_L8",
         "d_model": 512,
-        "series": "pretrained",
-        "step": 3360000,
-        "top1": 0.70297,
-        "auroc": 0.780124,
-        "max_step": 5230000,
-        "best_auroc": 0.780281
+        "size": 1000,
+        "mean": 0.09201222658157349,
+        "sd": 0.011153814202160313,
+        "lo": 0.07356137037277222,
+        "hi": 0.10189926624298096,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "1k"
       },
       {
         "arch": "d768_L8",
         "d_model": 768,
-        "series": "pretrained",
-        "step": 3520000,
-        "top1": 0.713256,
-        "auroc": 0.790928,
-        "max_step": 5700000,
-        "best_auroc": 0.791703
-      },
-      {
-        "arch": "d1024_L8",
-        "d_model": 1024,
-        "series": "pretrained",
-        "step": 2930000,
-        "top1": 0.709006,
-        "auroc": 0.784143,
-        "max_step": 3100000,
-        "best_auroc": 0.784143
+        "size": 1000,
+        "mean": 0.10423667430877685,
+        "sd": 0.013479802172436278,
+        "lo": 0.08647501468658447,
+        "hi": 0.12404477596282959,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "1k"
       },
       {
         "arch": "d128_L4",
         "d_model": 128,
-        "series": "random init",
-        "step": 0,
-        "top1": 0.615002,
-        "auroc": 0.659077,
-        "max_step": 2400000,
-        "best_auroc": null
+        "size": 5000,
+        "mean": 0.04877790212631226,
+        "sd": 0.015088109077448106,
+        "lo": 0.032579898834228516,
+        "hi": 0.07019543647766113,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "5k"
       },
       {
         "arch": "d256_L8",
         "d_model": 256,
-        "series": "random init",
-        "step": 0,
-        "top1": 0.635366,
-        "auroc": 0.685579,
-        "max_step": 4390000,
-        "best_auroc": null
+        "size": 5000,
+        "mean": 0.0693665623664856,
+        "sd": 0.011159381432212111,
+        "lo": 0.059491753578186035,
+        "hi": 0.08747595548629761,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "5k"
       },
       {
         "arch": "d512_L8",
         "d_model": 512,
-        "series": "random init",
-        "step": 0,
-        "top1": 0.638234,
-        "auroc": 0.705494,
-        "max_step": 5230000,
-        "best_auroc": null
+        "size": 5000,
+        "mean": 0.09477126598358154,
+        "sd": 0.013035194013755441,
+        "lo": 0.0808836817741394,
+        "hi": 0.11150014400482178,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "5k"
       },
       {
         "arch": "d768_L8",
         "d_model": 768,
-        "series": "random init",
-        "step": 0,
-        "top1": 0.642898,
-        "auroc": 0.715649,
-        "max_step": 5700000,
-        "best_auroc": null
+        "size": 5000,
+        "mean": 0.0889487624168396,
+        "sd": 0.009957440645735782,
+        "lo": 0.07855802774429321,
+        "hi": 0.10220736265182495,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "5k"
       },
       {
-        "arch": "d1024_L8",
-        "d_model": 1024,
-        "series": "random init",
-        "step": 0,
-        "top1": 0.657642,
-        "auroc": 0.716513,
-        "max_step": 3100000,
-        "best_auroc": null
+        "arch": "d128_L4",
+        "d_model": 128,
+        "size": 10000,
+        "mean": 0.0661039153734843,
+        "sd": 0.0035430484443271086,
+        "lo": 0.06216305494308472,
+        "hi": 0.06902587413787842,
+        "n_pos": 3,
+        "n_reps": 3,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "10k"
+      },
+      {
+        "arch": "d256_L8",
+        "d_model": 256,
+        "size": 10000,
+        "mean": 0.07157540321350098,
+        "sd": 0.012230156199150969,
+        "lo": 0.0599403977394104,
+        "hi": 0.08432447910308838,
+        "n_pos": 3,
+        "n_reps": 3,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "10k"
+      },
+      {
+        "arch": "d512_L8",
+        "d_model": 512,
+        "size": 10000,
+        "mean": 0.08667618036270142,
+        "sd": 0.006239264141450946,
+        "lo": 0.08101636171340942,
+        "hi": 0.09336656332015991,
+        "n_pos": 3,
+        "n_reps": 3,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "10k"
+      },
+      {
+        "arch": "d768_L8",
+        "d_model": 768,
+        "size": 10000,
+        "mean": 0.08470306793848674,
+        "sd": 0.00825320180685298,
+        "lo": 0.07701963186264038,
+        "hi": 0.09342730045318604,
+        "n_pos": 3,
+        "n_reps": 3,
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "n": "10k"
+      },
+      {
+        "arch": "d128_L4",
+        "d_model": 128,
+        "size": 1000,
+        "mean": 0.01297614574432373,
+        "sd": 0.02479622480400671,
+        "lo": -0.0269010066986084,
+        "hi": 0.0341033935546875,
+        "n_pos": 4,
+        "n_reps": 5,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "1k"
+      },
+      {
+        "arch": "d256_L8",
+        "d_model": 256,
+        "size": 1000,
+        "mean": 0.04542958736419678,
+        "sd": 0.014349648792599983,
+        "lo": 0.030505597591400146,
+        "hi": 0.06567740440368652,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "1k"
+      },
+      {
+        "arch": "d512_L8",
+        "d_model": 512,
+        "size": 1000,
+        "mean": 0.08249698877334595,
+        "sd": 0.02138323319024251,
+        "lo": 0.05477625131607056,
+        "hi": 0.1092749834060669,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "1k"
+      },
+      {
+        "arch": "d768_L8",
+        "d_model": 768,
+        "size": 1000,
+        "mean": 0.09747542142868042,
+        "sd": 0.012470819662200514,
+        "lo": 0.08430874347686768,
+        "hi": 0.1170768141746521,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "1k"
+      },
+      {
+        "arch": "d128_L4",
+        "d_model": 128,
+        "size": 5000,
+        "mean": 0.02072967290878296,
+        "sd": 0.012145212362521614,
+        "lo": 0.005486428737640381,
+        "hi": 0.03892672061920166,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "5k"
+      },
+      {
+        "arch": "d256_L8",
+        "d_model": 256,
+        "size": 5000,
+        "mean": 0.04808474779129028,
+        "sd": 0.00967127983027639,
+        "lo": 0.03728783130645752,
+        "hi": 0.06376791000366211,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "5k"
+      },
+      {
+        "arch": "d512_L8",
+        "d_model": 512,
+        "size": 5000,
+        "mean": 0.07751432657241822,
+        "sd": 0.010200858398566876,
+        "lo": 0.062245965003967285,
+        "hi": 0.09058570861816406,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "5k"
+      },
+      {
+        "arch": "d768_L8",
+        "d_model": 768,
+        "size": 5000,
+        "mean": 0.07981255054473876,
+        "sd": 0.009072547794844133,
+        "lo": 0.0694083571434021,
+        "hi": 0.08978891372680664,
+        "n_pos": 5,
+        "n_reps": 5,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "5k"
+      },
+      {
+        "arch": "d128_L4",
+        "d_model": 128,
+        "size": 10000,
+        "mean": 0.026486655076344807,
+        "sd": 0.0047037318350046636,
+        "lo": 0.02106565237045288,
+        "hi": 0.029488086700439453,
+        "n_pos": 3,
+        "n_reps": 3,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "10k"
+      },
+      {
+        "arch": "d256_L8",
+        "d_model": 256,
+        "size": 10000,
+        "mean": 0.050794521967569985,
+        "sd": 0.006664262591223549,
+        "lo": 0.045453548431396484,
+        "hi": 0.05826270580291748,
+        "n_pos": 3,
+        "n_reps": 3,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "10k"
+      },
+      {
+        "arch": "d512_L8",
+        "d_model": 512,
+        "size": 10000,
+        "mean": 0.07028653224309285,
+        "sd": 0.010266963404426382,
+        "lo": 0.05880969762802124,
+        "hi": 0.07859832048416138,
+        "n_pos": 3,
+        "n_reps": 3,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "10k"
+      },
+      {
+        "arch": "d768_L8",
+        "d_model": 768,
+        "size": 10000,
+        "mean": 0.07282078266143799,
+        "sd": 0.008263572423440415,
+        "lo": 0.06771284341812134,
+        "hi": 0.0823546051979065,
+        "n_pos": 3,
+        "n_reps": 3,
+        "lift_of": "frozen SSL minus from scratch",
+        "n": "10k"
+      }
+    ],
+    "rise_over_width": [
+      {
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "size": 1000,
+        "n": "1k",
+        "d768_minus_d128": 0.09761502742767333
+      },
+      {
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "size": 5000,
+        "n": "5k",
+        "d768_minus_d128": 0.04017086029052735
+      },
+      {
+        "lift_of": "SSL fine-tuned minus from scratch",
+        "size": 10000,
+        "n": "10k",
+        "d768_minus_d128": 0.01859915256500244
+      },
+      {
+        "lift_of": "frozen SSL minus from scratch",
+        "size": 1000,
+        "n": "1k",
+        "d768_minus_d128": 0.08449927568435668
+      },
+      {
+        "lift_of": "frozen SSL minus from scratch",
+        "size": 5000,
+        "n": "5k",
+        "d768_minus_d128": 0.05908287763595581
+      },
+      {
+        "lift_of": "frozen SSL minus from scratch",
+        "size": 10000,
+        "n": "10k",
+        "d768_minus_d128": 0.046334127585093185
       }
     ]
   }

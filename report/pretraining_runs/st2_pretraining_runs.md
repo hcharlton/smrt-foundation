@@ -1,6 +1,6 @@
 | | d128_L4 | d256_L8 | d512_L8 | d768_L8 | d1024_L8 |
 |---|---|---|---|---|---|
-| used in | Figs 2-5 (fine-tuned) | Figs 2-5 (fine-tuned) | Figs 2-5 (fine-tuned) | Figs 2-5 (fine-tuned) | Fig 3b only (probe) |
+| used in | Figs 2-4, S3, S4 (fine-tuned) | Figs 2-4, S3, S4 (fine-tuned) | Figs 2-4, S3, S4 (fine-tuned) | Figs 2-4, S3, S4 (fine-tuned) | excluded: base run + min-LR continuation, schedule not comparable (methodology 2026-09-11) |
 | d_model / layers / heads | 128 / 4 / 2 | 256 / 8 / 4 | 512 / 8 / 8 | 768 / 8 / 12 | 1024 / 8 / 16 |
 | encoder parameters (PE buffer excluded) | 1,220,096 | 8,019,968 | 32,030,720 | 72,032,256 | 128,024,576 |
 | autoencoder parameters (encoder + decoder) | 1,351,682 | 8,545,282 | 34,129,922 | 76,753,922 | 136,417,282 |

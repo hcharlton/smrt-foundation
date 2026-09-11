@@ -27,8 +27,7 @@ REPORT_ITEMS = {
     },
     'fig3_capacity_scaling': {
         'script': 'report/capacity_scaling/plot.py',
-        'inputs': [f'{A}/ft_metrics.parquet', 'analysis/5mc_ipd_floor/stats.json',
-                   f'{A}/ssl_runs.parquet', f'{A}/ssl_probe_curves.parquet'],
+        'inputs': [f'{A}/ft_metrics.parquet', 'analysis/5mc_ipd_floor/stats.json'],
         'outputs': ['report/capacity_scaling/fig3_capacity_scaling.svg',
                     'report/capacity_scaling/fig3_capacity_scaling.png',
                     'report/capacity_scaling/stats.json'],
@@ -49,6 +48,13 @@ REPORT_ITEMS = {
         'outputs': ['report/supplement/readout_stability/s3_readout_stability.svg',
                     'report/supplement/readout_stability/s3_readout_stability.png',
                     'report/supplement/readout_stability/stats.json'],
+    },
+    's4_pretraining_probe': {
+        'script': 'report/supplement/pretraining_probe/plot.py',
+        'inputs': [f'{A}/ssl_runs.parquet', f'{A}/ssl_probe_curves.parquet', 'analysis/5mc_ipd_floor/stats.json'],
+        'outputs': ['report/supplement/pretraining_probe/s4_pretraining_probe.svg',
+                    'report/supplement/pretraining_probe/s4_pretraining_probe.png',
+                    'report/supplement/pretraining_probe/stats.json'],
     },
     'st1_endpoints': {
         'script': 'report/endpoints/make_tables.py',
