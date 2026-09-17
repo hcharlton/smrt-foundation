@@ -6,7 +6,7 @@ the stable recipe change about it.
     random; 100-step budget), dashed = the early-stopped end-to-end recipe
     (encoder LR 3e-4, stops where val loss stopped improving for 8 eval
     points), dotted = the stable end-to-end recipe (encoder LR 3e-5, no early
-    stop, 120-step budget; the Fig 2 series).
+    stop, 120-step budget; the Fig 1c series).
 (b) Frozen-probe val3 AUROC of the SSL encoder before and after end-to-end
     fine-tuning with the EARLY-STOPPED recipe at n = 1k and n = 10k
     (analysis/5mc_finetune_feature_drift, computed on that arm's checkpoints):

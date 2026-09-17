@@ -200,7 +200,7 @@ Each entry in `FINETUNE_EXPERIMENTS` also registers an analysis half
   auto_best), `ssl_probe_curves.parquet` (one row per milestone: val1 probe
   and checkpoint mtime) and `ssl_attempts.parquet` (one row per slurm job).
   `--run ARCH=DIR` repeats per segment in training order (d1024 = base run,
-  then `_long`). ST2-ST5 and Fig 3b read these; nothing under `report/`
+  then `_long`). ST2-ST5 and S4 read these; nothing under `report/`
   reads an SSL run dir any more (2026-09-09).
 - `dataset_inventory` (`scripts/dataset_inventory.py`) -- BAM headers, memmap
   schema.json files and shard headers, zarr shapes and the m6A partition
@@ -258,8 +258,8 @@ pre-rename history). CpG diagnostics: `analysis/5mc_model_size_scaling/`
 `analysis/5mc_grid_gap/` (paired lift vs train size) and
 `analysis/5mc_confidence_histogram/` (logit distributions by class from the
 `pred_*` parquet dumps); `analysis/5mc_auroc_scaling/` is superseded (best-val2
-oracle endpoint). Manuscript figures: `report/5mc_label_efficiency/`,
-`report/capacity_scaling/`, `report/m6a_label_efficiency/`,
+oracle endpoint). Manuscript figures: `report/5mc_ladder/` (Fig 1c, the drop-in
+SVG for the draw.io Fig 1), `report/5mc_lift/` (Fig 2), `report/m6a_label_efficiency/` (Fig 3),
 `report/endpoints/`; tables ST3-ST5 in `report/datasets/`, `report/evaluation_contract/`, `report/recipes/`. Supplement figures live one level down in `report/supplement/<folder>/` under the same rules (declared inputs, outputs beside the script, registered in `scripts/utils/report_items.py`); the first is `report/supplement/readout_stability/` (S3, the former Fig 5, moved 2026-09-10). Table outputs carry their manuscript number as a filename prefix (`st1_endpoints.csv`), figures theirs (`fig2_...png`, `s3_...png`); folders stay descriptive.
 
 ## Report

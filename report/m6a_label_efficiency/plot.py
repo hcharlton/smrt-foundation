@@ -1,7 +1,7 @@
-"""Manuscript Fig 4: m6A label efficiency under both readouts (twin of Fig 2).
+"""Manuscript Fig 3: m6A label efficiency under both readouts (twin of Fig 1c and Fig 2a, b).
 
 (a) AUPR at natural prevalence (12.9%) on the full val3 split vs number of
-    labelled training windows, one panel per architecture. Series as in Fig 2,
+    labelled training windows, one panel per architecture. Series as in Fig 1c,
     all full-budget arms with no early stopping: frozen SSL (m6a_frozen_full),
     SSL fine-tuned (m6a_stable_joint, ssl init) and from scratch
     (m6a_stable_joint, random init). Mean over replicates, whiskers = min-max.
@@ -210,8 +210,8 @@ chart = (
     .configure_legend(labelFontSize=10, titleFontSize=11, symbolStrokeWidth=2)
     .configure_view(strokeWidth=0)
 )
-chart.save(str(OUT / "fig4_m6a_label_efficiency.svg"))
-chart.save(str(OUT / "fig4_m6a_label_efficiency.png"), ppi=300)
+chart.save(str(OUT / "fig3_m6a_label_efficiency.svg"))
+chart.save(str(OUT / "fig3_m6a_label_efficiency.png"), ppi=300)
 
 stats = {
     "metric": "AUPR at natural prevalence on full val3 from the prediction dumps; mean over reps, whiskers min-max",
@@ -231,4 +231,4 @@ stats = {
                          "rows": multipliers},
 }
 (OUT / "stats.json").write_text(json.dumps(stats, indent=2))
-print(f"wrote {OUT}/fig4_m6a_label_efficiency.svg/.png and stats.json")
+print(f"wrote {OUT}/fig3_m6a_label_efficiency.svg/.png and stats.json")

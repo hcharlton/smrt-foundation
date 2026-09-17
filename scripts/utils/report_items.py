@@ -18,26 +18,26 @@ A = 'data/02_analysis'
 CONFIG = 'scripts/experiments/{}/config.yaml'
 
 REPORT_ITEMS = {
-    'fig2_5mc_label_efficiency': {
-        'script': 'report/5mc_label_efficiency/plot.py',
+    'fig1c_5mc_ladder': {
+        'script': 'report/5mc_ladder/plot.py',
         'inputs': [f'{A}/ft_metrics.parquet', 'analysis/5mc_ipd_floor/stats.json'],
-        'outputs': ['report/5mc_label_efficiency/fig2_5mc_label_efficiency.svg',
-                    'report/5mc_label_efficiency/fig2_5mc_label_efficiency.png',
-                    'report/5mc_label_efficiency/stats.json'],
+        'outputs': ['report/5mc_ladder/fig1c_5mc_ladder.svg',
+                    'report/5mc_ladder/fig1c_5mc_ladder.png',
+                    'report/5mc_ladder/stats.json'],
     },
-    'fig3_capacity_scaling': {
-        'script': 'report/capacity_scaling/plot.py',
+    'fig2_5mc_lift': {
+        'script': 'report/5mc_lift/plot.py',
         'inputs': [f'{A}/ft_metrics.parquet', 'analysis/5mc_ipd_floor/stats.json'],
-        'outputs': ['report/capacity_scaling/fig3_capacity_scaling.svg',
-                    'report/capacity_scaling/fig3_capacity_scaling.png',
-                    'report/capacity_scaling/stats.json'],
+        'outputs': ['report/5mc_lift/fig2_5mc_lift.svg',
+                    'report/5mc_lift/fig2_5mc_lift.png',
+                    'report/5mc_lift/stats.json'],
     },
-    'fig4_m6a_label_efficiency': {
+    'fig3_m6a_label_efficiency': {
         'script': 'report/m6a_label_efficiency/plot.py',
         'inputs': [f'{A}/pred_metrics.parquet', 'analysis/m6a_ipd_floor/stats.json',
                    'analysis/m6a_pilot_vs_floor/stats.json'],
-        'outputs': ['report/m6a_label_efficiency/fig4_m6a_label_efficiency.svg',
-                    'report/m6a_label_efficiency/fig4_m6a_label_efficiency.png',
+        'outputs': ['report/m6a_label_efficiency/fig3_m6a_label_efficiency.svg',
+                    'report/m6a_label_efficiency/fig3_m6a_label_efficiency.png',
                     'report/m6a_label_efficiency/stats.json'],
     },
     's3_readout_stability': {  # supplement: report/supplement/<folder>/, same rules as report/

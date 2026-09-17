@@ -148,7 +148,7 @@
 | d768_L8 | 100,000 | 0.9639 | 0.9552 | 0.0086 | 1/1 |
 | d768_L8 | 8,000,000 | 0.9790 | 0.9773 | 0.0017 | 1/1 |
 
-[a] random d512_L8 at 100,000 (single run): the val2-accuracy-selected checkpoint is a memorised model (0.911 AUPR); its AUROC-selected sibling (step 1,302 of 11,760) scores 0.9945 vs 0.9910 balanced val2 AUROC and has no natural-prevalence dump. Drawn hollow in Fig 4.
+[a] random d512_L8 at 100,000 (single run): the val2-accuracy-selected checkpoint is a memorised model (0.911 AUPR); its AUROC-selected sibling (step 1,302 of 11,760) scores 0.9945 vs 0.9910 balanced val2 AUROC and has no natural-prevalence dump. Drawn hollow in Fig 3.
 
 ## m6A, frozen SSL vs from scratch (stable) (val3 AUPR (natural prevalence))
 
@@ -175,7 +175,7 @@
 | d768_L8 | 100,000 | 0.9535 | 0.9552 | -0.0018 | 0/1 |
 | d768_L8 | 8,000,000 | 0.9711 | 0.9773 | -0.0062 | 0/1 |
 
-[a] from scratch d512_L8 at 100,000 is the accuracy-selection artifact noted under the m6A end-to-end (stable) block; drawn hollow in Fig 4.
+[a] from scratch d512_L8 at 100,000 is the accuracy-selection artifact noted under the m6A end-to-end (stable) block; drawn hollow in Fig 3.
 
 ## m6A, frozen readout (val3 AUPR (natural prevalence))
 

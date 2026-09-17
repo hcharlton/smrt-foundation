@@ -4,12 +4,12 @@ One row per (benchmark, arm, architecture, train size): mean and sd of the
 val3 endpoint per init, the paired SSL-minus-random lift (both inits share the
 label chunk and seed within a replicate), and the sign count. Arms: frozen
 readout, end-to-end (stable) and end-to-end (early-stopped); the stable arm's
-within-arm block is Fig 2 / Fig 4 panel c. 5mC rows use the val3 AUROC from
+within-arm block is Fig 2b / Fig 3c. 5mC rows use the val3 AUROC from
 data/02_analysis/ft_metrics.parquet; m6A rows use the natural-prevalence val3
 AUPR from data/02_analysis/pred_metrics.parquet and are omitted with a note
 until that parquet exists (the balanced fteval metric is never used for m6A).
 A cross-arm block pairs frozen SSL against the stable arm's from scratch on
-both benchmarks (Fig 2 / Fig 4 panel b). Cells listed in FOOTNOTES get a
+both benchmarks (Fig 2a / Fig 3b). Cells listed in FOOTNOTES get a
 bracketed marker and a note under their block in the markdown only; the csv
 is unmarked. Writes st1_endpoints.csv and st1_endpoints.md beside this script.
 
@@ -32,15 +32,15 @@ ARMS = {  # experiment -> (benchmark, arm)
     "m6a_stable_joint": ("m6A", "end-to-end (stable)"),
     "m6a_grid_2_2": ("m6A", "end-to-end (early-stopped)"),
 }
-FROM_SCRATCH_ARM = "end-to-end (stable)"  # the from-scratch baseline of Fig 2 / Fig 4
+FROM_SCRATCH_ARM = "end-to-end (stable)"  # the from-scratch baseline of Figs 1c, 2 and 3
 FOOTNOTES = {  # (benchmark, arm, arch, size) -> note under the block, marked on the random / from-scratch cell and the lift (md only)
     ("m6A", "end-to-end (stable)", "d512_L8", 100000):
         "random d512_L8 at 100,000 (single run): the val2-accuracy-selected checkpoint is a memorised model (0.911 AUPR); "
         "its AUROC-selected sibling (step 1,302 of 11,760) scores 0.9945 vs 0.9910 balanced val2 AUROC and has no "
-        "natural-prevalence dump. Drawn hollow in Fig 4.",
+        "natural-prevalence dump. Drawn hollow in Fig 3.",
     ("m6A", "frozen SSL vs from scratch (stable)", "d512_L8", 100000):
         "from scratch d512_L8 at 100,000 is the accuracy-selection artifact noted under the m6A end-to-end (stable) block; "
-        "drawn hollow in Fig 4.",
+        "drawn hollow in Fig 3.",
 }
 ARCH_ORDER = ["d128_L4", "d256_L8", "d512_L8", "d768_L8"]
 
