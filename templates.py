@@ -129,6 +129,31 @@ def zarr_conversion(bam_path, output_path, n_reads, optional_tags, config,
                            spec=spec, group=group)
 
 
+def zarr_conversion_v3(bam_path, output_path, n_reads, optional_tags, config,
+                       profile=False, *, group):
+    """BAM -> zarr uint8 CSR store with every read in native orientation
+    (`scripts.bam_to_zarr_v3`, docs/indexing_bug_v3.md defect B). Same command
+    line and options as `zarr_conversion`; `profile` is accepted because
+    `register_dataset` passes it, and ignored (the v3 writer has no profiler).
+    """
+    inputs = {'in_file': bam_path}
+    outputs = {'out_file': output_path}
+
+    tags_str = ' '.join(optional_tags)
+
+    spec = f"""
+{conda_prelude()}
+python -m scripts.bam_to_zarr_v3 \
+    --input {bam_path} \
+    --n_reads {n_reads} \
+    --output_path {output_path} \
+    --optional_tags {tags_str} \
+    --config {config}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**BAM_SCAN},
+                           spec=spec, group=group)
+
+
 def memmap_conversion(
     zarr_path,
     output_path,
@@ -171,6 +196,40 @@ def memmap_conversion(
     {rc_flag} \
     {norm_flag} \
     {filter_qual_flag}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
+                           spec=spec, group=group)
+
+
+def memmap_conversion_v3(zarr_path, output_path, config_path,
+                         shard_size=16384, shards=0, context=4096,
+                         fwd_features=('seq', 'fi', 'fp'),
+                         rev_features=('seq', 'ri', 'rp'),
+                         *, group):
+    """zarr -> 4-channel raw SSL memmap shards with both strand views built from
+    their own kinetics (`scripts.zarr_to_memmap_v3`, docs/indexing_bug_v3.md
+    defect C). The memmap_raw command line minus the unused normalize /
+    filter_qual flags; the zarr must be native-oriented (`zarr_conversion_v3`).
+    """
+    inputs = {'in_file': zarr_path}
+    outputs = {'out_file': output_path}
+
+    fwd_str = " ".join(fwd_features)
+    rev_str = " ".join(rev_features)
+
+    spec = f"""
+{conda_prelude()}
+
+python -m scripts.zarr_to_memmap_v3 \
+    --input_path {zarr_path} \
+    --output_path {output_path} \
+    --config_path {config_path} \
+    --shard_size {shard_size} \
+    --max_shards {shards} \
+    --context {context} \
+    --fwd_features {fwd_str} \
+    --rev_features {rev_str} \
+    --reverse_complement
 """
     return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
                            spec=spec, group=group)
@@ -220,6 +279,38 @@ def memmap_cpg_conversion(zarr_path, output_path, config_path,
 {conda_prelude()}
 
 {profiler_env} python -m scripts.zarr_to_methyl_memmap_v2 \
+    --input_path {zarr_path} \
+    --output_path {output_path} \
+    --config_path {config_path} \
+    --shard_size {shard_size} \
+    --max_shards {shards} \
+    --context {context} \
+    --val1_pct {val1_pct} \
+    --val2_pct {val2_pct} \
+    --val3_pct {val3_pct} \
+    --seed {seed}
+"""
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
+                           spec=spec, group=group)
+
+
+def memmap_cpg_conversion_v3(zarr_path, output_path, config_path,
+                             shard_size=4 * 2**20, shards=0, context=32,
+                             val1_pct=0.10, val2_pct=0.10, val3_pct=0.10,
+                             seed=42, profile=False, *, group):
+    """zarr -> CpG-centred labelled windows, four-way split, with the reverse
+    view's kinetics unflipped (`scripts.zarr_to_methyl_memmap_v3`,
+    docs/indexing_bug_v3.md defect A). Same command line as
+    `memmap_cpg_conversion`, so the v3 store has the same rows in the same
+    order and split as the v2 store. `profile` is ignored.
+    """
+    inputs = {'in_file': zarr_path}
+    outputs = {'out_file': f'{output_path}'}
+
+    spec = f"""
+{conda_prelude()}
+
+python -m scripts.zarr_to_methyl_memmap_v3 \
     --input_path {zarr_path} \
     --output_path {output_path} \
     --config_path {config_path} \

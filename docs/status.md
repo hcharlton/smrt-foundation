@@ -1,5 +1,5 @@
 # Research Status
-*Last updated: 2026-09-19 (NEW: the strand-view bug is verified independently and its fix plan is approved; Phase 1 done, tests/test_strand_views.py fails on today's writers by design; otherwise as 09-17: linear baseline, report/slides, full-budget arms, d1024 excluded)*
+*Last updated: 2026-09-19 (NEW: the strand-view bug is verified independently and its fix plan is approved; Phases 1 and 2 (code) done, the v3 writers pass the physical tests, three rebuilds and the cheap arm await submission; otherwise as 09-17: linear baseline, report/slides, full-budget arms, d1024 excluded)*
 
 ## Objective
 
@@ -93,11 +93,17 @@ five gated phases, new code beside the old, new roots cpg_*_v3.memmap /
 yoran_v3.zarr / yoran_raw_v3.memmap, nothing overwritten:
 - Phase 1 DONE 09-19: tests/test_strand_views.py fails 3 of 4 on today's
   writers by design (methodology 09-19: band-mass statistics, not the argmax).
-- Phase 2 next: bam_to_zarr_v3, zarr_to_memmap_v3, zarr_to_methyl_memmap_v3
-  with sibling templates and variant rows; rebuild the CpG stores (CPU, ~2 h)
-  and the yoran zarr + memmap + pair-val (BAM scan + 4.4 TB); the cheap
-  experiment finetune_frozen_full_cpgv3 (old encoder, fixed CpG store, 1k to
-  10k first) decides Phase 3.
+- Phase 2 code DONE 09-19 (route alpha): scripts/{bam_to_zarr,zarr_to_memmap,
+  zarr_to_methyl_memmap}_v3.py beside the old ones, sibling templates, rows
+  memmap_v3 / memmap_raw_v3, entry yoran_v3 (CONFIG['datasets_v3'], one
+  zarr_template keyword on register_dataset), finetune_frozen_full_cpgv3 (six
+  paths changed, existing ssl_58 encoders). Tests 8 passed / 5 strict xfails;
+  the v3 outputs pass every physical test (CpG odd rows 5.96 vs 0.17; segment
+  cells 10.54 / 15.79 / 9.63 / 14.59); v2 and v3 CpG stores pair row for row.
+  WAITING for the user to submit cpg_pos_to_memmap_v3 cpg_neg_to_memmap_v3,
+  yoran_v3_to_ssl_pair_val_v3 (chains zarr + memmap; hours + 4.4 TB) and the
+  cpgv3 1k / 5k / 10k targets; then check_v3.py and 5mc_cpgv3_by_view decide
+  Phase 3. `gwf run report collect_all` now pulls the cpgv3 arm until it lands.
 - Phase 3: ssl_64_autoencoder_indexed, the four widths on the fixed store, one
   4 x H200 node per width, two at a time, same recipe as ssl_58; Phase 4: the
   two arms (frozen, stable) on the fixed store with the ssl_64 encoders, m6A
@@ -119,8 +125,8 @@ docs/todo.md. Manuscript work packages:
 
 Tests (.venv): 09-04 327 passed / 12 skipped; +12 (09-09), +9 (09-10);
 test_report_registry 6 passed after the 09-14 figure set; 09-19
-tests/test_strand_views.py 3 failed / 1 passed by design (36 s); the three
-existing pipeline files unchanged, 44 passed (3 min).
+tests/test_strand_views.py 8 passed / 5 strict xfails (92 s; the old writers
+fail by design); the three existing pipeline files unchanged, 44 passed.
 
 ## Established results
 

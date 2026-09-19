@@ -91,9 +91,14 @@ changes and the acceptance test in docs/indexing_bug_v3.md. Order: 10 before
 Fix plan (approved 2026-09-19, five gated phases, new code beside the old):
 ~/.claude/plans/pasted-content-id-7305-make-a-graceful-shore.md. Phase 0
 (independent verification) and Phase 1 (tests/test_strand_views.py, fails
-on today's writers) done 2026-09-19. Next: Phase 2, the three v3 writers,
-gwf rows and keys, cpg_*_v3 and yoran_raw_v3 stores, finetune_frozen_full_cpgv3
-(the cheap experiment that decides whether to pretrain again).
+on today's writers) done 2026-09-19. Phase 2 code in place 2026-09-19 (the
+three v3 writers, sibling templates, rows and keys, finetune_frozen_full_cpgv3);
+waiting for the user to submit cpg_pos_to_memmap_v3 cpg_neg_to_memmap_v3, then
+yoran_v3_to_ssl_pair_val_v3, then the cpgv3 1k / 5k / 10k targets. After each:
+python analysis/strand_view_alignment/check_v3.py and
+python analysis/5mc_cpgv3_by_view/check.py; the log rows are [pending].
+NOTE: `gwf run report collect_all` now pulls the whole cpgv3 arm (the
+collectors and the three figures depend on it) until that arm has landed.
 
 8. CpG writer, second flip: scripts/zarr_to_methyl_memmap_v2.py:136-139 (and
    143-144). Every odd shard row has the kinetics of window position 31 - k

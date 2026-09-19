@@ -91,6 +91,7 @@ CONFIG = {
             'zarr': 'data/01_processed/ssl_sets/cpg_pos.zarr',
             'memmap': 'data/01_processed/val_sets/cpg_pos_v2.memmap',
             'memmap_fwdrev': 'data/01_processed/val_sets/cpg_pos_fwdrev.memmap',
+            'memmap_v3': 'data/01_processed/val_sets/cpg_pos_v3.memmap',
             'optional_tags': [],
             'n_reads': 0,
         },
@@ -99,6 +100,7 @@ CONFIG = {
             'zarr': 'data/01_processed/ssl_sets/cpg_neg.zarr',
             'memmap': 'data/01_processed/val_sets/cpg_neg_v2.memmap',
             'memmap_fwdrev': 'data/01_processed/val_sets/cpg_neg_fwdrev.memmap',
+            'memmap_v3': 'data/01_processed/val_sets/cpg_neg_v3.memmap',
             'optional_tags': [],
             'n_reads': 0,
         },
@@ -114,6 +116,22 @@ CONFIG = {
             'zarr': 'data/01_processed/ssl_sets/cpg_neg_subset.zarr',
             'memmap': 'data/01_processed/val_sets/cpg_neg_subset.memmap',
             'optional_tags': [],
+            'n_reads': 0,
+        },
+    },
+    # Native-oriented rebuilds of the aligned BAMs (docs/indexing_bug_v3.md,
+    # defect B): the same BAM through `scripts.bam_to_zarr_v3` into a new zarr
+    # root, then the v3 SSL memmap (defect C) and its pair-val set. Registered
+    # through register_dataset with the v3 zarr template; the old `yoran`
+    # entry and its stores are untouched. Folded into `datasets` once the
+    # fix is accepted (fix plan, fold-in list).
+    'datasets_v3': {
+        'yoran_v3': {
+            'bam': 'data/00_raw/unlabeled/yoran_kinetics_diploid.bam',
+            'zarr': 'data/01_processed/ssl_sets/yoran_v3.zarr',
+            'memmap_raw_v3': 'data/01_processed/ssl_sets/yoran_raw_v3.memmap',
+            'ssl_pair_val_v3': 'data/01_processed/val_sets/ssl_pair_val_yoran_v3.memmap',
+            'optional_tags': ['sm', 'sx'],
             'n_reads': 0,
         },
     },
@@ -247,6 +265,10 @@ FINETUNE_EXPERIMENTS = [
     # Reprobe dirs dedup against finetune_example's. Submit BY NAME.
     'scripts/experiments/finetune_stable_joint/config.yaml',
     'scripts/experiments/m6a_stable_joint/config.yaml',
+    # 2026-09-19: the frozen arm on the fixed CpG store (cpg_*_v3, docs/indexing_bug_v3.md defect A)
+    # with the EXISTING ssl_58 encoders; the only changes are the six data paths. Decides whether the
+    # pretraining is rerun (fix plan, Phase 2 gate). Submit the 1k / 5k / 10k targets first, by name.
+    'scripts/experiments/finetune_frozen_full_cpgv3/config.yaml',
 ]
 
 # SSL pretraining runs. One multi-GPU accelerate target each.
@@ -273,22 +295,28 @@ SSL_VARIANTS = {
                                                                 'filter_qual': True,
                                                                 'shards': 500}),
     'memmap_fwdrev':      (templates.memmap_fwdrev_conversion, {'profile': True}),
+    # both strand views from their own kinetics, on a native-oriented zarr (docs/indexing_bug_v3.md, defect C)
+    'memmap_raw_v3':      (templates.memmap_conversion_v3,     {'shards': 0}),
 }
 
 CPG_VARIANTS = {
     'memmap':        (templates.memmap_cpg_conversion,        {}),
     'memmap_fwdrev': (templates.memmap_cpg_fwdrev_conversion, {}),
+    # reverse view unflipped, same rows / order / split as `memmap` (docs/indexing_bug_v3.md, defect A)
+    'memmap_v3':     (templates.memmap_cpg_conversion_v3,     {}),
 }
 
 
 ############################# DATA TARGETS #####################################
 
-def register_dataset(name, data):
+def register_dataset(name, data, zarr_template=templates.zarr_conversion):
     """BAM -> zarr -> the memmap variants this dataset declares, plus the
-    downstream steps that consume them (validation, SSL pair-val sets)."""
+    downstream steps that consume them (validation, SSL pair-val sets).
+    `zarr_template` selects the BAM -> zarr writer at registration time
+    (`templates.zarr_conversion_v3` for the native-oriented rebuilds)."""
     zarr_target = gwf.target_from_template(
         name=f'{name}_to_zarr',
-        template=templates.zarr_conversion(
+        template=zarr_template(
             bam_path=data['bam'],
             output_path=data['zarr'],
             n_reads=data.get('n_reads', 0),
@@ -333,7 +361,8 @@ def register_dataset(name, data):
     # The pair-val sets consume a memmap built above, so they are wired
     # explicitly rather than driven off the variant table.
     for pair_key, source_key in (('ssl_pair_val', 'memmap_raw'),
-                                 ('ssl_pair_val_fwdrev', 'memmap_fwdrev')):
+                                 ('ssl_pair_val_fwdrev', 'memmap_fwdrev'),
+                                 ('ssl_pair_val_v3', 'memmap_raw_v3')):
         if pair_key not in data:
             continue
         if source_key not in built:
@@ -734,6 +763,9 @@ def register_ssl(config_path):
 
 for _name, _data in CONFIG['datasets'].items():
     register_dataset(_name, _data)
+
+for _name, _data in CONFIG.get('datasets_v3', {}).items():
+    register_dataset(_name, _data, zarr_template=templates.zarr_conversion_v3)
 
 for _name, _data in CONFIG.get('tissue_datasets', {}).items():
     register_tissue_dataset(_name, _data)
