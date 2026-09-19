@@ -1,6 +1,8 @@
 # Reverse-strand indexing bug, third iteration (v3)
 
 *Found 2026-09-17. Nothing is fixed yet: no code changed, no data rebuilt, no run repeated.*
+*Verified independently 2026-09-19 (Phase 0 of the fix plan, `~/.claude/plans/pasted-content-id-7305-make-a-graceful-shore.md`);*
+*the corrections of that check are marked "2026-09-19" in place. Physical tests: `tests/test_strand_views.py`.*
 *Evidence: `analysis/strand_view_alignment/` (check.py, stats.json), `analysis/5mc_latent_pca/`.*
 
 Plan for fix: ~/.claude/plans/pasted-content-id-7305-make-a-graceful-shore.md
@@ -76,6 +78,25 @@ This arithmetic assumes the zarr holds S and the tags in the same (native) orien
 That holds for unaligned BAMs and fails for reverse-mapped reads of an aligned BAM
 (defect B).
 
+**Verified on data (2026-09-19).** On 500 records of `da1_subset_10k.bam` (zarr and memmap built
+with the current writers in a scratch directory), pooled eta2 of log IPD[t] by base[t + d] over full
+4096-base segments, "upstream" = mean over d = -4 .. -2, "downstream" = mean over d = +2 .. +4, per
+mapping strand:
+
+| view construction | forward-mapped: up / down / ratio | reverse-mapped: up / down / ratio |
+|---|---|---|
+| forward view, stored seq (today) | 0.0084 / 0.0009 / 9.1 | 0.00003 / 0.00003 / 1.0 (B) |
+| forward view, native seq (B fixed) | 0.0084 / 0.0009 / 9.1 | 0.0087 / 0.0010 / 8.7 |
+| reverse view, native seq, `ri[L-b:L-a]` no flip (this section) | 0.0069 / 0.0006 / 12.3 | 0.0073 / 0.0008 / 9.8 |
+| reverse view, native seq, that slice flipped (v2, legacy) | 0.00002 / 0.00002 / 0.9 | 0.00007 / 0.00007 / 1.1 |
+| reverse view, native seq, same-index flip (v1, SSL writer) | 0.00001 / 0.00001 / 1.2 | 0.00005 / 0.00006 / 0.9 |
+| reverse view, today's writer on the stored seq (C on B) | 0.00001 / 0.00001 / 1.2 | 0.0007 / 0.0071 / 0.1 (mirrored) |
+
+The construction above gives the reverse view the forward view's profile for both mapping strands
+(forward view 0.0115 0.0091 0.0045 0.0052 0.0008 0.0084 | 0.0024 0.0001 0.0003 at d = -4 .. +4;
+reverse view 0.0092 0.0074 0.0042 0.0061 0.0008 0.0070 | 0.0013 0.0001 0.0003). Both flipped
+variants are noise. Today's writer reproduces the cross-tab of section 7.
+
 ### 2.1 What the PacBio format specification says
 
 Source: PacBio BAM format specification 13.0, sections "Use of read tags for HiFi
@@ -134,7 +155,12 @@ read.
   the covered stretch: 0.0002 to 0.0008 of positions. Not material; a mask would be the
   correct handling.
 - Empty kinetics lists for a filtered-out orientation: `bam_to_zarr.py` already drops such
-  reads (length check). No read in the three samples had `fn` or `rn` equal to 0.
+  reads (length check). Corrected 2026-09-19: such reads exist. In the first 20,000 yoran
+  records `rn` = 0 in 395 (2.0 percent), `fn` = 0 in 138 (0.7 percent), both in 28; the 505
+  records with an empty list (2.5 percent) are the ones the length check drops.
+  `da1_subset_10k.bam`: 6 records (`rn` = 0). The 5mC subsets: none. The drop is right (no
+  reverse view without reverse kinetics); a test that replays the BAM against the zarr must
+  apply the same rule.
 - `fn` and `rn` are integers per read (number of complete passes), not per-base arrays;
   `configs/data.yaml:17` lists them under `per_base_tags`. Not examined further.
 - "The IPD (interpulse duration) value associated with a base is the number of frames
@@ -227,6 +253,13 @@ kinetics:
 Forward rows follow k + 1 at 5 of 6 positions. Reverse rows follow 32 - k at 5 of 6, which
 is the forward rule applied to the mirror position: (31 - k) + 1.
 
+Amendment 2026-09-19: k + 1 is the majority rule, not a law. The pooled profile has two strong
+offsets, d = -4 and d = +1 (eta2 0.0080 and 0.0122 over the 88,050 windows of the unmethylated
+subset; 0.0115 and 0.0084 on pretraining segments), and d = 0 is weak (0.0008), so the
+single-position argmax hits k + 1 at 19 of 26 positions on the full subset. The acceptance test
+compares the mass of eta2 on the local band k' - k in [-4, 1] with the mass on the mirror band
+k + k' in [27, 32] instead (section 10).
+
 **Change.**
 
 - Lines 136-139 and 143-144: drop the second flip.
@@ -282,6 +315,15 @@ unaligned:
 | unlabeled/ob006 .. ob009_kinetics_diploid.bam | coordinate | 0 | 932 to 936 |
 | labeled/methylated_hifi_reads.bam, unmethylated_hifi_reads.bam (+ subsets) | unknown | all | 0 |
 
+Fixture record (2026-09-19): `data/00_raw/unlabeled/da1_subset_10k.bam` has 10,000 records,
+coordinate-sorted, 4,956 reverse-mapped, 0 unmapped, 0 secondary, 10 supplementary (the first at
+record 946), 0 hard-clipped, 1,065 soft-clipped, lengths 3,592 to 41,638 (median 16,434), 9,998 of
+length at least 4096. `get_forward_sequence()` equals the reverse complement of `query_sequence`
+for all 4,956 reverse-mapped records and equals it for the 5,044 forward-mapped;
+`get_forward_qualities()` is consistent for all 10,000. The 5mC subsets have 995 records each, all
+unmapped, all tags full length. Tag types (pysam): `fi`, `fp`, `ri`, `rp` are `B,C` uint8 arrays
+(codec V1) in every BAM family; `fn`, `rn` are `C` integers.
+
 For a reverse-mapped read with native sequence N: the zarr row m holds Q[m] = comp(N[L-1-m])
 next to fi[m], which belongs to N[m]. Sequence and forward kinetics are from different
 places in the read.
@@ -306,7 +348,7 @@ places in the read.
 - Top of `_process_read` (line 39): skip `read.is_secondary or read.is_supplementary`. In
   the first 20,000 yoran records 19 are supplementary (0 secondary, 0 hard-clipped): the
   same molecule entering the corpus twice.
-- Same two changes in `scripts/bam_to_labeled_memmap.py:69-72`, which reads the same
+- Same two changes in `scripts/bam_to_labeled_memmap.py:69-73`, which reads the same
   aligned BAMs with the same calls.
 - Not examined: whether `sm`, `sx`, `sa`, `fn`, `rn` (`configs/data.yaml:17`) are per-base
   and native-oriented. The four kinetics tags are (the cross-tab below is the proof).
@@ -383,7 +425,11 @@ Also correct the "benign" paragraph in `scripts/zarr_to_memmap_fwdrev.py:27-32`.
 | `scripts/bam_to_labeled_memmap.py:237-240` (tissue) | forward frame, reads the aligned BAMs directly (`query_sequence`, line 72) | same exposure to defect B. Derived, not measured. The 2026-05 per-base symmetry test compares class means and cannot see a half-misaligned corpus |
 | `smrt_foundation/dataset.py:584-585` | second flip | same as defect A; deprecated |
 | `archive/zarr_to_methyl_memmap.py:134` | whole-read flip | v1; archived |
-| `scripts/npy_to_m6a_memmap.py` | none (pre-aligned fibertools windows) | NOT examined |
+| `scripts/npy_to_m6a_memmap.py` | none: a positional copy of fibertools windows in one frame; no BAM, no reverse view, no `ri` / `rp` (`strands.npy` in every source dir is unread) | examined 2026-09-19: immune to A, B and C by construction; imports `ShardWriter` from the v2 module (line 47) |
+| `scripts/validate_memmap_instanceNorm.py` (the gwf `validate_memmap` target) | checks only that the odd row's sequence is the reverse complement of the even row's | never reads `ri` / `rp`: why the corpus "validated clean" (added 2026-09-19) |
+| `scripts/validate_zarr.py:56` | asserts zarr seq == `query_sequence` on a synthetic unaligned read | blind to B; codifies the untranslated SEQ as the spec (added 2026-09-19) |
+| `smrt_foundation/augment.py:85-106` (`reverse_complement`) | flips the whole 4-channel row and complements the sequence | on a single-view row this is the v2 mirror; inert (`revcomp_p` 0 everywhere, not imported by `_shared_train.py`); never enable it on single-view rows (added 2026-09-19) |
+| `report/datasets/make_table.py:94`, `report/pretraining_runs/make_table.py:86` | write the reverse-view wording of `schema.json` into ST3 / ST2 | wording changes at fold-in (added 2026-09-19) |
 
 ## 9. Consequences
 
@@ -510,7 +556,20 @@ on rows without a modification signal (the unmethylated library, or any pretrain
 All four are implemented in `analysis/strand_view_alignment/check.py`; 1 and 2 run on the
 subset BAM fixtures and belong in `tests/`.
 
+Amendment 2026-09-19: implemented as `tests/test_strand_views.py` with band-mass statistics
+instead of the argmax of item 1 (see section 5). CpG windows: the mean eta2 of IPD[k] by base[k']
+on the local band k' - k in [-4, 1] must exceed twice the mean on the mirror band k + k' in
+[27, 32], in both views (measured on the 88,050-window unmethylated subset: forward view 7.1, v2
+reverse view 0.17, the section 2 reverse view 6.0). Pretraining segments: the mean eta2 at
+d = -4 .. -2 must exceed three times the mean at d = +2 .. +4 in each (view, mapping strand) cell
+(measured on 1,000 records of `da1_subset_10k.bam`: aligned cells 8.7 to 12.3, defective cells 0.1
+to 1.2). Plus the zarr test of defect B (every record equals `get_forward_sequence()`, primary
+records only) and the layout test. Per-segment R2 (item 3) stays in `check.py` for the cross-tab
+on the real stores; each fixture is parametrized over the writer module, so the same test fails on
+the old writer and passes on a fixed one.
+
 ```bash
+python -m pytest tests/test_strand_views.py -v          # 3 min; fails on the 2026-09-19 writers for the documented reasons
 python analysis/strand_view_alignment/check.py          # 30 s, CPU; rewrites stats.json
 python -m pytest tests/test_zarr_to_methyl_memmap_v2.py tests/test_cpg_pipeline_fidelity.py -v
 ```
@@ -530,8 +589,8 @@ of both.
 
 ## 11.1 Where the stores are built and consumed (what a fix has to touch besides the writers)
 
-**Registry and targets.** `workflow.py` `CONFIG['datasets']` (lines 57-121) maps each BAM to
-its zarr and the memmap variants it wants built; `register_dataset` (from line 283) emits one
+**Registry and targets.** `workflow.py` `CONFIG['datasets']` (lines 57-119) maps each BAM to
+its zarr and the memmap variants it wants built; `register_dataset` (from line 286) emits one
 gwf target per step, named `<dataset>_to_zarr` and `<dataset>_to_<variant>`, all in group
 `data`. The variant tables (lines 265-280): `SSL_VARIANTS` (`memmap`, `memmap_raw`,
 `memmap_filter_qual`, `memmap_fwdrev`) for every dataset whose name does not start with
@@ -554,6 +613,15 @@ Slurm options for these steps (templates.py:41-42): `BAM_SCAN` 12 cores, 128 GB,
 `cpg_*_v3.memmap` or similar) so every existing checkpoint and result keeps the data it was
 made from; a new variant key is one row in the variant table plus the key in the dataset
 entry. The CpG rebuild reproduces the same rows in the same order (section 5).
+
+Amendment 2026-09-19: "one row plus one key" covers the memmaps only. The zarr step is not
+table-driven: `register_dataset` hard-codes `templates.zarr_conversion` (workflow.py:291) and a
+dataset entry has one `zarr` key, so a native-oriented zarr (defect B) needs a sibling template
+and a registration route (the fix plan uses a `datasets_v3` entry registered through
+`register_dataset` with a `zarr_template` keyword). Two further places name the pretraining store
+implicitly: `templates.py:469` (`stage_cmd` copies from `data/01_processed/ssl_sets/<ssl_dataset>`)
+and `templates.py:497` (the default `ssl_dataset`); a store under the same directory needs no
+change there.
 
 **Consumers that name the stores.** Every one of these has to point at the new roots for a
 rerun on fixed data:
@@ -582,13 +650,14 @@ reads reverse-mapped and is the natural fixture for a `bam_to_zarr` strand test 
 after the fix: `seq` equals `get_forward_sequence()` for every record, and check (2) of
 section 10 passes on both row parities of a memmap built from it). Assertions that encode the
 current definition and must change with defect A: `tests/test_zarr_to_methyl_memmap_v2.py:275-276`,
-`tests/test_cpg_pipeline_fidelity.py:431-435`. Related: `tests/test_zarr_to_memmap_fwdrev.py:8-9`
-repeats the "benign" claim about the SSL writer in its docstring; `tests/test_ssl_pair_val.py:566`
-builds its fixture store with `scripts.zarr_to_memmap_instanceNorm` and will exercise the
-fixed writer. Run after any change:
+`tests/test_cpg_pipeline_fidelity.py:431-435`. Related: `tests/test_zarr_to_memmap_fwdrev.py:5-10`
+repeats the "benign" claim about the SSL writer in its docstring. Corrected 2026-09-19:
+`tests/test_ssl_pair_val.py:562-568` only documents a one-time manual build and its class skips
+when `ct22_5reads_raw.memmap` is absent (it is), so no test exercised `zarr_to_memmap_instanceNorm`
+before `tests/test_strand_views.py`. Run after any change:
 
 ```bash
-python -m pytest tests/test_cpg_pipeline_fidelity.py tests/test_zarr_to_methyl_memmap_v2.py tests/test_zarr_to_memmap_fwdrev.py tests/test_ssl_pair_val.py -v
+python -m pytest tests/test_strand_views.py tests/test_cpg_pipeline_fidelity.py tests/test_zarr_to_methyl_memmap_v2.py tests/test_zarr_to_memmap_fwdrev.py tests/test_ssl_pair_val.py -v
 python analysis/strand_view_alignment/check.py
 ```
 
@@ -601,7 +670,9 @@ the existing zarrs plus a frozen-arm rerun, and needs none of the above.
 
 ## 12. Not examined
 
-- The m6A shards and their writer.
+- The m6A shards' frame. The writer was examined 2026-09-19 (section 8): immune to A, B and C by
+  construction; whether the fibertools frame is one of the two physical views is a separate
+  question.
 - Orientation of the non-kinetics per-base tags (`sm`, `sx`, `sa`, `fn`, `rn`).
 - Whether anything downstream of `bam_to_labeled_memmap.py` (tissue experiments) changes;
   its exposure to defect B is derived from the code, not measured.

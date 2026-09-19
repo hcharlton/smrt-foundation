@@ -88,6 +88,12 @@ Defects 8 to 10 are one bug family (reverse-strand indexing, third iteration):
 full record with file and line for every location, the evidence, the required
 changes and the acceptance test in docs/indexing_bug_v3.md. Order: 10 before
 9; 8 is independent and needs no pretraining.
+Fix plan (approved 2026-09-19, five gated phases, new code beside the old):
+~/.claude/plans/pasted-content-id-7305-make-a-graceful-shore.md. Phase 0
+(independent verification) and Phase 1 (tests/test_strand_views.py, fails
+on today's writers) done 2026-09-19. Next: Phase 2, the three v3 writers,
+gwf rows and keys, cpg_*_v3 and yoran_raw_v3 stores, finetune_frozen_full_cpgv3
+(the cheap experiment that decides whether to pretrain again).
 
 8. CpG writer, second flip: scripts/zarr_to_methyl_memmap_v2.py:136-139 (and
    143-144). Every odd shard row has the kinetics of window position 31 - k

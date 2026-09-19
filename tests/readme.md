@@ -466,6 +466,23 @@ Last run: 2026-08-27, 32 passed in 8s on GenomeDK (CPU, `.venv`).
 
 ---
 
+### `test_strand_views.py`
+
+Physical tests of the two strand views, written 2026-09-19 as Phase 1 of the reverse-strand fix (docs/indexing_bug_v3.md section 10; plan `~/.claude/plans/pasted-content-id-7305-make-a-graceful-shore.md`). The property under test is the chemistry, not a writer's slicing: IPD depends on the local sequence with the same offset profile on both strands, so in an aligned row the IPD at t is explained by the bases at t-4 .. t+1 and not by those at t+2 .. t+4. Each fixture is parametrized over the writer module under test and built through the writer's command line (the contract the gwf templates use), so a fixed writer is tested by adding its module name to `ZARR_WRITERS`, `SSL_WRITERS` or `CPG_WRITERS`; after the fix the old-writer parametrizations are marked `xfail(strict=True)` and deleted at fold-in.
+
+Fixtures: `data/00_raw/labeled/unmethylated_subset.bam` (995 unaligned reads, no modification signal; 88,050 CpG windows per view over the four splits) and the first 1,000 records of `data/00_raw/unlabeled/da1_subset_10k.bam` (coordinate-sorted, 515 reverse-mapped, one supplementary record at 946). Built under pytest's tmp dir (node-local /tmp).
+
+| Test | Defect | Verifies |
+|---|---|---|
+| `test_cpg_reverse_view_is_locally_aligned[cpg_writer]` | A | E[k, k'] = eta2 of IPD[k] by base[k'] over the windows of one parity; mean on the local band k' - k in [-4, 1] at least twice the mean on the mirror band k + k' in [27, 32], in the forward view AND the reverse view |
+| `test_zarr_sequence_is_native[zarr_writer]` | B | the zarr read count equals the number of primary records with full-length kinetics tags, and every read equals the token-encoded `get_forward_sequence()` (positional replay of the BAM) |
+| `test_ssl_views_by_mapping_strand[zarr_writer, ssl_writer]` | B, C | pooled eta2 of IPD[t] by base[t + d] over full 4096-base segments per (view, mapping strand): mean at d = -4 .. -2 at least three times the mean at d = +2 .. +4 in all four cells |
+| `test_ssl_layout[zarr_writer, ssl_writer]` | (layout) | float16 (rows, 4096, 4); odd row = reverse complement of the even row before it over the real positions; same pad channel |
+
+Last run: 2026-09-19, 3 failed / 1 passed in 36 s (`.venv`, cn-1055), which is the designed outcome on the writers of that date: CpG local / mirror mass forward view 7.13, reverse view 0.17 (defect A); 515 of 1,000 zarr sequences differ from `get_forward_sequence()`, all reverse-mapped, and the supplementary record is kept (defect B); segment cells forward-mapped even 10.4, odd 1.05 (C), reverse-mapped even 1.00 (B), odd 0.064 (the mirrored arrangement); layout passes. The cell pattern names the defect. The argmax rule of the bug document ("IPD[k] is best explained by the base at k + 1") is not used because d = -4 and d = +1 compete (19 of 26 positions on the full fixture); see methodology 2026-09-19.
+
+---
+
 ## Adding new tests
 
 - Place new test modules in this directory, named `test_*.py`. They are automatically picked up by the gwf workflow &mdash; no changes to `workflow.py` needed.
