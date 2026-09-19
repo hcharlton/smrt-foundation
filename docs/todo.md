@@ -31,10 +31,28 @@ Claude's implementation plan for the manuscript work packages is
 - Week-3 consistency pass: every number in the text found in a stats.json or
   ST table; the three derived numbers (sign-count totals, fine-tuned minus
   frozen per replicate, m6A floor crossing) now have keys or a stated rule.
+- Linear baseline: decide whether it enters the manuscript (a Results sentence
+  or an ST1 row) and how the from-scratch series is described at <= 10k.
+  Why: from scratch = logistic regression on the raw window there (26/52
+  paired cells, within 0.011). Evidence: analysis/5mc_raw_logistic/stats.json,
+  negative_results 09-17, report/slides/8_1d_ladder_vs_linear.
+- Strand-view defects (8 to 10 below, docs/indexing_bug_v3.md): DECIDE before
+  the freeze how the manuscript handles them. Every endpoint averages a view
+  where the pretrained encoder transfers and one where it is below from
+  scratch; the Methods sentence on reverse-strand alignment is wrong as
+  implemented. Cheapest experiment: fix defect 8, rebuild the CpG shards,
+  rerun the frozen arm at 1k to 10k with the existing encoder.
+- Forward-view probe (analysis/5mc_forward_view_probe), low priority: rerun for
+  the random-init control (the 09-17 job stopped after two of three
+  representations) and extend the C grid below 0.001. Completeness only: the
+  frozen random-init arm by view (0.596 vs 0.784 at 1k, forward rows) and the
+  latent PCA control (0.621 vs 0.794) already show the gain is pretraining, not
+  random features (docs/indexing_bug_v3.md section 9.1). About 20 min CPU:
+  `OMP_NUM_THREADS=8 python analysis/5mc_forward_view_probe/collect.py`.
 - Discussion: the untested-choice list (report/methods_facts.md section 15)
   and the pipeline defects below, as limitations and future experiments.
 
-## Pipeline defects (found 09-14/15; code fixes after the hand-in)
+## Pipeline defects (found 09-14/15 and 09-17; code fixes after the hand-in unless decided otherwise)
 
 Evidence: analysis/ssl_input_view/stats.json, the 09-14 code audit
 (report/methods_facts.md sections 7, 9, 15), model.py, dataset.py,
@@ -66,6 +84,27 @@ finetune.py.
    select on val2 AUROC; the AUROC-selected siblings are already saved.
 7. scripts/ft_eval.py `--limit` help says per class; the loader splits the
    limit over the two classes (500k per class at 1,000,000). Docstring fix.
+Defects 8 to 10 are one bug family (reverse-strand indexing, third iteration):
+full record with file and line for every location, the evidence, the required
+changes and the acceptance test in docs/indexing_bug_v3.md. Order: 10 before
+9; 8 is independent and needs no pretraining.
+
+8. CpG writer, second flip: scripts/zarr_to_methyl_memmap_v2.py:136-139 (and
+   143-144). Every odd shard row has the kinetics of window position 31 - k
+   under the base at k. Pretrained arms transfer on forward-view rows only
+   (d768 1k: 0.78 to 0.79 vs 0.59 to 0.60; from scratch 0.613 / 0.612). Fix:
+   use ri[rev_start:rev_end] as stored; new roots cpg_*_v3.memmap (same rows,
+   same order, same split); tests test_zarr_to_methyl_memmap_v2.py:275-276
+   and test_cpg_pipeline_fidelity.py:431-435 assert the wrong definition.
+9. SSL writer, v1's same-index flip: scripts/zarr_to_memmap_instanceNorm.py:155.
+   Fix: sequence from read_rev[start:end] reversed and complemented, kinetics
+   from read_rev[r_len - end : r_len - start] unflipped.
+10. bam_to_zarr ignores the mapping strand: scripts/bam_to_zarr.py:51-52 (same
+   in bam_to_labeled_memmap.py:69-72). Every unlabelled BAM is coordinate-
+   sorted with about half the reads reverse-mapped (VERIFIED: forward-mapped
+   reads have correspondence in the even view 0.933 / odd 0.008, reverse-mapped
+   0.003 / 0.968). Fix: get_forward_sequence() / get_forward_qualities(), skip
+   secondary and supplementary records; rebuild the zarrs of the aligned BAMs.
 
 ## Parked experiments (after this manuscript version)
 

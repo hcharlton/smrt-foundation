@@ -1,5 +1,5 @@
 # Research Status
-*Last updated: 2026-09-11 (Figs 2-4 + ST1 on the full-budget arms; Fig 3b = lift vs width; probe -> S4, Fig 5 -> S3; d1024 excluded, plateau claim withdrawn; from-scratch rerun PARKED)*
+*Last updated: 2026-09-17 (NEW, read first: strand-view defects in BOTH data stores, see 'Strand views' below; linear baseline: from scratch = logistic regression at <= 10k; report/slides 14 talk figures; otherwise as 09-11: full-budget arms, probe -> S4, Fig 5 -> S3, d1024 excluded)*
 
 ## Objective
 
@@ -47,21 +47,18 @@ files. Palette (CVD-checked): frozen SSL #eb6834, frozen random #8a8984, from
 scratch #4a3aa7, SSL fine-tuned #2a78d6, archs = blue ramp (d512 shares
 #2a78d6 with SSL fine-tuned; separate legends, revisit before the freeze).
 
+`report/slides/<n>_<slug>/` (09-17) = 14 talk figures, one idea each, 5mC only, bare plot.py, NOT
+registered; stats.json anchors under analysis/{ssl_input_example,5mc_raw_logistic,5mc_window_pca,5mc_latent_pca}.
+
 DAG (plan `~/.claude/plans/report-dag.md`): collectors (group `analysis`:
-ft_collect, pred_collect, collect_<exp> on the six manuscript arms,
-ssl_collect, dataset_inventory, collect_all -> INDEX.md) -> anchors ->
-renderers (group `report`, registry `scripts/utils/report_items.py`) ->
-terminal `report` writing report/MANIFEST.json (`--check`). Committed 09-10
-(83f8edd); standing pair `gwf run report collect_all`. Phase 3 (anchors as
-targets) not started. Gate 27: 2927 targets.
-
-## Workflow: gwf DAG, data/ssl/finetune/stable_joint/recipe_grid/analysis/report
-
-- `workflow.py` = registry + wiring, `templates.py` = templates. Gate
-  snapshots in `scratch/gwf_gate/`. `bash status.sh [group]`. Submit BY NAME,
-  terminal targets only. MAX_SLURM_DEPS = 1000.
-- Parquets under `data/02_analysis/` (ft_metrics 744 rows, pred_metrics 504
-  dumps, <exp>_{runs,curves}, ssl_*, datasets): see INDEX.md.
+ft_collect, pred_collect, collect_<exp>, ssl_collect, dataset_inventory,
+collect_all -> INDEX.md) -> anchors -> renderers (group `report`, registry
+`scripts/utils/report_items.py`) -> `report` writing report/MANIFEST.json
+(`--check`). Standing pair `gwf run report collect_all`. Anchors as targets
+not started. Gate 27: 2927 targets. `workflow.py` = registry + wiring,
+`templates.py` = templates; `bash status.sh [group]`; submit BY NAME, terminal
+targets only; MAX_SLURM_DEPS = 1000. Parquets under `data/02_analysis/`
+(ft_metrics 744 rows, pred_metrics 504 dumps): see INDEX.md.
 
 ## Numbers the manuscript rests on (val3 endpoints, replicated; Fig 1c, 2 / 3 stats.json)
 
@@ -81,6 +78,26 @@ rise over width (d768 minus d128) at 1k / 5k / 10k: frozen +0.084 / +0.059 /
 0.8643 AUPR (m6A); reference CNN 0.9654. Molecules per class per replicate
 (5mC): 1k 2-4, 5k 12-17, 10k 26-31, 100k ~290; m6A 1k: 13 pos / 2 neg fibers.
 
+Strand views (09-17; READ docs/indexing_bug_v3.md: every code location to the
+line, evidence, required changes, acceptance test; todo defects 8 to 10).
+Three defects: (A) CpG v2 writer flips ri / rp a second time, odd rows have
+the kinetics mirrored inside the window; (B) bam_to_zarr ignores the mapping
+strand of the aligned unlabelled BAMs; (C) the SSL writer still has v1's
+same-index flip. B + C: each pretraining read has correspondence in one view
+only (verified against is_reverse, 0.93 / 0.97). Pretrained arms transfer on
+forward-view rows only: d768 1k val3 forward / reverse frozen 0.784 / 0.599,
+fine-tuned 0.792 / 0.591, from scratch 0.613 / 0.612; 8M 0.905 / 0.874 vs
+0.893 / 0.873. Readout PCA, zero labels: best PC 0.699 (forward view 0.795).
+Nothing fixed or rebuilt; decision open.
+
+Linear baseline (09-17, analysis/5mc_raw_logistic; same chunks, val3 rows and
+val2 selection as the arms): one model for both views 0.609 / 0.663 / 0.674 /
+0.703 / 0.707 at 1k .. 8M (from scratch within 0.011 of it at <= 10k); one
+model per view, forward rows 0.656 / 0.740 / 0.753 / 0.784 / 0.788 (the mirror
+costs a linear model 0.05 to 0.08). NOT MOOT: same forward rows, same logistic
+classifier, pretrained readout minus raw window +0.151 / +0.086 / +0.080 /
++0.077 at 1k .. 100k (analysis/5mc_forward_view_probe; control rerun in todo).
+
 m6A (Fig 3, stable from scratch): 1k levels frozen SSL 0.775 / 0.906 / 0.918 /
 0.906, SSL fine-tuned 0.908 / 0.926 / 0.926 / 0.910, from scratch 0.856 /
 0.890 / 0.902 / 0.897. Frozen SSL minus from scratch +0.017 / +0.016 / +0.009
@@ -93,14 +110,12 @@ AUROC, no natural dump): footnote or dump it before the freeze.
 
 ## Stable arms (finetune_stable_joint, m6a_stable_joint): ANALYSED 09-10
 
-Log rows 09-08 filled; negative_results 09-10 (two); analysis/{5mc,m6a}_stable_joint_eval.
-5mC MET: 120/120 to budget; SSL-run amplitude 0.0065 / 0.0049 / 0.0046 at
-1k / 5k / 10k = frozen, a third of the early-stopped; spread = frozen; d128
-negative transfer gone; lift 59/60, capacity-ordered at 1k. Stable vs
-early-stopped from scratch: +0.013..+0.025 at 1k, equal at 5k / 10k, -0.02
-at 100k (encoder 3e-5 under-trains a random encoder), -0.003 at 8M. m6A
-PARTIAL: within 0.01 of the early-stopped SSL series except d768@1k
-(-0.022); 15/40 runs at 1k still rising at step 120 (11 random).
+Log rows 09-08; negative_results 09-10 (two); analysis/{5mc,m6a}_stable_joint_eval.
+5mC MET: 120/120 to budget, amplitude and spread = frozen (a third of the
+early-stopped), no d128 negative transfer, lift 59/60; from scratch -0.02 at
+100k (encoder 3e-5 under-trains a random encoder). m6A PARTIAL: within 0.01 of
+the early-stopped SSL series except d768@1k (-0.022); 15/40 runs at 1k still
+rising at step 120.
 
 ## Open items
 
@@ -123,10 +138,12 @@ test_report_registry 6 passed after the 09-14 figure set.
 | CpG: within-cell spread = early-stopping lottery (survival r +0.86) | 5mc_val2_val3_tracking | motivates frozen-full + the recipe grid |
 | CpG: frozen readout = low-n anchor: beats from scratch up to 10k (51/52 against either baseline), trails at 8M | finetune_frozen_full | frozen minus frozen random 59/60 |
 | CpG: stable recipe (head 3e-3 / enc 3e-5 / warmup 0.3, patience 0) = frozen amplitude, ties frozen at 1k, beats it from 5k (20/20), lift 59/60, no d128 negative transfer | finetune_stable_joint | random init under-trains at 100k (-0.02); Fig 2 series since 09-10 |
+| Reverse-strand view misbuilt in both stores; pretrained encoder transfers on the forward view only (0.78 vs 0.60 at 1k), from scratch symmetric | analysis/strand_view_alignment, 5mc_latent_pca | negative_results 09-17; every endpoint averages both views |
+| CpG: from scratch = logistic regression on the raw window up to 10k labels (26/52 paired cells, within 0.011); networks lead only from 100k; pretrained readouts clear the linear model 48/52 and 50/52 | analysis/5mc_raw_logistic | negative_results 09-17; methodology 09-17 |
 | m6A: SSL lift 58/60 positive on the endpoint, +0.03..+0.04 AUPR at 1k | m6a_grid_2_2 + replicate dumps | early-stopped; supplement only |
 | m6A: frozen readout below end-to-end FT in every cell; frozen SSL clears the floor at 1k for d256-d768 only | m6a_frozen_full | frozen minus frozen random +0.08..+0.16, 60/60 |
 | m6A: stable recipe within 0.01 of the early-stopped SSL series except d768@1k (-0.022); lift 56/60; 1k budget short (15/40 still rising) | m6a_stable_joint | Fig 4 series since 09-10; negative_results 09-10 |
 | m6A honest-split window: floor 0.864 -> their CNN 0.965 AUPR | analysis/m6a_reference_line | ssl@8M exceeds their CNN under every recipe |
 | m6A label noise: ~21% suspect positives; both inits fit them | analysis/m6a_label_noise | 79% confirmable = ceiling |
 
-Methodology anchors: 08-24/25, 08-27, 08-28, 08-31, 09-01, 09-04, 09-07, 09-08 (grid gate, stable arm), 09-10 (report DAG, arm names, main-figure series).
+Methodology anchors: 08-24/25, 08-27, 08-28, 08-31, 09-01, 09-04, 09-07, 09-08 (grid gate, stable arm), 09-10 (report DAG, arm names, main-figure series), 09-17 (matched linear baseline).

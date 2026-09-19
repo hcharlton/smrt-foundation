@@ -1,0 +1,247 @@
+{
+  "sources": {
+    "cpg": "data/01_processed/val_sets/cpg_neg_v2.memmap/train/shard_00000.npy",
+    "ssl": "data/01_processed/ssl_sets/yoran_raw.memmap/shard_00000.npy",
+    "dumps": "data/02_analysis/pred_metrics.parquet"
+  },
+  "cpg_best_explaining_position": {
+    "even rows (forward view)": [
+      {
+        "k": 5,
+        "best_k_prime": 6,
+        "eta2_best": 0.011768137071940122,
+        "eta2_at_k_plus_1": 0.011768137071940122,
+        "eta2_at_32_minus_k": 0.00165555744965079
+      },
+      {
+        "k": 8,
+        "best_k_prime": 9,
+        "eta2_best": 0.009806276504249735,
+        "eta2_at_k_plus_1": 0.009806276504249735,
+        "eta2_at_32_minus_k": 0.00022433114026673681
+      },
+      {
+        "k": 11,
+        "best_k_prime": 12,
+        "eta2_best": 0.010801228009071016,
+        "eta2_at_k_plus_1": 0.010801228009071016,
+        "eta2_at_32_minus_k": 0.00020150837719098868
+      },
+      {
+        "k": 20,
+        "best_k_prime": 21,
+        "eta2_best": 0.018388315054618447,
+        "eta2_at_k_plus_1": 0.018388315054618447,
+        "eta2_at_32_minus_k": 0.003420105200720848
+      },
+      {
+        "k": 22,
+        "best_k_prime": 19,
+        "eta2_best": 0.024121818653788745,
+        "eta2_at_k_plus_1": 0.02166507501059755,
+        "eta2_at_32_minus_k": 0.0007822485320318765
+      },
+      {
+        "k": 26,
+        "best_k_prime": 27,
+        "eta2_best": 0.012276271429900848,
+        "eta2_at_k_plus_1": 0.012276271429900848,
+        "eta2_at_32_minus_k": 0.0010632838573822183
+      }
+    ],
+    "odd rows (reverse view)": [
+      {
+        "k": 5,
+        "best_k_prime": 27,
+        "eta2_best": 0.008497287719863354,
+        "eta2_at_k_plus_1": 0.001017925470864177,
+        "eta2_at_32_minus_k": 0.008497287719863354
+      },
+      {
+        "k": 8,
+        "best_k_prime": 22,
+        "eta2_best": 0.004062670094364889,
+        "eta2_at_k_plus_1": 0.00032401045050878046,
+        "eta2_at_32_minus_k": 0.0035745002032079656
+      },
+      {
+        "k": 11,
+        "best_k_prime": 21,
+        "eta2_best": 0.014242415585564378,
+        "eta2_at_k_plus_1": 0.0023887948521373143,
+        "eta2_at_32_minus_k": 0.014242415585564378
+      },
+      {
+        "k": 20,
+        "best_k_prime": 12,
+        "eta2_best": 0.007688966981810107,
+        "eta2_at_k_plus_1": 0.00035713263350784294,
+        "eta2_at_32_minus_k": 0.007688966981810107
+      },
+      {
+        "k": 22,
+        "best_k_prime": 10,
+        "eta2_best": 0.005769721296963937,
+        "eta2_at_k_plus_1": 0.0004643485796838711,
+        "eta2_at_32_minus_k": 0.005769721296963937
+      },
+      {
+        "k": 26,
+        "best_k_prime": 6,
+        "eta2_best": 0.008967407740410138,
+        "eta2_at_k_plus_1": 0.0013662047359825384,
+        "eta2_at_32_minus_k": 0.008967407740410138
+      }
+    ]
+  },
+  "ssl_odd_row_is_reverse_complement_of_even": 1.0,
+  "ssl_eta2_by_offset": {
+    "even rows (forward view)": {
+      "-4": 0.002740559453342786,
+      "-3": 0.0015292475445853164,
+      "-2": 0.0017898488651771132,
+      "-1": 0.00181382649273852,
+      "+0": 0.0015093192658845178,
+      "+1": 0.0018231120837079644,
+      "+2": 0.0001375224996915126,
+      "+3": 1.457871410488349e-05,
+      "+4": 1.2942583130608644e-05
+    },
+    "odd rows (reverse view)": {
+      "-4": 9.088630179606475e-05,
+      "-3": 4.093990345838868e-05,
+      "-2": 0.00023151087054413787,
+      "-1": 0.0017482038428825073,
+      "+0": 0.0010235856454898341,
+      "+1": 0.0012019935395882603,
+      "+2": 0.0017920684031886528,
+      "+3": 0.0014147671734547743,
+      "+4": 0.002739421513304894
+    }
+  },
+  "ssl_correspondence_per_read_segment": {
+    "n_segment_pairs": 713,
+    "r2_threshold": 0.03,
+    "even_view_only": 0.5189340813464236,
+    "odd_view_only": 0.4417952314165498,
+    "both": 0.002805049088359046,
+    "neither": 0.0364656381486676,
+    "corr_r2_even_odd": -0.702163623593177,
+    "median_r2": {
+      "even row, forward offsets": 0.037852411854723544,
+      "odd row, mirrored offsets": 0.008721978027459887
+    }
+  },
+  "val3_auroc_by_view": {
+    "from scratch d768 1k": {
+      "n": 200000,
+      "all": 0.6124651080500001,
+      "even_rows_forward_view": 0.6131752164,
+      "odd_rows_reverse_view": 0.6116833122
+    },
+    "frozen SSL d768 1k": {
+      "n": 200000,
+      "all": 0.7030194499,
+      "even_rows_forward_view": 0.7838633187999999,
+      "odd_rows_reverse_view": 0.5993393837999998
+    },
+    "SSL fine-tuned d768 1k": {
+      "n": 200000,
+      "all": 0.70540724045,
+      "even_rows_forward_view": 0.7918644970000001,
+      "odd_rows_reverse_view": 0.590936858
+    },
+    "from scratch d768 8M": {
+      "n": 200000,
+      "all": 0.8826077812500001,
+      "even_rows_forward_view": 0.8924534396000001,
+      "odd_rows_reverse_view": 0.873208465
+    },
+    "SSL fine-tuned d768 8M": {
+      "n": 200000,
+      "all": 0.8901675269,
+      "even_rows_forward_view": 0.9049298138,
+      "odd_rows_reverse_view": 0.8743060246000001
+    }
+  },
+  "raw_bams": {
+    "data/00_raw/labeled/methylated_hifi_reads.bam": {
+      "sort_order": "unknown",
+      "reads_scanned": 2000,
+      "unmapped": 2000,
+      "reverse_mapped": 0
+    },
+    "data/00_raw/labeled/methylated_subset.bam": {
+      "sort_order": "unknown",
+      "reads_scanned": 995,
+      "unmapped": 995,
+      "reverse_mapped": 0
+    },
+    "data/00_raw/labeled/unmethylated_hifi_reads.bam": {
+      "sort_order": "unknown",
+      "reads_scanned": 2000,
+      "unmapped": 2000,
+      "reverse_mapped": 0
+    },
+    "data/00_raw/labeled/unmethylated_subset.bam": {
+      "sort_order": "unknown",
+      "reads_scanned": 995,
+      "unmapped": 995,
+      "reverse_mapped": 0
+    },
+    "data/00_raw/unlabeled/da1_kinetics_diploid.bam": {
+      "sort_order": "coordinate",
+      "reads_scanned": 2000,
+      "unmapped": 0,
+      "reverse_mapped": 1015
+    },
+    "data/00_raw/unlabeled/da1_subset_10k.bam": {
+      "sort_order": "coordinate",
+      "reads_scanned": 2000,
+      "unmapped": 0,
+      "reverse_mapped": 1015
+    },
+    "data/00_raw/unlabeled/ob006_kinetics_diploid.bam": {
+      "sort_order": "coordinate",
+      "reads_scanned": 2000,
+      "unmapped": 0,
+      "reverse_mapped": 935
+    },
+    "data/00_raw/unlabeled/ob007_kinetics_diploid.bam": {
+      "sort_order": "coordinate",
+      "reads_scanned": 2000,
+      "unmapped": 0,
+      "reverse_mapped": 933
+    },
+    "data/00_raw/unlabeled/ob008_kinetics_diploid.bam": {
+      "sort_order": "coordinate",
+      "reads_scanned": 2000,
+      "unmapped": 0,
+      "reverse_mapped": 936
+    },
+    "data/00_raw/unlabeled/ob009_kinetics_diploid.bam": {
+      "sort_order": "coordinate",
+      "reads_scanned": 2000,
+      "unmapped": 0,
+      "reverse_mapped": 932
+    },
+    "data/00_raw/unlabeled/yoran_kinetics_diploid.bam": {
+      "sort_order": "coordinate",
+      "reads_scanned": 2000,
+      "unmapped": 0,
+      "reverse_mapped": 1015
+    }
+  },
+  "ssl_correspondence_by_mapping_strand": {
+    "forward_mapped": {
+      "n": 374,
+      "even_view_has_correspondence": 0.9331550802139037,
+      "odd_view_has_correspondence": 0.008021390374331552
+    },
+    "reverse_mapped": {
+      "n": 349,
+      "even_view_has_correspondence": 0.0028653295128939827,
+      "odd_view_has_correspondence": 0.9684813753581661
+    }
+  }
+}
