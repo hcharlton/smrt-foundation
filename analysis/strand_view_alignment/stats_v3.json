@@ -1,0 +1,154 @@
+{
+  "sources": {
+    "cpg": "data/01_processed/val_sets/cpg_neg_v3.memmap/train/shard_00000.npy",
+    "ssl": "data/01_processed/ssl_sets/yoran_raw_v3.memmap/shard_00000.npy"
+  },
+  "cpg_v3": {
+    "even rows (forward view)": {
+      "positions": [
+        {
+          "k": 5,
+          "best_k_prime": 6,
+          "eta2_best": 0.011768137071940122,
+          "eta2_at_k_plus_1": 0.011768137071940122,
+          "eta2_at_32_minus_k": 0.00165555744965079
+        },
+        {
+          "k": 8,
+          "best_k_prime": 9,
+          "eta2_best": 0.009806276504249735,
+          "eta2_at_k_plus_1": 0.009806276504249735,
+          "eta2_at_32_minus_k": 0.00022433114026673681
+        },
+        {
+          "k": 11,
+          "best_k_prime": 12,
+          "eta2_best": 0.010801228009071016,
+          "eta2_at_k_plus_1": 0.010801228009071016,
+          "eta2_at_32_minus_k": 0.00020150837719098868
+        },
+        {
+          "k": 20,
+          "best_k_prime": 21,
+          "eta2_best": 0.018388315054618447,
+          "eta2_at_k_plus_1": 0.018388315054618447,
+          "eta2_at_32_minus_k": 0.003420105200720848
+        },
+        {
+          "k": 22,
+          "best_k_prime": 19,
+          "eta2_best": 0.024121818653788745,
+          "eta2_at_k_plus_1": 0.02166507501059755,
+          "eta2_at_32_minus_k": 0.0007822485320318765
+        },
+        {
+          "k": 26,
+          "best_k_prime": 27,
+          "eta2_best": 0.012276271429900848,
+          "eta2_at_k_plus_1": 0.012276271429900848,
+          "eta2_at_32_minus_k": 0.0010632838573822183
+        }
+      ],
+      "local_over_mirror": 6.440551160370098
+    },
+    "odd rows (reverse view)": {
+      "positions": [
+        {
+          "k": 5,
+          "best_k_prime": 6,
+          "eta2_best": 0.008967407740410138,
+          "eta2_at_k_plus_1": 0.008967407740410138,
+          "eta2_at_32_minus_k": 0.0013662047359825384
+        },
+        {
+          "k": 8,
+          "best_k_prime": 9,
+          "eta2_best": 0.006864355442161714,
+          "eta2_at_k_plus_1": 0.006864355442161714,
+          "eta2_at_32_minus_k": 0.0004073669520893365
+        },
+        {
+          "k": 11,
+          "best_k_prime": 12,
+          "eta2_best": 0.007688966981810107,
+          "eta2_at_k_plus_1": 0.007688966981810107,
+          "eta2_at_32_minus_k": 0.00035713263350784294
+        },
+        {
+          "k": 20,
+          "best_k_prime": 21,
+          "eta2_best": 0.014242415585564378,
+          "eta2_at_k_plus_1": 0.014242415585564378,
+          "eta2_at_32_minus_k": 0.0023887948521373143
+        },
+        {
+          "k": 22,
+          "best_k_prime": 19,
+          "eta2_best": 0.018956650967277413,
+          "eta2_at_k_plus_1": 0.015602596205530775,
+          "eta2_at_32_minus_k": 0.00034290151992802197
+        },
+        {
+          "k": 26,
+          "best_k_prime": 27,
+          "eta2_best": 0.008497287719863354,
+          "eta2_at_k_plus_1": 0.008497287719863354,
+          "eta2_at_32_minus_k": 0.001017925470864177
+        }
+      ],
+      "local_over_mirror": 5.510620502117331
+    }
+  },
+  "ssl_v3_odd_row_is_reverse_complement_of_even": 1.0,
+  "ssl_v3_eta2_by_offset": {
+    "even rows (forward view)": {
+      "-4": 0.009109744504806231,
+      "-3": 0.005262644189946092,
+      "-2": 0.006700657405688872,
+      "-1": 0.00664941255676114,
+      "+0": 0.0047592654384116485,
+      "+1": 0.006817487448304365,
+      "+2": 0.00045547458030290494,
+      "+3": 4.0570661264767017e-05,
+      "+4": 4.406873215001674e-06
+    },
+    "odd rows (reverse view)": {
+      "-4": 0.01087270181501682,
+      "-3": 0.008270085459396472,
+      "-2": 0.008881315888980869,
+      "-1": 0.004037198819873256,
+      "+0": 0.0037792031313403905,
+      "+1": 0.011472046382348267,
+      "+2": 0.0018581435326899644,
+      "+3": 0.00023370843145889629,
+      "+4": 7.770686326670864e-05
+    }
+  },
+  "ssl_v3_correspondence_per_read_segment": {
+    "n_segment_pairs": 713,
+    "r2_threshold": 0.03,
+    "offsets": "forward offsets in both rows",
+    "both": 0.9396914446002805,
+    "even_view_only": 0.0182328190743338,
+    "odd_view_only": 0.03927068723702665,
+    "neither": 0.002805049088359046,
+    "corr_r2_even_odd": 0.6255615448773191,
+    "median_r2": {
+      "even row, forward offsets": 0.07462537969533911,
+      "odd row, forward offsets": 0.08299998987179491,
+      "odd row, mirrored offsets (the old arrangement)": 0.04868432992327243
+    }
+  },
+  "ssl_v3_correspondence_by_mapping_strand": {
+    "forward_mapped": {
+      "n": 374,
+      "even_view_has_correspondence": 0.9385026737967914,
+      "odd_view_has_correspondence": 0.9705882352941176
+    },
+    "reverse_mapped": {
+      "n": 349,
+      "even_view_has_correspondence": 0.9541547277936963,
+      "odd_view_has_correspondence": 0.9713467048710601
+    }
+  }
+}

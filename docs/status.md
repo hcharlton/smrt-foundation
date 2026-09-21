@@ -24,30 +24,25 @@ anatomy of the lift (report/5mc_lift); Fig 3 = m6A (report/m6a_label_efficiency)
 
 Arm names (fixed 09-10): early-stopped = finetune_example / m6a_grid_2_2;
 frozen = finetune_frozen_full / m6a_frozen_full (encoder fixed, MLP head,
-patience 0, full budget); stable = finetune_stable_joint / m6a_stable_joint
-(end-to-end, head 3e-3, encoder 3e-5, warmup 0.3, patience 0, 60 epochs; gwf
-group stable_joint). "Landed" is a status word only (an arm has finished).
+patience 0); stable = finetune_stable_joint / m6a_stable_joint (end-to-end,
+head 3e-3, encoder 3e-5, warmup 0.3, patience 0, 60 epochs; group stable_joint).
 
 ## Compute
-
 GenomeDK: 2 x 4 H200 (`gpu-h200`, MaxTime 7 days, node-local NVMe about 5.9 TB,
 unadvertised and shared between jobs: one full 4.4 TB pretraining store per
 node at a time); L40S `gpu-short` (2h cap). faststorage compresses: verify
 outputs by content. Single-H200 throughput at d768, global batch 512: 4.78 it/s.
 
 ## Directory split (09-07) and report DAG (09-09/10)
-
 `analysis/` = diagnostics; `report/` = manuscript figures and tables only,
-one bare script per folder (png 300 ppi + svg + stats.json). No script under
-report/ reads a run dir, checkpoint, BAM or shard. Palette (CVD-checked):
-frozen SSL #eb6834, frozen random #8a8984, from scratch #4a3aa7, SSL
-fine-tuned #2a78d6. `report/slides/<n>_<slug>/` (09-17) = 14 talk figures,
-5mC only, NOT registered. DAG (plan `~/.claude/plans/report-dag.md`):
-collectors (group `analysis`) -> anchors -> renderers (group `report`,
-registry `scripts/utils/report_items.py`) -> `report` writing
-report/MANIFEST.json. Standing pair `gwf run report collect_all`.
-`workflow.py` = registry + wiring, `templates.py` = templates; submit BY NAME,
-terminal targets only; MAX_SLURM_DEPS = 1000. Parquets under `data/02_analysis/`.
+one bare script per folder (png + svg + stats.json), reading only parquets
+under data/02_analysis/, anchor stats and configs. Palette: frozen SSL
+#eb6834, frozen random #8a8984, from scratch #4a3aa7, SSL fine-tuned #2a78d6.
+`report/slides/` (09-17) = 14 talk figures, NOT registered. DAG (plan
+`~/.claude/plans/report-dag.md`): collectors (group `analysis`) -> anchors ->
+renderers (group `report`, registry `scripts/utils/report_items.py`) ->
+`report` (MANIFEST.json). Standing pair `gwf run report collect_all`. Submit BY
+NAME, terminal targets only; MAX_SLURM_DEPS = 1000.
 
 ## Numbers the manuscript rests on (val3 endpoints, replicated; Fig 1c, 2 / 3 stats.json)
 
@@ -100,10 +95,19 @@ yoran_v3.zarr / yoran_raw_v3.memmap, nothing overwritten:
   paths changed, existing ssl_58 encoders). Tests 8 passed / 5 strict xfails;
   the v3 outputs pass every physical test (CpG odd rows 5.96 vs 0.17; segment
   cells 10.54 / 15.79 / 9.63 / 14.59); v2 and v3 CpG stores pair row for row.
-  WAITING for the user to submit cpg_pos_to_memmap_v3 cpg_neg_to_memmap_v3,
-  yoran_v3_to_ssl_pair_val_v3 (chains zarr + memmap; hours + 4.4 TB) and the
-  cpgv3 1k / 5k / 10k targets; then check_v3.py and 5mc_cpgv3_by_view decide
-  Phase 3. `gwf run report collect_all` now pulls the cpgv3 arm until it lands.
+  09-21: the CpG v3 stores are built and pass the physical check on the real
+  data (odd rows 5.51 vs 0.17; rows pair with v2 shard for shard); the yoran
+  v3 zarr is built (23.40M reads, native); the v3 memmap timed out at 18 h with
+  6,326 of about 8,190 shards, whose shard_00000 already passes every part of
+  check_v3.py (both views 0.94, all four strand cells 0.94 to 0.97), rerun at
+  36 h pending; the cpgv3 arm has 110 of 112 runs done, its 32 dumps and 2 runs
+  wait on gpu-short (gn-1001 down). Phase 2 gate = the by-view table from
+  analysis/5mc_cpgv3_by_view/check.py once the dumps exist. Phase 3a pilots
+  registered 09-21 in SSL_EXPERIMENTS (ssl_64_autoencoder_indexed/pilot_*,
+  harness copied at c5471fe, OLD store, throwaway checkpoints): DDP throughput
+  at 4 ranks, whether the staging copy counts under the 75 percent-after-2 h
+  cancellation (a full 4.4 TB staging is 94 min), the d128 loader. Their
+  numbers size Phase 3. `gwf run report collect_all` pulls the cpgv3 arm.
 - Phase 3: ssl_64_autoencoder_indexed, the four widths on the fixed store, one
   4 x H200 node per width, two at a time, same recipe as ssl_58; Phase 4: the
   two arms (frozen, stable) on the fixed store with the ssl_64 encoders, m6A
@@ -113,9 +117,9 @@ Manuscript decision still open: how the current text handles the defects
 
 ## Stable arms (finetune_stable_joint, m6a_stable_joint): ANALYSED 09-10
 
-Log rows 09-08; negative_results 09-10 (two). 5mC: 120/120 to budget, lift
-59/60; from scratch -0.02 at 100k (encoder 3e-5 under-trains a random
-encoder). m6A: within 0.01 of the early-stopped SSL series except d768@1k.
+Log rows 09-08; negative_results 09-10 (two). 5mC lift 59/60; from scratch
+-0.02 at 100k (encoder 3e-5 under-trains a random encoder). m6A within 0.01
+of the early-stopped SSL series except d768@1k.
 
 ## Open items
 
@@ -123,11 +127,9 @@ All open tasks, the pipeline defects and the parked experiments are in
 docs/todo.md. Manuscript work packages:
 ~/.claude/plans/read-the-plan-at-zippy-frog.md.
 
-Tests (.venv): 09-04 327 passed / 12 skipped; +12 (09-09), +9 (09-10);
-test_report_registry 6 passed after the 09-14 figure set; 09-19
-tests/test_strand_views.py 8 passed / 5 strict xfails (92 s; the old writers
-fail by design); the three existing pipeline files unchanged, 44 passed.
-
+Tests (.venv): 09-04 327 passed / 12 skipped; +12 (09-09), +9 (09-10); 09-19
+tests/test_strand_views.py 8 passed / 5 strict xfails (the old writers fail by
+design); the three existing pipeline files unchanged, 44 passed.
 ## Established results
 
 | Result | Experiment | Notes |
@@ -145,4 +147,4 @@ fail by design); the three existing pipeline files unchanged, 44 passed.
 | m6A honest-split window: floor 0.864 -> their CNN 0.965 AUPR | analysis/m6a_reference_line | ssl@8M exceeds their CNN under every recipe |
 | m6A label noise: ~21% suspect positives | analysis/m6a_label_noise | 79% confirmable = ceiling |
 
-Methodology anchors: 08-24/25, 08-27, 08-28, 08-31, 09-01, 09-04, 09-07, 09-08, 09-10, 09-17 (matched linear baseline; correction on reverse alignment), 09-19 (physical acceptance statistic).
+Methodology anchors: 08-24/25, 08-27, 08-28, 08-31, 09-01, 09-04, 09-07, 09-08, 09-10, 09-17, 09-19 (acceptance statistic; v3 writers and registry).

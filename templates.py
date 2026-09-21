@@ -231,7 +231,9 @@ python -m scripts.zarr_to_memmap_v3 \
     --rev_features {rev_str} \
     --reverse_complement
 """
-    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
+    # yoran_raw_v3 needs about 23.5 h (job 64359064 wrote 6,326 of about 8,190 shards in the 18 h MEMMAP
+    # walltime, 10.2 s per shard), so this template asks for 36 h; the CpG-sized builds finish in under 2 h.
+    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP, 'walltime': '36:00:00'},
                            spec=spec, group=group)
 
 

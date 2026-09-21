@@ -1,0 +1,68 @@
+experiment_type: 'ssl'
+experiment_name: '64_pilot_d768_stage3000_1gpu'
+run_message: >
+  Phase 3a pilot (fix plan, 2026-09-21): does the staging copy count as idle time under GenomeDK's rule
+  (average GPU utilisation below 75 percent after two hours is cancelled)? The validated single-GPU
+  shape (num_processes 1, batch 512) with a deliberately long staging: 3,000 shards (1.6 TB, about
+  34 min at the measured 0.78 GB/s with 16 streams), then training at cadence 5000 for the rest of 3 h.
+  If the copy counts, the average at the two-hour check is about 69 percent and slurm cancels the job
+  near 2 h; if it survives, staging does not count (or the metric is coarser). Read jobinfo at 30, 60,
+  90 and 120 min. Reads the OLD store; checkpoints are throwaway.
+
+resources:
+  cores: 32
+  memory: 256gb
+  walltime: "03:00:00"
+  partition: gpu-h200
+  num_processes: 1     # gpus == num_processes (templates.ssl_pretrain)
+
+# Staging to node-local NVMe is required (GenomeDK cancels GPU jobs whose average utilisation is
+# below 75 percent after two hours). n_shards is a subset for the pilot: the point is throughput.
+stage:
+  enabled: true
+  n_shards: 3000
+  shuffle: true
+  seed: 42
+  parallel: 16
+
+env: {}
+
+ssl_dataset: 'yoran_raw.memmap'
+
+probe_pos_train: 'data/01_processed/val_sets/cpg_pos_v3.memmap/train'
+probe_neg_train: 'data/01_processed/val_sets/cpg_neg_v3.memmap/train'
+probe_pos_val: 'data/01_processed/val_sets/cpg_pos_v3.memmap/val1'
+probe_neg_val: 'data/01_processed/val_sets/cpg_neg_v3.memmap/val1'
+
+ssl_pair_val_train: ''   # pair-val sets of the old store: diagnostic only, off
+ssl_pair_val_val:   ''
+
+resume_from: ''
+
+smrt2vec:
+  d_model: 768
+  n_layers: 8
+  n_head: 12
+  context: 512
+  p_mask: 0.15
+  mask_size: 10
+  total_steps: 10000000
+  schedule_steps: 1000000
+  ds_limit: 0
+  batch_size: 512   # per rank; x num_processes = the ssl_58 global batch
+  optimizer: 'AdamW'
+  max_lr: 3.0e-4
+  weight_decay: 0.02
+  pct_start: 0.03
+  grad_clip: 5.0
+  probe_every_steps: 5000    # pilot cadence: a few evals per hour, near the production utilisation profile
+  checkpoint_every_steps: 5000
+  resume_every_steps: 5000
+  chunk_size: 2048
+
+probe:
+  context: 32
+  batch_size: 512
+  epochs: 3
+  lr: 3.0e-3
+  ds_limit: 500000

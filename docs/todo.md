@@ -93,10 +93,13 @@ Fix plan (approved 2026-09-19, five gated phases, new code beside the old):
 (independent verification) and Phase 1 (tests/test_strand_views.py, fails
 on today's writers) done 2026-09-19. Phase 2 code in place 2026-09-19 (the
 three v3 writers, sibling templates, rows and keys, finetune_frozen_full_cpgv3);
-waiting for the user to submit cpg_pos_to_memmap_v3 cpg_neg_to_memmap_v3, then
-yoran_v3_to_ssl_pair_val_v3, then the cpgv3 1k / 5k / 10k targets. After each:
-python analysis/strand_view_alignment/check_v3.py and
-python analysis/5mc_cpgv3_by_view/check.py; the log rows are [pending].
+CpG v3 stores built and verified 09-21; yoran v3 zarr built; the v3 memmap
+timed out at 18 h (rerun at 36 h: gwf run yoran_v3_to_ssl_pair_val_v3); the
+cpgv3 arm's dumps wait on gpu-short. Then python analysis/5mc_cpgv3_by_view/check.py
+(the Phase 2 gate) and check_v3.py again on the complete store. Phase 3a pilots
+registered 09-21 (ssl_pilot_d768_ddp4, ssl_pilot_d768_stage3000_1gpu,
+ssl_pilot_d128_ddp4; log rows pending): DDP throughput, whether staging counts
+under the 75 percent rule, and the d128 loader; their numbers size Phase 3.
 NOTE: `gwf run report collect_all` now pulls the whole cpgv3 arm (the
 collectors and the three figures depend on it) until that arm has landed.
 

@@ -274,6 +274,11 @@ FINETUNE_EXPERIMENTS = [
 # SSL pretraining runs. One multi-GPU accelerate target each.
 SSL_EXPERIMENTS = [
     'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long_gdk/config.yaml',
+    # Phase 3a pilots of the strand-view fix (2026-09-21): DDP, staging throughput and the utilisation
+    # rule on the H200 nodes, on the OLD store; throwaway checkpoints. Submit by name.
+    'scripts/experiments/ssl_64_autoencoder_indexed/pilot_d768_ddp4/config.yaml',
+    'scripts/experiments/ssl_64_autoencoder_indexed/pilot_d768_stage3000_1gpu/config.yaml',
+    'scripts/experiments/ssl_64_autoencoder_indexed/pilot_d128_ddp4/config.yaml',
 ]
 
 gwf = Workflow(defaults={'account': 'mutationalscanning'})

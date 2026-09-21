@@ -1,0 +1,67 @@
+experiment_type: 'ssl'
+experiment_name: '64_pilot_d768_ddp4'
+run_message: >
+  Phase 3a pilot (fix plan, 2026-09-21): does 4-rank DDP work on a GenomeDK H200 node, and at what
+  throughput? d768_L8, num_processes 4, batch 128 per rank (global 512 = ssl_58's), a 200-shard staged
+  subset copied with 48 parallel streams (staging throughput at higher parallelism), eval cadence 5000,
+  2.5 h so the two-hour utilisation check is crossed. Reads the OLD store (throughput only; checkpoints
+  are throwaway). Measured: NCCL init (NCCL_DEBUG INFO), [stage] time, it/s from train_history.csv,
+  jobinfo at the end. Pass: 4 ranks up, it/s about 3x the single-GPU 4.78.
+
+resources:
+  cores: 32
+  memory: 256gb
+  walltime: "02:30:00"
+  partition: gpu-h200
+  num_processes: 4     # gpus == num_processes (templates.ssl_pretrain)
+
+# Staging to node-local NVMe is required (GenomeDK cancels GPU jobs whose average utilisation is
+# below 75 percent after two hours). n_shards is a subset for the pilot: the point is throughput.
+stage:
+  enabled: true
+  n_shards: 200
+  shuffle: true
+  seed: 42
+  parallel: 48
+
+env: {NCCL_DEBUG: INFO}
+
+ssl_dataset: 'yoran_raw.memmap'
+
+probe_pos_train: 'data/01_processed/val_sets/cpg_pos_v3.memmap/train'
+probe_neg_train: 'data/01_processed/val_sets/cpg_neg_v3.memmap/train'
+probe_pos_val: 'data/01_processed/val_sets/cpg_pos_v3.memmap/val1'
+probe_neg_val: 'data/01_processed/val_sets/cpg_neg_v3.memmap/val1'
+
+ssl_pair_val_train: ''   # pair-val sets of the old store: diagnostic only, off
+ssl_pair_val_val:   ''
+
+resume_from: ''
+
+smrt2vec:
+  d_model: 768
+  n_layers: 8
+  n_head: 12
+  context: 512
+  p_mask: 0.15
+  mask_size: 10
+  total_steps: 10000000
+  schedule_steps: 1000000
+  ds_limit: 0
+  batch_size: 128   # per rank; x num_processes = the ssl_58 global batch
+  optimizer: 'AdamW'
+  max_lr: 3.0e-4
+  weight_decay: 0.02
+  pct_start: 0.03
+  grad_clip: 5.0
+  probe_every_steps: 5000    # pilot cadence: a few evals per hour, near the production utilisation profile
+  checkpoint_every_steps: 5000
+  resume_every_steps: 5000
+  chunk_size: 2048
+
+probe:
+  context: 32
+  batch_size: 512
+  epochs: 3
+  lr: 3.0e-3
+  ds_limit: 500000
