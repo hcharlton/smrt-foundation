@@ -1,7 +1,9 @@
-# Copy of finetune_frozen_full/config.yaml (2026-09-19) with ONE change: the six data paths point at the
+# Copy of finetune_frozen_full/config.yaml (2026-09-19) with one substantive change: the six data paths point at the
 # fixed CpG store cpg_{pos,neg}_v3.memmap (reverse view unflipped, docs/indexing_bug_v3.md defect A; same
 # rows, order and split as v2, so every chunk pairs with the old arm). Encoders: the existing ssl_58 runs.
 # The result decides whether the pretraining is rerun on the fixed corpus (fix plan, Phase 2 gate).
+# `group: cpgv3` (2026-09-21) is a gwf label only, so `gwf status -g cpgv3` lists exactly these 120 runs;
+# the pred, fteval and collect targets stay in group analysis.
 experiment_type: 'supervised'
 experiment_name: 'finetune_frozen_full'
 run_message: >-
@@ -16,6 +18,8 @@ run_message: >-
   steps 13-58, d128 strictly monotone when cut). early_stop_patience 0 is the
   only recipe change. random-frozen is the feature-quality control for the
   frozen readout (random features under the identical head).
+
+group: cpgv3
 
 # n=8M takes the gpu-h200 12h allocation (312,500 steps at bs 512; the joint
 # 8M runs finished in 28-84 min, and the frozen step is cheaper). The small

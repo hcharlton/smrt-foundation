@@ -269,6 +269,9 @@ FINETUNE_EXPERIMENTS = [
     # with the EXISTING ssl_58 encoders; the only changes are the six data paths. Decides whether the
     # pretraining is rerun (fix plan, Phase 2 gate). Submit the 1k / 5k / 10k targets first, by name.
     'scripts/experiments/finetune_frozen_full_cpgv3/config.yaml',
+    # 2026-09-22: the stable arm on the fixed CpG store with the existing encoders (from scratch and SSL
+    # fine-tuned series); with the frozen arm above, the full manuscript grid on correct data. Group cpgv3.
+    'scripts/experiments/finetune_stable_joint_cpgv3/config.yaml',
 ]
 
 # SSL pretraining runs. One multi-GPU accelerate target each.

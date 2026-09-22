@@ -93,13 +93,18 @@ Fix plan (approved 2026-09-19, five gated phases, new code beside the old):
 (independent verification) and Phase 1 (tests/test_strand_views.py, fails
 on today's writers) done 2026-09-19. Phase 2 code in place 2026-09-19 (the
 three v3 writers, sibling templates, rows and keys, finetune_frozen_full_cpgv3);
-CpG v3 stores built and verified 09-21; yoran v3 zarr built; the v3 memmap
-timed out at 18 h (rerun at 36 h: gwf run yoran_v3_to_ssl_pair_val_v3); the
-cpgv3 arm's dumps wait on gpu-short. Then python analysis/5mc_cpgv3_by_view/check.py
-(the Phase 2 gate) and check_v3.py again on the complete store. Phase 3a pilots
-registered 09-21 (ssl_pilot_d768_ddp4, ssl_pilot_d768_stage3000_1gpu,
-ssl_pilot_d128_ddp4; log rows pending): DDP throughput, whether staging counts
-under the 75 percent rule, and the d128 loader; their numbers size Phase 3.
+Phase 2 gate PASSED 09-22 (analysis/5mc_cpgv3_by_view): frozen SSL d768 1k
+0.70 -> 0.80 on the fixed store with the same encoders. Open: (a) submit
+finetune_stable_joint_cpgv3 (registered, group cpgv3; 1k to 100k first, 8M on
+gpu-h200 later) and extend the by-view script to it; (b) yoran_raw_v3.memmap
+finishing (job 64519861, 36 h): rerun check_v3.py on the complete store and
+fill the log row; (c) Phase 3 configs (plan: random 8,197-shard subset, 4 ranks,
+ssl_58's step budgets) plus a methodology entry on the truncated old store and
+the subset choice; (d) the manuscript numbers move: frozen d768 1k 0.80; the
+figures for the talk / supplement are analysis/strand_view_alignment/plot.py,
+5mc_cpgv3_by_view/plot.py and 5mc_latent_pca_v3/plot.py (bare, not registered);
+analysis/5mc_pca_raw_vs_readout/plot.py is the one to rerun with the ssl_64
+encoders (set CKPT and TAG at the top).
 NOTE: `gwf run report collect_all` now pulls the whole cpgv3 arm (the
 collectors and the three figures depend on it) until that arm has landed.
 

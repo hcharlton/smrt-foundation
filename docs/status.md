@@ -1,5 +1,5 @@
 # Research Status
-*Last updated: 2026-09-19 (NEW: the strand-view bug is verified independently and its fix plan is approved; Phases 1 and 2 (code) done, the v3 writers pass the physical tests, three rebuilds and the cheap arm await submission; otherwise as 09-17: linear baseline, report/slides, full-budget arms, d1024 excluded)*
+*Last updated: 2026-09-21 (NEW: docs/ssl_lineage.md, the pretraining families tried and their probe numbers, for the Results setup paragraph; 09-19: the strand-view bug is verified independently and its fix plan is approved; Phases 1 and 2 (code) done, the v3 writers pass the physical tests, three rebuilds and the cheap arm await submission; otherwise as 09-17: linear baseline, report/slides, full-budget arms, d1024 excluded)*
 
 ## Objective
 
@@ -70,50 +70,39 @@ fine-tuned 0.908 / 0.926 / 0.926 / 0.910, from scratch 0.856 / 0.890 / 0.902 /
 negative; SSL fine-tuned minus from scratch 56/60; frozen minus frozen random
 60/60. d512@100k from scratch 0.911 = accuracy-selection artifact (footnote).
 
-## Strand views (09-17, VERIFIED 09-19; docs/indexing_bug_v3.md; fix plan approved)
+## ## Strand views (docs/indexing_bug_v3.md; fix plan, five gated phases; GATE PASSED 09-22)
 
-Three defects: (A) CpG v2 writer flips ri / rp a second time, odd rows have
-the kinetics mirrored inside the window; (B) bam_to_zarr keeps the aligned
-BAMs' reverse-complemented SEQ next to native tags; (C) the SSL writer still
-has v1's same-index flip. Pretrained arms transfer on forward-view rows only
-(d768 1k frozen 0.784 / 0.599, fine-tuned 0.792 / 0.591, from scratch 0.613 /
-0.612). 09-19 Phase 0 (log row): every claim of the document re-derived and
-re-measured; the correct construction (reverse-complemented sequence with
-ri[L-b:L-a] as stored, no flip) gives the reverse view the forward view's
-dependency profile on real reads for both mapping strands (upstream over
-downstream eta2 12.3 / 9.8 against 0.9 to 1.2 for the flipped variants); the
-m6A writer is immune by construction; corrections written into the document.
-Fix plan (`~/.claude/plans/pasted-content-id-7305-make-a-graceful-shore.md`),
-five gated phases, new code beside the old, new roots cpg_*_v3.memmap /
-yoran_v3.zarr / yoran_raw_v3.memmap, nothing overwritten:
-- Phase 1 DONE 09-19: tests/test_strand_views.py fails 3 of 4 on today's
-  writers by design (methodology 09-19: band-mass statistics, not the argmax).
-- Phase 2 code DONE 09-19 (route alpha): scripts/{bam_to_zarr,zarr_to_memmap,
-  zarr_to_methyl_memmap}_v3.py beside the old ones, sibling templates, rows
-  memmap_v3 / memmap_raw_v3, entry yoran_v3 (CONFIG['datasets_v3'], one
-  zarr_template keyword on register_dataset), finetune_frozen_full_cpgv3 (six
-  paths changed, existing ssl_58 encoders). Tests 8 passed / 5 strict xfails;
-  the v3 outputs pass every physical test (CpG odd rows 5.96 vs 0.17; segment
-  cells 10.54 / 15.79 / 9.63 / 14.59); v2 and v3 CpG stores pair row for row.
-  09-21: the CpG v3 stores are built and pass the physical check on the real
-  data (odd rows 5.51 vs 0.17; rows pair with v2 shard for shard); the yoran
-  v3 zarr is built (23.40M reads, native); the v3 memmap timed out at 18 h with
-  6,326 of about 8,190 shards, whose shard_00000 already passes every part of
-  check_v3.py (both views 0.94, all four strand cells 0.94 to 0.97), rerun at
-  36 h pending; the cpgv3 arm has 110 of 112 runs done, its 32 dumps and 2 runs
-  wait on gpu-short (gn-1001 down). Phase 2 gate = the by-view table from
-  analysis/5mc_cpgv3_by_view/check.py once the dumps exist. Phase 3a pilots
-  registered 09-21 in SSL_EXPERIMENTS (ssl_64_autoencoder_indexed/pilot_*,
-  harness copied at c5471fe, OLD store, throwaway checkpoints): DDP throughput
-  at 4 ranks, whether the staging copy counts under the 75 percent-after-2 h
-  cancellation (a full 4.4 TB staging is 94 min), the d128 loader. Their
-  numbers size Phase 3. `gwf run report collect_all` pulls the cpgv3 arm.
-- Phase 3: ssl_64_autoencoder_indexed, the four widths on the fixed store, one
-  4 x H200 node per width, two at a time, same recipe as ssl_58; Phase 4: the
-  two arms (frozen, stable) on the fixed store with the ssl_64 encoders, m6A
-  twins after; then the fold-in edit list in the plan.
-Manuscript decision still open: how the current text handles the defects
-(todo); every endpoint so far averages the two views.
+Three defects: (A) CpG v2 writer mirrors ri / rp inside every odd row; (B)
+bam_to_zarr keeps the aligned BAMs' reverse-complemented SEQ next to native
+tags; (C) the SSL writer has v1's same-index flip. Fixed as new code beside
+the old (scripts/*_v3.py, sibling templates, rows memmap_v3 / memmap_raw_v3,
+entry yoran_v3), tests/test_strand_views.py (8 passed, 5 strict xfails).
+Stores: cpg_{pos,neg}_v3.memmap built and verified (odd rows 5.51 vs 0.17,
+rows pair with v2); yoran_v3.zarr built (23.40M reads, native);
+yoran_raw_v3.memmap building at 36 h (job 64519861, 8,895 of 11,768 shards
+on 09-22 08:47), its shard_00000 already passes check_v3.py (both views 0.94,
+strand cells 0.94 to 0.97). FOUND 09-22: the old yoran_raw.memmap is a
+truncated build (killed 2026-05-08 at 8,197 of 11,778 shards), so ssl_58 saw
+the first 69.6 percent of the reads in coordinate order.
+Phase 2 gate (analysis/5mc_cpgv3_by_view, same ssl_58 encoders, fixed CpG
+store): frozen SSL d768 1k 0.703 -> 0.802 (reverse view 0.599 -> 0.796,
+forward 0.784 -> 0.808), 10k 0.758 -> 0.834, 100k 0.794 -> 0.858; frozen
+random 1k 0.593 -> 0.671; view gap 0.01 everywhere. Defect A explains the
+asymmetry; the encoder reads correct reverse windows. Readout PCA on v3
+(analysis/5mc_latent_pca_v3): PC1 no longer the view (r -0.00 vs +0.89) and
+alone scores 0.80 AUROC on both views. Figures: strand_view_alignment/
+strand_view_alignment.png, 5mc_cpgv3_by_view/by_view_ladder.png,
+5mc_latent_pca_v3/pca_readout_by_view.png, 5mc_pca_raw_vs_readout/ (raw
+window 0.58 / readout 0.80 / untrained 0.62; rerun per encoder). NEXT ARM: the stable
+arm on the fixed store, finetune_stable_joint_cpgv3 (registered, group cpgv3,
+not submitted): from scratch and SSL fine-tuned on correct data = the three
+manuscript series before the freeze, with the existing encoders.
+Phase 3a pilots (09-21/22): DDP on an H200 node works, d768 14.7 it/s at 4
+ranks (3.07x), d128 16.5 it/s; staging 4.9 GB/s at 48 streams and not counted
+by the utilisation metric. Phase 3 (ssl_64, four widths, one node each, a
+random 8,197-shard subset of the complete v3 store, ssl_58's step budgets,
+48 to 120 h) is sized in the plan; configs next, then Phase 4 on the new
+encoders, then the fold-in. `gwf run report collect_all` pulls the cpgv3 arms.
 
 ## Stable arms (finetune_stable_joint, m6a_stable_joint): ANALYSED 09-10
 
@@ -135,7 +124,7 @@ design); the three existing pipeline files unchanged, 44 passed.
 | Result | Experiment | Notes |
 |--------|-----------|-------|
 | Supervised baseline ~82% top-1 | supervised_20 | never eval on val3 |
-| Autoencoder is the only SSL family with positive transfer | ssl_24-58 | contrastive variants failed |
+| Autoencoder is the only SSL family with positive transfer | ssl_24-58 | contrastive variants failed; per-family probe numbers incl. ssl_59/60/61/62 from the slurm logs: docs/ssl_lineage.md (09-21) |
 | ssl_58 d768 best probe 0.7133 top1 | ssl_58 d768_L8_long | auto_best = step 3.52M; d256's auto_best is step 140k of 4.39M |
 | CpG: frozen readout = low-n anchor: beats from scratch up to 10k (51/52), trails at 8M | finetune_frozen_full | frozen minus frozen random 59/60 |
 | CpG: stable recipe = frozen amplitude, ties frozen at 1k, beats it from 5k (20/20), lift 59/60 | finetune_stable_joint | Fig 2 series since 09-10 |

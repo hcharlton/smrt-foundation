@@ -274,3 +274,27 @@ def test_cpg_v3_rows_pair_with_v2(cpg_rows_all):
     assert np.array_equal(old[0::2], new[0::2]), "forward views must be identical"
     assert np.array_equal(old[1::2, :, [0, 3]], new[1::2, :, [0, 3]]), "reverse-view sequence and mask must be identical"
     assert np.array_equal(old[1::2, ::-1, 1:3], new[1::2, :, 1:3]), "reverse-view kinetics must be the v2 values reversed"
+
+
+def test_ssl_rows_equal_the_construction(request, aligned_zarr, aligned_memmap):
+    """Element-exact guard for the SSL writer, added once the construction had passed the physical tests: every even row
+    is [seq, fi, fp][start:end] and every odd row is [rc(seq[start:end])[::-1], ri[L-end:L-start], rp[L-end:L-start]],
+    pad channel 1 beyond the segment, for first, middle and partial last segments. Catches off-by-one and column swaps,
+    which the pooled statistics cannot see."""
+    expect_defect(request, "aligned_memmap")
+    reads, cols = zarr_reads(aligned_zarr)
+    rows = np.concatenate([np.load(p, mmap_mode="r") for p in sorted(aligned_memmap.glob("shard_*.npy"))])
+    row, bad = 0, 0
+    for read in reads:
+        L = len(read)
+        seq, fi, fp, ri, rp = (read[:, cols[k]].astype(np.float32) for k in ("seq", "fi", "fp", "ri", "rp"))
+        for s in range(math.ceil(L / CONTEXT)):
+            a, b = s * CONTEXT, min((s + 1) * CONTEXT, L)
+            even, odd = np.asarray(rows[row], dtype=np.float32), np.asarray(rows[row + 1], dtype=np.float32)
+            row += 2
+            n = b - a
+            expected_even = np.stack([seq[a:b], fi[a:b], fp[a:b]], 1)
+            expected_odd = np.stack([COMP[seq[a:b].astype(int)][::-1], ri[L - b:L - a], rp[L - b:L - a]], 1)
+            bad += not (np.array_equal(even[:n, :3], expected_even) and np.array_equal(odd[:n, :3], expected_odd)
+                        and (even[:n, 3] == 0).all() and (odd[:n, 3] == 0).all() and (even[n:, 3] == 1).all() and (odd[n:, 3] == 1).all())
+    assert row == len(rows) and bad == 0, f"{bad} segments differ from the construction (defect C, or an off-by-one)"

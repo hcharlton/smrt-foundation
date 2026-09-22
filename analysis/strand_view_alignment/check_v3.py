@@ -38,7 +38,9 @@ stats = {"sources": {"cpg": str(CPG.relative_to(ROOT)), "ssl": str(SSL.relative_
 
 
 def eta2(v, g):
-    """Share of the variance of v explained by the 4-level grouping g."""
+    """Share of the variance of v explained by the 4-level grouping g (one-way ANOVA effect size, between-group over
+    total sum of squares; the R2 of v on indicators of g). Used because the base is a category with no numeric order,
+    it sees any shape of dependence, and it pools over millions of positions with a sampling floor of about 3 / n."""
     m = v.mean()
     return float(sum((g == b).sum() * (v[g == b].mean() - m) ** 2 for b in range(4) if (g == b).any()) / ((v - m) ** 2).sum())
 
