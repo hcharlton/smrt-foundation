@@ -570,6 +570,23 @@ def stage_cmd(stage, ssl_dataset):
     )
 
 
+def staged_manifest_cmd(ssl_dataset, exp_dir):
+    """Record which shards a staged run trained on: the sorted staged file names go to
+    <exp_dir>/staged_shards.txt (added 2026-09-22 for the ssl_64 grid, whose corpus is a
+    seeded random subset of the store, so the subset is an artifact on disk and not a
+    property of `find` order plus a seed). A resume that stages a different list aborts
+    before training, so a run never continues on another corpus; delete the manifest to
+    accept a new subset on purpose.
+    """
+    tmp = f"$TMPDIR/{ssl_dataset}"
+    manifest = os.path.join(exp_dir, 'staged_shards.txt')
+    return (
+        f"find {tmp} -maxdepth 1 -name 'shard_*.npy' -printf '%f\\n' | sort > $TMPDIR/staged_shards.txt && "
+        f"( [ ! -f {manifest} ] || cmp -s $TMPDIR/staged_shards.txt {manifest} ) && "
+        f"cp $TMPDIR/staged_shards.txt {manifest}"
+    )
+
+
 def ssl_pretrain(exp_dir, config, *, group):
     """One multi-GPU `accelerate` SSL pretraining job.
 
@@ -615,6 +632,7 @@ def ssl_pretrain(exp_dir, config, *, group):
     stage = stage_cmd(config.get('stage') or {}, ssl_dataset)
     if stage:
         steps.append(stage)
+        steps.append(staged_manifest_cmd(ssl_dataset, exp_dir))
     # Optional env vars (config `env:` block) exported before launch and inherited
     # by every accelerate rank -- e.g. NCCL_DEBUG for diagnosing multi-GPU init.
     for k, v in (config.get('env') or {}).items():
@@ -981,17 +999,19 @@ python -m scripts.dataset_inventory \\
                            options=dict(REPORT_OPTIONS), spec=spec, group=group)
 
 
-def report_script(script, inputs, outputs, *, group):
-    """One manuscript figure or table: `python <script>`, a bare script that
-    writes beside itself. The script is its own first input, so editing it
-    marks only its item stale; the rest are parquets, anchor stats and
-    configs (never a run dir, a checkpoint or another renderer's output)."""
+def report_script(script, inputs, outputs, *, group, options=None):
+    """One manuscript figure or table, or an anchor computation the report
+    reads: `python <script>`, a bare script that writes beside itself. The
+    script is its own first input, so editing it marks only its item stale;
+    the rest are parquets, anchor stats and configs (never a run dir, a
+    checkpoint or another renderer's output). `options` overrides
+    REPORT_OPTIONS for an anchor that scans a store."""
     spec = f"""
 {venv_prelude()}
 python {script}
 """
     return AnonymousTarget(inputs=[script] + list(inputs), outputs=list(outputs),
-                           options=dict(REPORT_OPTIONS), spec=spec, group=group)
+                           options=dict(REPORT_OPTIONS if options is None else options), spec=spec, group=group)
 
 
 def report_manifest(item_outputs, out_json, *, group):

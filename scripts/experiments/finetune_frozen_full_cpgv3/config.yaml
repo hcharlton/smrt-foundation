@@ -36,6 +36,7 @@ resources_by_train_size:
   5000:   { partition: gpu-short, walltime: "02:00:00" }
   10000:  { partition: gpu-short, walltime: "02:00:00" }
   100000: { partition: gpu-short, walltime: "02:00:00" }
+  8000000: { partition: gpu-h200, walltime: "03:00:00" }   # frozen 8M measured 15 to 32 min on one H200 (analysis/ft_walltime); 3 h so the job can backfill ahead of a maintenance reservation
 
 pos_data_train: 'data/01_processed/val_sets/cpg_pos_v3.memmap/train'
 neg_data_train: 'data/01_processed/val_sets/cpg_neg_v3.memmap/train'

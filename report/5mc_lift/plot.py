@@ -1,7 +1,8 @@
 """Manuscript Fig 2: anatomy of the 5mC lift, against labels and against width.
 
-Series as in Fig 1c (report/5mc_ladder): frozen SSL, SSL fine-tuned and
-from scratch, every arm full budget with no early stopping. Every lift is
+Series and store as in Fig 1c (report/5mc_ladder; the corrected CpG store
+cpg_{pos,neg}_v3.memmap): frozen SSL, SSL fine-tuned and from scratch, every
+arm full budget with no early stopping. Every lift is
 paired per replicate: both runs share the label chunk and seed.
 (a) Frozen SSL minus from scratch vs labelled windows, one line per
     architecture; mean over replicates, whiskers = min-max, dashed zero rule.
@@ -20,7 +21,7 @@ stats.json carries both lifts per cell with sign counts, the per-replicate
 lifts, SSL fine-tuned minus frozen SSL per replicate (the two SSL series
 against each other, same pairs), the rise over width per lift and n, and
 the levels vs width. Source: data/02_analysis/ft_metrics.parquet (val3
-AUROC of the val2-selected checkpoint); floor from analysis/5mc_ipd_floor.
+AUROC of the val2-selected checkpoint); floor from analysis/5mc_ipd_floor_v3.
 The m6A twin of panels a and b is Fig 3. Outputs land beside this script.
 
   python report/5mc_lift/plot.py
@@ -35,11 +36,11 @@ import polars as pl
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
-FLOOR = json.loads((ROOT / "analysis/5mc_ipd_floor/stats.json").read_text())["floor"]["auroc"]
+FLOOR = json.loads((ROOT / "analysis/5mc_ipd_floor_v3/stats.json").read_text())["floor"]["auroc"]
 SERIES = {
-    ("finetune_frozen_full", "ssl_58_best"): "frozen SSL",
-    ("finetune_stable_joint", "ssl_58_best"): "SSL fine-tuned",
-    ("finetune_stable_joint", "random"): "from scratch",
+    ("finetune_frozen_full_cpgv3", "ssl_58_best"): "frozen SSL",
+    ("finetune_stable_joint_cpgv3", "ssl_58_best"): "SSL fine-tuned",
+    ("finetune_stable_joint_cpgv3", "random"): "from scratch",
 }
 COLORS = {"frozen SSL": "#eb6834", "SSL fine-tuned": "#2a78d6", "from scratch": "#4a3aa7"}
 ARCHS = {"d128_L4": "#b7d3f6", "d256_L8": "#6da7ec", "d512_L8": "#2a78d6", "d768_L8": "#104281"}

@@ -1,0 +1,75 @@
+experiment_type: 'ssl'
+experiment_name: '64_autoencoder_indexed_d768_L8'
+run_message: >
+  ssl_64 d768_L8: the ssl_58 size_d768_L8_long recipe pretrained again on the corrected pretraining
+  store (docs/indexing_bug_v3.md defects B and C; fix plan Phase 3, revised 2026-09-22). Same
+  architecture, masking, optimizer and warmup+cosine curve as ssl_58 (schedule_steps 1M: 30k warmup,
+  cosine to 1.5e-5, then constant); total_steps is ssl_58's last milestone (5,700,000) so the run
+  ends at the same step as its ssl_58 counterpart instead of at a walltime. One H200 node, 4 ranks,
+  batch 128 per rank (global 512 = ssl_58's). Corpus: a seeded random 8,197-shard subset of
+  yoran_raw_v3.memmap (the complete store, 11,768 shards, does not fit the node NVMe), the shard
+  count of the old truncated store; the ssl_58 runs themselves globbed 6,605 shards (their stdout).
+  Probe on cpg_*_v3 train / val1 every 10k steps; pair-val off. Expected 107.6 h of training at
+  the pilot's measured 14.7 it/s plus 570 probe evals at 36 s (5.7 h) and 15 min of staging; the
+  walltime is a cap, not a budget, and holds down to about 9.8 it/s.
+  d=768, L=8, H=12, ctx=512, global bs=512.
+
+resources:
+  cores: 32
+  memory: 256gb
+  walltime: "168:00:00"
+  partition: gpu-h200
+  num_processes: 4     # gpus == num_processes (templates.ssl_pretrain)
+
+# Staging to node-local NVMe (GenomeDK cancels GPU jobs below 75 percent average utilisation after
+# two hours; the copy itself does not count, pilot 2026-09-21). Every width stages the same seeded
+# random 8,197-shard subset (4.40 TB, about 15 min at 48 streams); the template writes the staged
+# list to <exp_dir>/staged_shards.txt and a resume aborts if its list differs.
+stage:
+  enabled: true
+  n_shards: 8197
+  shuffle: true
+  seed: 42
+  parallel: 48
+
+env: {}
+
+ssl_dataset: 'yoran_raw_v3.memmap'
+
+probe_pos_train: 'data/01_processed/val_sets/cpg_pos_v3.memmap/train'
+probe_neg_train: 'data/01_processed/val_sets/cpg_neg_v3.memmap/train'
+probe_pos_val: 'data/01_processed/val_sets/cpg_pos_v3.memmap/val1'
+probe_neg_val: 'data/01_processed/val_sets/cpg_neg_v3.memmap/val1'
+
+ssl_pair_val_train: ''   # the pair-val sets were built from the old store: off (never entered selection)
+ssl_pair_val_val:   ''
+
+resume_from: ''   # fallback if the cap is going to be missed: '<exp_dir>/checkpoints/latest' (the scheduler is replayed)
+
+smrt2vec:
+  d_model: 768
+  n_layers: 8
+  n_head: 12
+  context: 512
+  p_mask: 0.15
+  mask_size: 10
+  total_steps: 5700000     # ssl_58 size_d768_L8_long's last milestone; a multiple of the probe cadence
+  schedule_steps: 1000000
+  ds_limit: 0
+  batch_size: 128   # per rank; x num_processes = the ssl_58 global batch 512
+  optimizer: 'AdamW'
+  max_lr: 3.0e-4
+  weight_decay: 0.02
+  pct_start: 0.03
+  grad_clip: 5.0
+  probe_every_steps: 10000
+  checkpoint_every_steps: 10000
+  resume_every_steps: 10000
+  chunk_size: 2048
+
+probe:
+  context: 32
+  batch_size: 512
+  epochs: 3
+  lr: 3.0e-3
+  ds_limit: 500000

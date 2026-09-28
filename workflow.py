@@ -21,6 +21,7 @@ The full procedure, including the required docs/ record, is in docs/adding_exper
 """
 import glob
 import os
+import re
 
 import yaml
 from gwf import Workflow
@@ -282,6 +283,14 @@ SSL_EXPERIMENTS = [
     'scripts/experiments/ssl_64_autoencoder_indexed/pilot_d768_ddp4/config.yaml',
     'scripts/experiments/ssl_64_autoencoder_indexed/pilot_d768_stage3000_1gpu/config.yaml',
     'scripts/experiments/ssl_64_autoencoder_indexed/pilot_d128_ddp4/config.yaml',
+    # Phase 3 of the strand-view fix (2026-09-22): the ssl_58 recipe pretrained again on the
+    # corrected store yoran_raw_v3.memmap, one H200 node per width (4 ranks), total_steps =
+    # ssl_58's last milestone per width, a seeded random 8,197-shard subset staged per job.
+    # Two at a time, one per node: d768 + d512 first, then d256 + d128. Submit by name.
+    'scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8/config.yaml',
+    'scripts/experiments/ssl_64_autoencoder_indexed/size_d512_L8/config.yaml',
+    'scripts/experiments/ssl_64_autoencoder_indexed/size_d256_L8/config.yaml',
+    'scripts/experiments/ssl_64_autoencoder_indexed/size_d128_L4/config.yaml',
 ]
 
 gwf = Workflow(defaults={'account': 'mutationalscanning'})
@@ -755,14 +764,22 @@ def register_collect(exp_name, exp_dir, combo_files, config):
 
 
 def register_ssl(config_path):
-    """Register one multi-GPU SSL pretraining target for `config_path`."""
+    """Register one multi-GPU SSL pretraining target for `config_path`.
+
+    Target name: `ssl_<grid>_<leaf>` when the experiment dir sits in a numbered SSL
+    grid directory (scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8 ->
+    ssl_64_size_d768_L8), else `ssl_<leaf>`; the target then says which pretraining
+    series it belongs to and the same leaf in two grids cannot collide.
+    """
     config_path = os.path.abspath(config_path)
     with open(config_path) as fh:
         config = yaml.safe_load(fh)
 
     exp_dir = os.path.dirname(config_path)
+    grid = re.match(r'ssl_(\d+)_', os.path.basename(os.path.dirname(exp_dir)))
+    prefix = f'ssl_{grid.group(1)}_' if grid else 'ssl_'
     gwf.target_from_template(
-        name='ssl_' + templates.sanitize(os.path.basename(exp_dir)),
+        name=prefix + templates.sanitize(os.path.basename(exp_dir)),
         template=templates.ssl_pretrain(exp_dir, config, group='ssl'),
     )
 
@@ -862,8 +879,8 @@ DATASET_INVENTORY = {  # NAME = <dataset>[.<class>], as scripts/dataset_inventor
              ('5mC.pos', 'data/00_raw/labeled/methylated_hifi_reads.bam'),
              ('5mC.neg', 'data/00_raw/labeled/unmethylated_hifi_reads.bam')],
     'memmaps': [('pretraining', 'data/01_processed/ssl_sets/yoran_raw.memmap'),
-                ('5mC.pos', 'data/01_processed/val_sets/cpg_pos_v2.memmap'),
-                ('5mC.neg', 'data/01_processed/val_sets/cpg_neg_v2.memmap'),
+                ('5mC.pos', 'data/01_processed/val_sets/cpg_pos_v3.memmap'),  # corrected store (docs/indexing_bug_v3.md); v2 rows, order and split
+                ('5mC.neg', 'data/01_processed/val_sets/cpg_neg_v3.memmap'),
                 ('m6A', 'data/01_processed/val_sets/m6a_2_2.memmap')],
     'uniform': ['pretraining'],
     'zarrs': [('5mC.pos', 'data/01_processed/ssl_sets/cpg_pos.zarr'),
@@ -929,6 +946,25 @@ gwf.target_from_template(
     ),
 )
 COLLECTED_PARQUETS.append(('dataset_inventory', templates.abs_path('data/02_analysis/datasets.parquet')))
+
+# Anchor: the 5mC no-model IPD floor on the corrected store (analysis/5mc_ipd_floor_v3),
+# read by fig1c, fig2 and st4. A gwf target so the number the figures draw is
+# produced by the DAG, never by a by-hand run (CLAUDE.md rule 8). Inputs are the
+# val3 shard files and schema of both class roots (files, never directories:
+# a directory's mtime ignores changes inside it); the script writes beside itself.
+gwf.target_from_template(
+    name='anchor_5mc_ipd_floor_v3',
+    template=templates.report_script(
+        script=templates.abs_path('analysis/5mc_ipd_floor_v3/plot.py'),
+        inputs=sorted(f for c in ('pos', 'neg') for f in
+                      glob.glob(templates.abs_path(f'data/01_processed/val_sets/cpg_{c}_v3.memmap/val3/shard_*.npy'))
+                      + [templates.abs_path(f'data/01_processed/val_sets/cpg_{c}_v3.memmap/val3/schema.json')]),
+        outputs=[templates.abs_path(f'analysis/5mc_ipd_floor_v3/{f}')
+                 for f in ('stats.json', '5mc_ipd_floor_v3.svg', '5mc_ipd_floor_v3.png')],
+        group='analysis',
+        options={'cores': 2, 'memory': '16gb', 'walltime': '02:00:00'},
+    ),
+)
 
 # The analysis interface's own terminal target: every collector's parquet is
 # an input, INDEX.md beside them is the output. `gwf run report collect_all`

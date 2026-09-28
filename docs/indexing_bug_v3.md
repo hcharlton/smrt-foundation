@@ -609,13 +609,24 @@ Slurm options for these steps (templates.py:41-42): `BAM_SCAN` 12 cores, 128 GB,
 4.4 TB); the CpG stores are 18 / 3 / 3 / 3 (pos) and 54 / 8 / 8 / 8 (neg) shards of
 4,194,304 x 32 x 4 float16 (1.07 GB each). faststorage compresses, so `du` understates.
 
-Found 2026-09-22: `yoran_raw.memmap` is a truncated build. Its writer job (37773919) was killed on
-2026-05-08 after 8,197 full shards with no partial last shard; the zarr yields 96.5M segments,
-192.97M rows, 11,778 shards (6.32 TB nominal), so the ssl_58 corpus is the first 16.30M of
-23.41M reads (69.6 percent) of the coordinate-sorted BAM, i.e. the first chromosomes. The v3
-rebuild writes the complete store (11,768 shards); a node's 6.4 TB NVMe cannot hold it, so a
-pretraining job stages a subset (`stage.n_shards`), the fix plan's choice being a seeded random
-8,197 shards, the same volume as ssl_58 saw but spread over the genome.
+Found 2026-09-22: `yoran_raw.memmap` is a truncated build, and the ssl_58 runs read an even shorter
+one. The GenomeDK writer job (37773919) started shard_00000 at 15:06 on 2026-05-07 and was killed
+on 2026-05-08 08:30 after 8,197 full shards (134.3M rows, 4.40 TB nominal, the first 16,299,788 of
+23,412,948 reads, 69.6 percent); the zarr yields 96.5M segments, 192.97M rows, 11,778 shards
+(6.32 TB nominal). The four ssl_58 `_long` runs (jobs 583887 to 583890, Gefion nodes, launched
+2026-05-07 15:48) report `SSL dataset: 108216320 reads` in their stdout, which is exactly 6,605
+shards: they read a copy of the store that held 6,605 shards at the time (its provenance is not on
+record; the GenomeDK build had about 330 shards at that hour, so it was not that copy). Because the
+writer is sequential and deterministic over the same zarr, the first 6,605 shards of any build are
+the same rows: the ssl_58 corpus is the first 13,135,127 reads (56.1 percent) of the
+coordinate-sorted BAM, i.e. the first chromosomes, 3.55 TB nominal. The v3 rebuild writes the
+complete store (11,768 shards); a node's 6.4 TB NVMe cannot hold it, so a pretraining job stages a
+subset (`stage.n_shards`). The Phase 3 configs
+(`scripts/experiments/ssl_64_autoencoder_indexed/size_*/config.yaml`, methodology 2026-09-22) stage
+a seeded random 8,197 shards, the old store's shard count spread over the genome (decided
+2026-09-22 against matching the 6,605: the ssl_58 comparison is a footnote, and at a fixed step
+budget the difference is 24 percent more distinct segments, not more steps); the staged list is
+written to `<exp_dir>/staged_shards.txt`, so the draw is an artifact, not a seed.
 
 **New roots, not overwrites.** Give the fixed stores new keys and paths (`memmap_raw_v3`,
 `cpg_*_v3.memmap` or similar) so every existing checkpoint and result keeps the data it was

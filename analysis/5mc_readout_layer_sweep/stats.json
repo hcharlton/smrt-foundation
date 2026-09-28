@@ -1,0 +1,5853 @@
+{
+  "sources": {
+    "pos": "data/01_processed/val_sets/cpg_pos_v3.memmap",
+    "neg": "data/01_processed/val_sets/cpg_neg_v3.memmap",
+    "ckpts": {
+      "ssl_58 d768": "scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long/checkpoints/step_3520000.pt",
+      "ssl_64 d768": "scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8/checkpoints/step_3900000.pt"
+    }
+  },
+  "rows_used": "both views; train rows [0, 5,000) per class (the arms' 10k chunk, rep 0), val2 first 10,000, val3 first 25,000",
+  "layers": "0 = CNN stem + positional encoding (transformer input), 1..8 = block outputs",
+  "centre_position": 4,
+  "c_grid": [
+    0.0001,
+    0.001,
+    0.01
+  ],
+  "selection": "C with the highest val2 AUROC per (encoder, layer, position)",
+  "rows": [
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.5111514699999999,
+      "val3_auroc": 0.5259569888,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.52721051,
+      "val3_auroc": 0.5482812112,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.54592574,
+      "val3_auroc": 0.5597329472,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.51480547,
+      "val3_auroc": 0.5237963376,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.5353686400000001,
+      "val3_auroc": 0.5492866848,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.5540528800000001,
+      "val3_auroc": 0.5638359856,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.54140638,
+      "val3_auroc": 0.545691888,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.57294067,
+      "val3_auroc": 0.5800598352,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.59711517,
+      "val3_auroc": 0.60215632,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.72062028,
+      "val3_auroc": 0.7094371344,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.7647228,
+      "val3_auroc": 0.756967272,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.7723313,
+      "val3_auroc": 0.7655773488000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.7795761600000001,
+      "val3_auroc": 0.7685628992,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.79814077,
+      "val3_auroc": 0.7859492576,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.7966186000000001,
+      "val3_auroc": 0.786130496,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.73522871,
+      "val3_auroc": 0.7238067872,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.76942838,
+      "val3_auroc": 0.7575857744,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7761854899999999,
+      "val3_auroc": 0.7654892688000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.64331017,
+      "val3_auroc": 0.6414821008,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.69364376,
+      "val3_auroc": 0.6883531584,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.71512424,
+      "val3_auroc": 0.7084857983999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.53606622,
+      "val3_auroc": 0.5370664192,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.55899846,
+      "val3_auroc": 0.5573697360000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 0,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.5685037799999999,
+      "val3_auroc": 0.5659430592,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.6090817000000001,
+      "val3_auroc": 0.6046320384,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.64625727,
+      "val3_auroc": 0.6367222208000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.6599836299999999,
+      "val3_auroc": 0.6517851776,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.60266774,
+      "val3_auroc": 0.5988232800000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.64287954,
+      "val3_auroc": 0.6346568368000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.6601515099999999,
+      "val3_auroc": 0.6514296256,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.60510083,
+      "val3_auroc": 0.6005224016,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.65404124,
+      "val3_auroc": 0.643143944,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.67482182,
+      "val3_auroc": 0.6646422976,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.7053029499999999,
+      "val3_auroc": 0.6947231648000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.76637328,
+      "val3_auroc": 0.756288064,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.7749981499999999,
+      "val3_auroc": 0.7677003727999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.7803245799999999,
+      "val3_auroc": 0.7667334496,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.7981719199999999,
+      "val3_auroc": 0.7871445391999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.79704873,
+      "val3_auroc": 0.7903015056,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.7268697500000001,
+      "val3_auroc": 0.7168676335999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.7652144299999999,
+      "val3_auroc": 0.7569992704,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.77208332,
+      "val3_auroc": 0.7662190592,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.6480899200000001,
+      "val3_auroc": 0.6432069167999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.70711934,
+      "val3_auroc": 0.7005383439999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.72730155,
+      "val3_auroc": 0.7226251072000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.59461452,
+      "val3_auroc": 0.5887943503999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.62868072,
+      "val3_auroc": 0.6198086255999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 1,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.6415519199999999,
+      "val3_auroc": 0.6353500336,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.63228957,
+      "val3_auroc": 0.6238196896,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.6711089100000001,
+      "val3_auroc": 0.6611357871999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.6910456700000001,
+      "val3_auroc": 0.6824487744000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.6455392,
+      "val3_auroc": 0.640579888,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.7014489500000001,
+      "val3_auroc": 0.6971263104000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.7256965800000001,
+      "val3_auroc": 0.7228310576,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.69876469,
+      "val3_auroc": 0.692002256,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.7537954899999999,
+      "val3_auroc": 0.7450510176,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.7640265399999999,
+      "val3_auroc": 0.7561468912,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.7073940999999999,
+      "val3_auroc": 0.6960082576,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.7682863,
+      "val3_auroc": 0.7600063776000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.77527409,
+      "val3_auroc": 0.7708584032000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.7918662700000001,
+      "val3_auroc": 0.7803627552,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.80472078,
+      "val3_auroc": 0.7960072544,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.80194324,
+      "val3_auroc": 0.7977158512,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.7190673700000001,
+      "val3_auroc": 0.7096860432000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.7617681700000001,
+      "val3_auroc": 0.7554599584,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.77015487,
+      "val3_auroc": 0.7647920639999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.6553779,
+      "val3_auroc": 0.6488905024,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.7126587200000001,
+      "val3_auroc": 0.705378032,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7348660499999999,
+      "val3_auroc": 0.7277879216,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.6079110000000001,
+      "val3_auroc": 0.5993286736000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.64493548,
+      "val3_auroc": 0.6362648256000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 2,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.66378947,
+      "val3_auroc": 0.6555537072,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.66622728,
+      "val3_auroc": 0.6536830431999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.71132161,
+      "val3_auroc": 0.6993391376,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.72557714,
+      "val3_auroc": 0.7180001920000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.67366847,
+      "val3_auroc": 0.6661584208,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.7255021399999999,
+      "val3_auroc": 0.7186869184,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.74212552,
+      "val3_auroc": 0.7383520656,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.7115071000000001,
+      "val3_auroc": 0.706992608,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.75703377,
+      "val3_auroc": 0.7528328527999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.76654888,
+      "val3_auroc": 0.762321032,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.72452707,
+      "val3_auroc": 0.7124432704,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.77302587,
+      "val3_auroc": 0.7641221935999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.77763355,
+      "val3_auroc": 0.772541232,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.8101296800000002,
+      "val3_auroc": 0.7992372256,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.8186996099999999,
+      "val3_auroc": 0.8120089823999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.81238484,
+      "val3_auroc": 0.8089234688,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.730906,
+      "val3_auroc": 0.7206709392,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.7694420499999999,
+      "val3_auroc": 0.7633550527999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.77564414,
+      "val3_auroc": 0.773045184,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.68185427,
+      "val3_auroc": 0.6724568592,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.7351499200000001,
+      "val3_auroc": 0.7267288272,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.75137867,
+      "val3_auroc": 0.7452122368,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.64506742,
+      "val3_auroc": 0.6355236656,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.68920905,
+      "val3_auroc": 0.6813422752,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 3,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.71003053,
+      "val3_auroc": 0.7017607728,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.6842892999999999,
+      "val3_auroc": 0.6668552016,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.71944155,
+      "val3_auroc": 0.7083033552,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.73519384,
+      "val3_auroc": 0.7271949743999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.6868749500000001,
+      "val3_auroc": 0.6726369568000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.73227366,
+      "val3_auroc": 0.7209205728,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.7476449700000001,
+      "val3_auroc": 0.7416685456,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.71409279,
+      "val3_auroc": 0.702328216,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.7571797100000001,
+      "val3_auroc": 0.7488185968000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.7667757399999999,
+      "val3_auroc": 0.7602308720000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.7267408399999999,
+      "val3_auroc": 0.7097462384,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.7726632500000001,
+      "val3_auroc": 0.7611894944,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.77938561,
+      "val3_auroc": 0.7730795984,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.8286511400000001,
+      "val3_auroc": 0.8162799424,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.83313291,
+      "val3_auroc": 0.8252599088,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.8265551900000001,
+      "val3_auroc": 0.8209308256000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.73861541,
+      "val3_auroc": 0.7217309504,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.77423363,
+      "val3_auroc": 0.7671015808,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7777784499999999,
+      "val3_auroc": 0.7759648079999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.69991973,
+      "val3_auroc": 0.6837387152000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.7433058699999999,
+      "val3_auroc": 0.7330844447999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.75423152,
+      "val3_auroc": 0.7485811328,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.66554519,
+      "val3_auroc": 0.6503764304,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.70552368,
+      "val3_auroc": 0.6928554112,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 4,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.7189187300000001,
+      "val3_auroc": 0.7078981072000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.7315164599999999,
+      "val3_auroc": 0.7065284736,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.77003708,
+      "val3_auroc": 0.7571092399999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.7810424600000001,
+      "val3_auroc": 0.7748477376,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.7262947,
+      "val3_auroc": 0.7054868848,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.76463501,
+      "val3_auroc": 0.748915768,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.77753308,
+      "val3_auroc": 0.766090672,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.7447745400000001,
+      "val3_auroc": 0.7237667423999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.77565843,
+      "val3_auroc": 0.7616602656,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.7840007499999999,
+      "val3_auroc": 0.7743055343999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.7603924099999999,
+      "val3_auroc": 0.7390445808,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.79260269,
+      "val3_auroc": 0.780790352,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.79614433,
+      "val3_auroc": 0.79140072,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.85073055,
+      "val3_auroc": 0.8367501584,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.8526286000000001,
+      "val3_auroc": 0.8437635983999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.8476818,
+      "val3_auroc": 0.8413452592,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.77264765,
+      "val3_auroc": 0.7495863824,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.79864068,
+      "val3_auroc": 0.7854901823999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.80121726,
+      "val3_auroc": 0.793822112,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.73755702,
+      "val3_auroc": 0.7176188864,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.76926675,
+      "val3_auroc": 0.7564267104,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7758252699999999,
+      "val3_auroc": 0.7684664416,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.7126535,
+      "val3_auroc": 0.6915148832,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.7484127,
+      "val3_auroc": 0.7339119504,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 5,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.75823349,
+      "val3_auroc": 0.749414056,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.77323849,
+      "val3_auroc": 0.7567979424000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.80682882,
+      "val3_auroc": 0.7983600944,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.8130941700000001,
+      "val3_auroc": 0.8064471296,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.76783888,
+      "val3_auroc": 0.7483283808000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.8070096899999999,
+      "val3_auroc": 0.7937595152,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.8137990900000001,
+      "val3_auroc": 0.8045601776,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.74050198,
+      "val3_auroc": 0.7261412992,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.78448092,
+      "val3_auroc": 0.775443312,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.79493338,
+      "val3_auroc": 0.7871254496,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.7561205200000001,
+      "val3_auroc": 0.7367307807999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.79348493,
+      "val3_auroc": 0.7832713664,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.79859334,
+      "val3_auroc": 0.7938407648000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.8481167500000001,
+      "val3_auroc": 0.8367346288,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.8518173899999999,
+      "val3_auroc": 0.8437407904,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.84617341,
+      "val3_auroc": 0.8398363056,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.77848281,
+      "val3_auroc": 0.7611890288000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.8050940700000001,
+      "val3_auroc": 0.7951021696,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.80733169,
+      "val3_auroc": 0.8007378896,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.73708942,
+      "val3_auroc": 0.7216441616,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.78321397,
+      "val3_auroc": 0.7714014112,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7946864599999999,
+      "val3_auroc": 0.78671164,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.73721499,
+      "val3_auroc": 0.717261344,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.78460158,
+      "val3_auroc": 0.769462504,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 6,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.7948310399999999,
+      "val3_auroc": 0.7831603104,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.7781498099999999,
+      "val3_auroc": 0.7578166848,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.80751737,
+      "val3_auroc": 0.7962142031999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.81128024,
+      "val3_auroc": 0.8033741792,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.75550452,
+      "val3_auroc": 0.74037372,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.7968897,
+      "val3_auroc": 0.7875352704,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.80626729,
+      "val3_auroc": 0.7973758943999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.80483703,
+      "val3_auroc": 0.7930882048000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.8174900400000001,
+      "val3_auroc": 0.809371592,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.8149329800000001,
+      "val3_auroc": 0.80844408,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.7369292299999999,
+      "val3_auroc": 0.7201023520000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.78467243,
+      "val3_auroc": 0.7769102992000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.79200311,
+      "val3_auroc": 0.7894970688,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.84405137,
+      "val3_auroc": 0.8329943168,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.84781053,
+      "val3_auroc": 0.8400061952,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.84074875,
+      "val3_auroc": 0.8354971743999998,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.78167421,
+      "val3_auroc": 0.7688682144000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.8105071399999999,
+      "val3_auroc": 0.8018261712,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.81113233,
+      "val3_auroc": 0.8045059407999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.81052322,
+      "val3_auroc": 0.7958186975999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.82302908,
+      "val3_auroc": 0.8120541248,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.8188282200000001,
+      "val3_auroc": 0.8113779616000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.74969627,
+      "val3_auroc": 0.7333803392,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.79125161,
+      "val3_auroc": 0.7809936416000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 7,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.7991597399999999,
+      "val3_auroc": 0.7904995936,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.7708099900000001,
+      "val3_auroc": 0.7449492272,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.8017207700000002,
+      "val3_auroc": 0.7872233648000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.80521319,
+      "val3_auroc": 0.7961941872000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.7577567700000001,
+      "val3_auroc": 0.7363294255999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.79552902,
+      "val3_auroc": 0.7826893887999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.80292234,
+      "val3_auroc": 0.793648576,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.7953288599999999,
+      "val3_auroc": 0.7789584496,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.8121029,
+      "val3_auroc": 0.8004792416000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.8114449800000001,
+      "val3_auroc": 0.8017380096000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.74261809,
+      "val3_auroc": 0.722386896,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.78489514,
+      "val3_auroc": 0.7743815392,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.7926913999999998,
+      "val3_auroc": 0.7883986383999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.8399446100000001,
+      "val3_auroc": 0.826423864,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.84546352,
+      "val3_auroc": 0.8353385248,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.8407960000000001,
+      "val3_auroc": 0.8326434128,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.7761055299999999,
+      "val3_auroc": 0.758443576,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.8058417899999999,
+      "val3_auroc": 0.7938653072,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.8089523,
+      "val3_auroc": 0.7999669568,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.79859172,
+      "val3_auroc": 0.7816098352,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.81501241,
+      "val3_auroc": 0.8031071296000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.81313627,
+      "val3_auroc": 0.8042856512,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.73698087,
+      "val3_auroc": 0.7143663088,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.78312932,
+      "val3_auroc": 0.7704396255999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_58 d768",
+      "layer": 8,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.79250988,
+      "val3_auroc": 0.7839781903999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.5107649299999999,
+      "val3_auroc": 0.5327080368,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.53942369,
+      "val3_auroc": 0.5537603728,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.56672574,
+      "val3_auroc": 0.5697592415999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.5186647,
+      "val3_auroc": 0.5337253312,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.54347108,
+      "val3_auroc": 0.5509276208,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.56184102,
+      "val3_auroc": 0.5652451424,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.5389651,
+      "val3_auroc": 0.5475133424,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.57596139,
+      "val3_auroc": 0.5799910432,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.6113568300000001,
+      "val3_auroc": 0.613459336,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.6426556300000001,
+      "val3_auroc": 0.6286277344,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.71165201,
+      "val3_auroc": 0.6982052031999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.7472891100000001,
+      "val3_auroc": 0.7338193248,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.7973171000000001,
+      "val3_auroc": 0.7837279232000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.80567523,
+      "val3_auroc": 0.7915958032,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.80687798,
+      "val3_auroc": 0.7935810383999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.64420143,
+      "val3_auroc": 0.6285799264,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.7038866699999999,
+      "val3_auroc": 0.6853542416,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7370935300000001,
+      "val3_auroc": 0.718997016,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.56059796,
+      "val3_auroc": 0.5644562528,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.6158641499999999,
+      "val3_auroc": 0.6091461791999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.66369243,
+      "val3_auroc": 0.6485459055999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.50559079,
+      "val3_auroc": 0.51494352,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.52430663,
+      "val3_auroc": 0.529779048,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 0,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.5445519400000001,
+      "val3_auroc": 0.5465120464,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.65497809,
+      "val3_auroc": 0.6508691472,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.69433747,
+      "val3_auroc": 0.6896117824,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.7184461,
+      "val3_auroc": 0.7137699376000002,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.66088648,
+      "val3_auroc": 0.6514269072,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.6976832800000001,
+      "val3_auroc": 0.691020376,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.72066396,
+      "val3_auroc": 0.7151169408,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.66192049,
+      "val3_auroc": 0.6547665600000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.7065754499999999,
+      "val3_auroc": 0.6999447007999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.7337338,
+      "val3_auroc": 0.7277971568,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.69564789,
+      "val3_auroc": 0.6795747104000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.74327737,
+      "val3_auroc": 0.7320394912,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.76372619,
+      "val3_auroc": 0.7550609344,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.81023826,
+      "val3_auroc": 0.7954738992000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.81805952,
+      "val3_auroc": 0.8072119039999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.81678714,
+      "val3_auroc": 0.8103116144,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.69026444,
+      "val3_auroc": 0.6695930688,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.7412080499999999,
+      "val3_auroc": 0.7274026304,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.76196973,
+      "val3_auroc": 0.7541456672,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.6492395,
+      "val3_auroc": 0.6348020864,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.69878028,
+      "val3_auroc": 0.6849697712,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7247932600000001,
+      "val3_auroc": 0.7149058672,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.6285133199999999,
+      "val3_auroc": 0.6170963136000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.67324755,
+      "val3_auroc": 0.66289888,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 1,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.6982937,
+      "val3_auroc": 0.6918586992,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.6752194300000001,
+      "val3_auroc": 0.6617902592,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.7177506300000001,
+      "val3_auroc": 0.7092578223999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.73336796,
+      "val3_auroc": 0.7303511872,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.6716095900000001,
+      "val3_auroc": 0.656441168,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.70712299,
+      "val3_auroc": 0.6968817328,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.7246276700000001,
+      "val3_auroc": 0.7162312384,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.67252289,
+      "val3_auroc": 0.66066052,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.7141532700000002,
+      "val3_auroc": 0.7071420848000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.73366029,
+      "val3_auroc": 0.7282414688,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.70090496,
+      "val3_auroc": 0.6832834704,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.7460172,
+      "val3_auroc": 0.7340125408,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.76302198,
+      "val3_auroc": 0.7534573424,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.81682538,
+      "val3_auroc": 0.8039925487999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.8251366400000001,
+      "val3_auroc": 0.8168868831999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.82096418,
+      "val3_auroc": 0.817289752,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.69704247,
+      "val3_auroc": 0.6797798016000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.7479752399999999,
+      "val3_auroc": 0.7370377104000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.76393434,
+      "val3_auroc": 0.7571590640000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.6695978200000001,
+      "val3_auroc": 0.6539093168,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.7133201299999999,
+      "val3_auroc": 0.7043093984000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7318562599999999,
+      "val3_auroc": 0.726398272,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.66010433,
+      "val3_auroc": 0.6429019488,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.7049709300000001,
+      "val3_auroc": 0.694548392,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 2,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.72188011,
+      "val3_auroc": 0.7164961568,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.68692641,
+      "val3_auroc": 0.6741497008,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.7219158699999999,
+      "val3_auroc": 0.715104984,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.73457874,
+      "val3_auroc": 0.7301801936,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.68474693,
+      "val3_auroc": 0.6678151264000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.71930822,
+      "val3_auroc": 0.7063172368,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.73264576,
+      "val3_auroc": 0.7208453168,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.6839249000000001,
+      "val3_auroc": 0.6721322032,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.72037209,
+      "val3_auroc": 0.7139109871999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.73449147,
+      "val3_auroc": 0.7301562208,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.7112554200000001,
+      "val3_auroc": 0.6931130640000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.75274207,
+      "val3_auroc": 0.739515256,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.76571531,
+      "val3_auroc": 0.7549649807999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.8281244,
+      "val3_auroc": 0.8171800511999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.8354601900000002,
+      "val3_auroc": 0.828600584,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.8306313799999999,
+      "val3_auroc": 0.8266260896,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.71144109,
+      "val3_auroc": 0.6944590496,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.75513021,
+      "val3_auroc": 0.7456681696,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7668420500000002,
+      "val3_auroc": 0.7608770063999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.68019053,
+      "val3_auroc": 0.6686161695999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.72159773,
+      "val3_auroc": 0.7163177759999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7346612699999999,
+      "val3_auroc": 0.7317251616,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.6724194099999999,
+      "val3_auroc": 0.6579213744,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.71596439,
+      "val3_auroc": 0.7084421472,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 3,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.7304198700000001,
+      "val3_auroc": 0.7261815104,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.74577517,
+      "val3_auroc": 0.7339209344,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.7875341199999999,
+      "val3_auroc": 0.782666992,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.79865348,
+      "val3_auroc": 0.7960839088,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.7549927099999999,
+      "val3_auroc": 0.7410395664,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.79004384,
+      "val3_auroc": 0.7812862752,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.7990862900000001,
+      "val3_auroc": 0.7923767744,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.7605943,
+      "val3_auroc": 0.753395088,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.79241812,
+      "val3_auroc": 0.78763532,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.8002880199999999,
+      "val3_auroc": 0.7962334287999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.7808580300000001,
+      "val3_auroc": 0.7669914224000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.8097262199999999,
+      "val3_auroc": 0.8015246095999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.8150556,
+      "val3_auroc": 0.8095521967999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.85261477,
+      "val3_auroc": 0.8424844255999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.8575398999999999,
+      "val3_auroc": 0.8516739376000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.8532912699999999,
+      "val3_auroc": 0.8505986287999998,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.79668447,
+      "val3_auroc": 0.7863235152,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.82185193,
+      "val3_auroc": 0.8172174064,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.82475257,
+      "val3_auroc": 0.8221407648000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.76309041,
+      "val3_auroc": 0.7540342032,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.79284062,
+      "val3_auroc": 0.7897481744000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.79777407,
+      "val3_auroc": 0.7971347008,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.75369836,
+      "val3_auroc": 0.7442356687999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.79159399,
+      "val3_auroc": 0.7885023407999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 4,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.79903126,
+      "val3_auroc": 0.7983108080000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.8015239000000001,
+      "val3_auroc": 0.7961374384,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.8257045199999999,
+      "val3_auroc": 0.8226820928,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.82591191,
+      "val3_auroc": 0.8232798800000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.80911444,
+      "val3_auroc": 0.8031638160000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.8283530299999999,
+      "val3_auroc": 0.8223974480000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.8266149700000001,
+      "val3_auroc": 0.8218270032,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.8138002599999999,
+      "val3_auroc": 0.8101165600000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.82992828,
+      "val3_auroc": 0.825440048,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.8261068599999999,
+      "val3_auroc": 0.8227077536,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.8324102099999999,
+      "val3_auroc": 0.8233847216000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.8435195800000002,
+      "val3_auroc": 0.8353449343999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.83647577,
+      "val3_auroc": 0.8304652720000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.86214919,
+      "val3_auroc": 0.8536228399999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.8653894599999999,
+      "val3_auroc": 0.8597252624,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.8587396399999999,
+      "val3_auroc": 0.8557399295999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.83976412,
+      "val3_auroc": 0.8341419167999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.84832765,
+      "val3_auroc": 0.8441773408000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.8429019799999998,
+      "val3_auroc": 0.8398322335999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.80897068,
+      "val3_auroc": 0.8057374784,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.8254972700000002,
+      "val3_auroc": 0.8230593472000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.8209354299999999,
+      "val3_auroc": 0.8211799919999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.80283703,
+      "val3_auroc": 0.7981189648,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.8254557400000001,
+      "val3_auroc": 0.8213788112,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 5,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.8250568899999999,
+      "val3_auroc": 0.8210057472,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.8003998800000001,
+      "val3_auroc": 0.790511984,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.8240934099999999,
+      "val3_auroc": 0.8175435328000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.8257646000000001,
+      "val3_auroc": 0.8206745167999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.80168627,
+      "val3_auroc": 0.7928299487999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.8224999300000001,
+      "val3_auroc": 0.8159481088,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.8221380100000001,
+      "val3_auroc": 0.8177100656,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.8016694499999999,
+      "val3_auroc": 0.7963369983999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.8236777100000001,
+      "val3_auroc": 0.8187429648,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.82293936,
+      "val3_auroc": 0.8193351872,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.82805874,
+      "val3_auroc": 0.8181037888,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.84155921,
+      "val3_auroc": 0.8335826384000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.83668055,
+      "val3_auroc": 0.8306592992000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.8606410800000001,
+      "val3_auroc": 0.8526963904,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.8653114099999999,
+      "val3_auroc": 0.8595363279999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.8598382999999999,
+      "val3_auroc": 0.8551262784,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.8417524599999999,
+      "val3_auroc": 0.8355301312000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.84861485,
+      "val3_auroc": 0.8442715136000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.8433333999999999,
+      "val3_auroc": 0.839337232,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.8068333000000001,
+      "val3_auroc": 0.8022668608,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.8249706699999999,
+      "val3_auroc": 0.8215463424,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.8217771900000002,
+      "val3_auroc": 0.820570208,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.7991741200000001,
+      "val3_auroc": 0.7927333888000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.82425934,
+      "val3_auroc": 0.8186925472,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 6,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.82381623,
+      "val3_auroc": 0.8179725424,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.79110238,
+      "val3_auroc": 0.7816621664000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.81966027,
+      "val3_auroc": 0.8146656607999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.8208213300000001,
+      "val3_auroc": 0.8173764736,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.78818045,
+      "val3_auroc": 0.7819284592000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.8168508800000001,
+      "val3_auroc": 0.8121622832,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.81701766,
+      "val3_auroc": 0.8136557488,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.78531576,
+      "val3_auroc": 0.7822124656,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.81531856,
+      "val3_auroc": 0.8138163871999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.81572091,
+      "val3_auroc": 0.8150124207999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.80798718,
+      "val3_auroc": 0.7991777328,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.83111659,
+      "val3_auroc": 0.8245421232000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.82858495,
+      "val3_auroc": 0.8248046287999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.8550861300000001,
+      "val3_auroc": 0.8475648416,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.8603443900000001,
+      "val3_auroc": 0.8541968352,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.8542356099999999,
+      "val3_auroc": 0.8491095936,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.82811248,
+      "val3_auroc": 0.8216667823999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.84033065,
+      "val3_auroc": 0.8357722671999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.83638079,
+      "val3_auroc": 0.8330879072,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.78468111,
+      "val3_auroc": 0.7800892608000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.81581508,
+      "val3_auroc": 0.81306172,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.8163736699999999,
+      "val3_auroc": 0.81593508,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.7829783699999999,
+      "val3_auroc": 0.776428664,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.8155589,
+      "val3_auroc": 0.810948784,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 7,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.8155908500000001,
+      "val3_auroc": 0.8118256991999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.77374255,
+      "val3_auroc": 0.76158996,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.80906822,
+      "val3_auroc": 0.8039595088,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.81530158,
+      "val3_auroc": 0.8110791296000001,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.7688434199999999,
+      "val3_auroc": 0.7615940096,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.8079532599999999,
+      "val3_auroc": 0.8017058016,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.8161045899999999,
+      "val3_auroc": 0.8100138544,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.76563962,
+      "val3_auroc": 0.7609615616000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.80409166,
+      "val3_auroc": 0.8018631952,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.80997611,
+      "val3_auroc": 0.8092545024,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.78798634,
+      "val3_auroc": 0.7788230255999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.8223234399999999,
+      "val3_auroc": 0.8155262896000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.8253499499999999,
+      "val3_auroc": 0.8199207344,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.8520502699999999,
+      "val3_auroc": 0.8440202720000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.8597076499999999,
+      "val3_auroc": 0.852499024,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.85580457,
+      "val3_auroc": 0.8493882591999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.82126692,
+      "val3_auroc": 0.8132335903999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.8359543199999999,
+      "val3_auroc": 0.8307222672,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.83447653,
+      "val3_auroc": 0.8316459024,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.7800025600000001,
+      "val3_auroc": 0.7718057408000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.8155130800000001,
+      "val3_auroc": 0.8112377519999999,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.81790226,
+      "val3_auroc": 0.8163777807999999,
+      "selected": true
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.76362378,
+      "val3_auroc": 0.7556833952,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.8067430600000001,
+      "val3_auroc": 0.8018740496000001,
+      "selected": false
+    },
+    {
+      "encoder": "ssl_64 d768",
+      "layer": 8,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.8129755000000001,
+      "val3_auroc": 0.808158336,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.50185631,
+      "val3_auroc": 0.5065740464,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.53697572,
+      "val3_auroc": 0.5395056272000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.56774256,
+      "val3_auroc": 0.5613945648,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.5019599100000001,
+      "val3_auroc": 0.5072420287999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.54049227,
+      "val3_auroc": 0.5401693568000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.56866922,
+      "val3_auroc": 0.5604199504,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.5267041499999999,
+      "val3_auroc": 0.5246378143999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.5827713999999999,
+      "val3_auroc": 0.5766968528,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.6133597799999999,
+      "val3_auroc": 0.6051609696,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.67964526,
+      "val3_auroc": 0.672045208,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.7268863000000001,
+      "val3_auroc": 0.7191335776000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.73745322,
+      "val3_auroc": 0.7290865584000001,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.73634828,
+      "val3_auroc": 0.7286471919999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.7651986199999999,
+      "val3_auroc": 0.7588058816000001,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.7634554899999999,
+      "val3_auroc": 0.75752404,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.6998105699999999,
+      "val3_auroc": 0.6956286112,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.74609005,
+      "val3_auroc": 0.7377076704,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7528550299999999,
+      "val3_auroc": 0.7453615983999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.61129688,
+      "val3_auroc": 0.6120239264,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.67279565,
+      "val3_auroc": 0.6682100288000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.69594408,
+      "val3_auroc": 0.6896339808,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.52183928,
+      "val3_auroc": 0.5272474,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.5539417200000001,
+      "val3_auroc": 0.5568587504,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 0,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.57178993,
+      "val3_auroc": 0.5682270416,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.537529,
+      "val3_auroc": 0.5397635648,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.59162661,
+      "val3_auroc": 0.5838494240000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.61824822,
+      "val3_auroc": 0.606973968,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.53068495,
+      "val3_auroc": 0.5336725504000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.58517574,
+      "val3_auroc": 0.5784919552000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.61355577,
+      "val3_auroc": 0.6005770464,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.54590609,
+      "val3_auroc": 0.543711064,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.6083878199999999,
+      "val3_auroc": 0.5984131872,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.63973719,
+      "val3_auroc": 0.6270721136,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.67123855,
+      "val3_auroc": 0.6662726863999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.7258661399999999,
+      "val3_auroc": 0.7195087888,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.7379757599999999,
+      "val3_auroc": 0.7305906192,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.73729834,
+      "val3_auroc": 0.72896904,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.7670403400000001,
+      "val3_auroc": 0.7603007776,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.7643462599999999,
+      "val3_auroc": 0.758972464,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.69738427,
+      "val3_auroc": 0.6912936655999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.74620274,
+      "val3_auroc": 0.7363508368,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7520788300000001,
+      "val3_auroc": 0.7445097632,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.61667386,
+      "val3_auroc": 0.6167069248,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.67779876,
+      "val3_auroc": 0.6712562928,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.69824365,
+      "val3_auroc": 0.6895389136000001,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.53969572,
+      "val3_auroc": 0.546404624,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.58026946,
+      "val3_auroc": 0.5808601168,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 1,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.60239885,
+      "val3_auroc": 0.595598648,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.54797759,
+      "val3_auroc": 0.5481700464000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.60318849,
+      "val3_auroc": 0.5937819503999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.62879754,
+      "val3_auroc": 0.6174153327999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.5408578500000001,
+      "val3_auroc": 0.5406080496000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.59652779,
+      "val3_auroc": 0.5862661536,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.6256795,
+      "val3_auroc": 0.6105232848,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.5532332799999999,
+      "val3_auroc": 0.5492632223999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.61638463,
+      "val3_auroc": 0.6045591776,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.64751435,
+      "val3_auroc": 0.6336500143999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.66933229,
+      "val3_auroc": 0.6650931536000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.72510298,
+      "val3_auroc": 0.7193436864,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.7366735600000001,
+      "val3_auroc": 0.729831008,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.73851545,
+      "val3_auroc": 0.7293352672000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.76851616,
+      "val3_auroc": 0.7601954592,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.7667335799999999,
+      "val3_auroc": 0.7594979071999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.6978822100000001,
+      "val3_auroc": 0.6926896384,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.7478522400000001,
+      "val3_auroc": 0.7388148448,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7541001099999999,
+      "val3_auroc": 0.746056584,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.61579901,
+      "val3_auroc": 0.6168677904,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.67953081,
+      "val3_auroc": 0.6734289552000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7009203800000001,
+      "val3_auroc": 0.6915349935999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.5475731500000001,
+      "val3_auroc": 0.5522576943999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.59169882,
+      "val3_auroc": 0.589112576,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 2,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.61510952,
+      "val3_auroc": 0.6067039136,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.5571145200000001,
+      "val3_auroc": 0.5572781616,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.6121842099999999,
+      "val3_auroc": 0.60482752,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.63763552,
+      "val3_auroc": 0.6291494896000001,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.54932128,
+      "val3_auroc": 0.5485079536,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.60712428,
+      "val3_auroc": 0.5961754496,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.63750463,
+      "val3_auroc": 0.6209298032,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.5599469100000001,
+      "val3_auroc": 0.5558478224,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.6255382,
+      "val3_auroc": 0.6128392144,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.6562192,
+      "val3_auroc": 0.6416608448,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.66919956,
+      "val3_auroc": 0.6639380144,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.7250133300000001,
+      "val3_auroc": 0.7181666032,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.73856141,
+      "val3_auroc": 0.7290265904000001,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.73753209,
+      "val3_auroc": 0.7282698367999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.76794103,
+      "val3_auroc": 0.7596853903999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.76736005,
+      "val3_auroc": 0.7599925344,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.69601826,
+      "val3_auroc": 0.6923520048,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.74710645,
+      "val3_auroc": 0.73918128,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7538723,
+      "val3_auroc": 0.7463110352,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.61597088,
+      "val3_auroc": 0.617245944,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.67976459,
+      "val3_auroc": 0.6742290736,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7019083500000001,
+      "val3_auroc": 0.6933398464,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.55263778,
+      "val3_auroc": 0.5566628128,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.5987531700000001,
+      "val3_auroc": 0.5959794672000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 3,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.62342169,
+      "val3_auroc": 0.6165571984,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.56236125,
+      "val3_auroc": 0.561552272,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.6206440599999999,
+      "val3_auroc": 0.6120936111999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.64657432,
+      "val3_auroc": 0.6356568767999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.55428269,
+      "val3_auroc": 0.5518515552,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.6144084400000001,
+      "val3_auroc": 0.6013831776,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.6426219200000001,
+      "val3_auroc": 0.62563012,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.56264045,
+      "val3_auroc": 0.5571312048000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.62981876,
+      "val3_auroc": 0.6172293712000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.66003186,
+      "val3_auroc": 0.6457248128,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.6669934,
+      "val3_auroc": 0.6629762656,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.72386449,
+      "val3_auroc": 0.717562656,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.73697806,
+      "val3_auroc": 0.7288071152,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.73775675,
+      "val3_auroc": 0.7281516016,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.7675523499999999,
+      "val3_auroc": 0.7595996863999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.76659862,
+      "val3_auroc": 0.7600662032000002,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.6952909399999999,
+      "val3_auroc": 0.6921262496,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.74536456,
+      "val3_auroc": 0.738895072,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.75091015,
+      "val3_auroc": 0.7452805055999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.61615804,
+      "val3_auroc": 0.6162879712,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.68004445,
+      "val3_auroc": 0.673500136,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7019351899999999,
+      "val3_auroc": 0.6921929231999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.55574377,
+      "val3_auroc": 0.5582466255999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.6062979900000001,
+      "val3_auroc": 0.6015638448,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 4,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.63235075,
+      "val3_auroc": 0.6233734736000001,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.56627311,
+      "val3_auroc": 0.5656582624,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.6238261500000001,
+      "val3_auroc": 0.6160220304,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.6495457,
+      "val3_auroc": 0.6395465632000001,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.55750027,
+      "val3_auroc": 0.5558098128,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.61830074,
+      "val3_auroc": 0.6055757872,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.64589476,
+      "val3_auroc": 0.6294077888,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.56732786,
+      "val3_auroc": 0.562944856,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.6338139899999999,
+      "val3_auroc": 0.6226371024,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.6622199,
+      "val3_auroc": 0.6493415584,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.66375386,
+      "val3_auroc": 0.6610430064000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.72049735,
+      "val3_auroc": 0.7158022575999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.7334962600000001,
+      "val3_auroc": 0.7271253007999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.7363278999999999,
+      "val3_auroc": 0.7274045792,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.76618128,
+      "val3_auroc": 0.7588289231999998,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.76505258,
+      "val3_auroc": 0.7595311184,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.69273648,
+      "val3_auroc": 0.6898733936,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.7428500699999999,
+      "val3_auroc": 0.7369227680000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.74809492,
+      "val3_auroc": 0.7436303696,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.61637677,
+      "val3_auroc": 0.6169747344000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.6807723000000001,
+      "val3_auroc": 0.67414576,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7032574899999999,
+      "val3_auroc": 0.6927554832,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.5587599,
+      "val3_auroc": 0.5619725600000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.61042482,
+      "val3_auroc": 0.6060623552,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 5,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.63383038,
+      "val3_auroc": 0.6266816848,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.56898806,
+      "val3_auroc": 0.5678991648,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.62650949,
+      "val3_auroc": 0.6198842528,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.65039147,
+      "val3_auroc": 0.6427025311999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.5624978,
+      "val3_auroc": 0.5590749584,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.62382885,
+      "val3_auroc": 0.6099264752,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.6506428799999999,
+      "val3_auroc": 0.6339918384000001,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.5706993,
+      "val3_auroc": 0.565206208,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.63727395,
+      "val3_auroc": 0.624967576,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.6653229999999999,
+      "val3_auroc": 0.6512567568000001,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.66395099,
+      "val3_auroc": 0.6608553168,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.72110962,
+      "val3_auroc": 0.7166913135999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.73372589,
+      "val3_auroc": 0.7280238032,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.73535361,
+      "val3_auroc": 0.726671248,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.76528233,
+      "val3_auroc": 0.7584997632,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.76446543,
+      "val3_auroc": 0.7592538192,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.6929744500000001,
+      "val3_auroc": 0.6911687584,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.74356439,
+      "val3_auroc": 0.7381299856,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7495130099999999,
+      "val3_auroc": 0.7438617008000001,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.61714914,
+      "val3_auroc": 0.617660248,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.6814278,
+      "val3_auroc": 0.6735783632000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7038498,
+      "val3_auroc": 0.6921145984,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.56180819,
+      "val3_auroc": 0.5642733904,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.61558745,
+      "val3_auroc": 0.6102840832,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 6,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.64042142,
+      "val3_auroc": 0.6318043632,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.57468304,
+      "val3_auroc": 0.5727699824,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.63042533,
+      "val3_auroc": 0.6228693568000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.65387504,
+      "val3_auroc": 0.6442626672,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.56894429,
+      "val3_auroc": 0.5641857056,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.62977526,
+      "val3_auroc": 0.6151473504,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.65596789,
+      "val3_auroc": 0.6388484832,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.57419519,
+      "val3_auroc": 0.5685695008,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.6401712799999999,
+      "val3_auroc": 0.6274112992,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.66697686,
+      "val3_auroc": 0.6524493407999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.66281515,
+      "val3_auroc": 0.6583782688,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.72170685,
+      "val3_auroc": 0.7165467488,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.73422768,
+      "val3_auroc": 0.7279308112,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.7362644100000001,
+      "val3_auroc": 0.7270448512000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.76572668,
+      "val3_auroc": 0.7584351279999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.765172,
+      "val3_auroc": 0.7588420175999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.69258958,
+      "val3_auroc": 0.6903235311999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.7417792999999999,
+      "val3_auroc": 0.7365090464000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7486849,
+      "val3_auroc": 0.7428692591999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.61604654,
+      "val3_auroc": 0.6166486624,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.68159012,
+      "val3_auroc": 0.6745826768,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.70516487,
+      "val3_auroc": 0.6941421792,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.5654692499999999,
+      "val3_auroc": 0.5674408256,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.61822742,
+      "val3_auroc": 0.6145153488,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 7,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.6424025800000001,
+      "val3_auroc": 0.6356805472,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 0,
+      "C": 0.0001,
+      "val2_auroc": 0.57691558,
+      "val3_auroc": 0.573730688,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 0,
+      "C": 0.001,
+      "val2_auroc": 0.6332487099999999,
+      "val3_auroc": 0.6245623328,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 0,
+      "C": 0.01,
+      "val2_auroc": 0.65530242,
+      "val3_auroc": 0.6445820992,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 1,
+      "C": 0.0001,
+      "val2_auroc": 0.5717959,
+      "val3_auroc": 0.5647552224,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 1,
+      "C": 0.001,
+      "val2_auroc": 0.63313759,
+      "val3_auroc": 0.6165427504000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 1,
+      "C": 0.01,
+      "val2_auroc": 0.65880631,
+      "val3_auroc": 0.6397469264,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 2,
+      "C": 0.0001,
+      "val2_auroc": 0.57566206,
+      "val3_auroc": 0.5702664512,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 2,
+      "C": 0.001,
+      "val2_auroc": 0.6414381,
+      "val3_auroc": 0.6290699664,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 2,
+      "C": 0.01,
+      "val2_auroc": 0.667289,
+      "val3_auroc": 0.6531392496,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 3,
+      "C": 0.0001,
+      "val2_auroc": 0.66003578,
+      "val3_auroc": 0.65586796,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 3,
+      "C": 0.001,
+      "val2_auroc": 0.72026398,
+      "val3_auroc": 0.7154059776,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 3,
+      "C": 0.01,
+      "val2_auroc": 0.73406568,
+      "val3_auroc": 0.7272730624,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 4,
+      "C": 0.0001,
+      "val2_auroc": 0.7365915500000001,
+      "val3_auroc": 0.7272347856,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 4,
+      "C": 0.001,
+      "val2_auroc": 0.76528719,
+      "val3_auroc": 0.7586110319999999,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 4,
+      "C": 0.01,
+      "val2_auroc": 0.76476286,
+      "val3_auroc": 0.7593489184,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 5,
+      "C": 0.0001,
+      "val2_auroc": 0.6903610600000001,
+      "val3_auroc": 0.6879591279999999,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 5,
+      "C": 0.001,
+      "val2_auroc": 0.7412774,
+      "val3_auroc": 0.7362634768,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 5,
+      "C": 0.01,
+      "val2_auroc": 0.7482634,
+      "val3_auroc": 0.7430048128,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 6,
+      "C": 0.0001,
+      "val2_auroc": 0.61807254,
+      "val3_auroc": 0.6185356656000001,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 6,
+      "C": 0.001,
+      "val2_auroc": 0.68208599,
+      "val3_auroc": 0.6754545648,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 6,
+      "C": 0.01,
+      "val2_auroc": 0.7048352099999999,
+      "val3_auroc": 0.6933939136,
+      "selected": true
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 7,
+      "C": 0.0001,
+      "val2_auroc": 0.5675452599999999,
+      "val3_auroc": 0.5686850064,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 7,
+      "C": 0.001,
+      "val2_auroc": 0.6201728200000001,
+      "val3_auroc": 0.616948968,
+      "selected": false
+    },
+    {
+      "encoder": "untrained d768",
+      "layer": 8,
+      "position": 7,
+      "C": 0.01,
+      "val2_auroc": 0.6425509,
+      "val3_auroc": 0.6368751936,
+      "selected": true
+    }
+  ]
+}

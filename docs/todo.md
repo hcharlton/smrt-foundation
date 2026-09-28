@@ -7,7 +7,7 @@ carries no to-do list of its own. Each item: what, why (one line), evidence.
 Claude's implementation plan for the manuscript work packages is
 ~/.claude/plans/read-the-plan-at-zippy-frog.md (not a docs file).
 
-## Manuscript (hand-in Fri 2026-10-09; figure freeze Fri 2026-09-19)
+## Manuscript (hand-in Fri 2026-10-09; the figure freeze passed with the ssl_58 figures; scope decision 09-23/28 in status.md; checklist in plan section 9)
 
 - Results, Discussion, Introduction, Abstract, supplement pages: user writes;
   the sentence-level review of the 09-15 draft is in the session record, the
@@ -15,19 +15,23 @@ Claude's implementation plan for the manuscript work packages is
   working sheets, regenerated from the stats files by scratchpad scripts).
 - Methods draft corrections: the 14 items in report/methods_facts.md section
   14 (normalisation sample, masking rate, batch per size, d1024, from-scratch
-  recipe, frozen budget, replicate chunks, probe partition, job durations).
+  recipe, frozen budget, replicate chunks, probe partition, job durations);
+  job durations are now measured: analysis/ft_walltime/stats.json (frozen 4 to
+  13 min on one L40S at 1k to 100k; at 8M on one H200 frozen 15 to 32 min vs
+  end-to-end 27 to 85; "under 20 minutes" separates nothing below 10k).
 - Fig 1: insert report/5mc_ladder/fig1c_5mc_ladder.svg under the draw.io rows
   a and b at 100 percent, add the letter c, export PDF or SVG.
-- `gwf run report` after the three-figure commit (MANIFEST: fig1c_5mc_ladder,
-  fig2_5mc_lift, fig3_m6a_label_efficiency; the two old items drop).
+- `gwf run report` (one command, decided 09-28): pulls the corrected-store arms
+  (stable at every rung, frozen at 8M), both ftevals, the collectors, the v3
+  inventory, the v3 floor anchor and the ten items; MANIFEST then covers
+  fig1c_5mc_ladder, fig2_5mc_lift, fig3_m6a_label_efficiency and the supplement.
+  Figures land after the slowest 8M cell; log row 09-28 [pending].
 - WP4 docs: experiment_log row for the Fig 3 hollow cell and the Fig 2
   widening (09-11, 09-14); methodology entries for the 09-11 framing decision
   and the 09-14 three-figure set; status.md rewrite under 150 lines.
-- WP5: analysis/m6a_confirmed_bracket and m6a_reference_trainsets still parse
-  `n<size>` leaves and crash on replicate dirs; rep-aware fix, re-render, C10
-  numbers (m6A conclusions on the confirmed-label subset) into the sheet.
 - WP6: supplement figure S2, frozen SSL minus frozen random on both benchmarks
-  (59/60 and 60/60 positive), report/supplement/frozen_random, registry item.
+  (v2: 59/60 and 60/60 positive), report/supplement/frozen_random, registry item;
+  the 5mC side from finetune_frozen_full_cpgv3 once collected.
 - Week-3 consistency pass: every number in the text found in a stats.json or
   ST table; the three derived numbers (sign-count totals, fine-tuned minus
   frozen per replicate, m6A floor crossing) now have keys or a stated rule.
@@ -36,12 +40,35 @@ Claude's implementation plan for the manuscript work packages is
   Why: from scratch = logistic regression on the raw window there (26/52
   paired cells, within 0.011). Evidence: analysis/5mc_raw_logistic/stats.json,
   negative_results 09-17, report/slides/8_1d_ladder_vs_linear.
-- Strand-view defects (8 to 10 below, docs/indexing_bug_v3.md): DECIDE before
-  the freeze how the manuscript handles them. Every endpoint averages a view
-  where the pretrained encoder transfers and one where it is below from
-  scratch; the Methods sentence on reverse-strand alignment is wrong as
-  implemented. Cheapest experiment: fix defect 8, rebuild the CpG shards,
-  rerun the frozen arm at 1k to 10k with the existing encoder.
+- Results: every number is retyped from the corrected-store stats files once the
+  chain lands (not before the 10-01 supervisor meeting). Of the v2 fixes below
+  only the caption wording and the m6A frozen sentence survive the retype.
+  Results fixes on the v2 numbers (plan section 9): the width paragraph
+  quotes 0.102 / 0.055 (neither is a Fig 2c number; the paired-lift rise is
+  +0.098 / +0.040 / +0.019 fine-tuned and +0.084 / +0.059 / +0.046 frozen at
+  1k / 5k / 10k, from scratch flat 0.605 to 0.609 at 1k); the m6A paragraph
+  lacks the frozen sentence (below end-to-end 120/120, d128 below the floor)
+  and the reversed-order note; P1's five deltas are d768's and unlabelled;
+  captions Fig 1A (about 80 percent masked), 2D (rises, not monotonic), 3B/3C
+  (accuracy-selection artifact, not "overtrained").
+- Strand-view defects in the manuscript (RE-DECIDED 09-28, supersedes 09-23):
+  every 5mC figure and table is rendered from the corrected store with the
+  ssl_58 encoders (methodology 09-28); report_v2/ keeps the v2 render; the
+  corpus defect (B, C) stays in the encoders and is a stated limitation. To do:
+  rewrite the Methods Data sentence on reverse-strand alignment to describe
+  defect A, the v3 writer and the encoder-corpus caveat; check the m6A store
+  for the mirror (the strand_view_alignment offset test, as a gwf target; that
+  store was never examined); ssl_64 numbers only if landed by 10-05, else
+  defense material.
+- Early-stopped arm out of the manuscript (decided 09-23): S3 (trajectories and
+  endpoint spread only), ST1, ST4 (the selection-cost row reads the four
+  manuscript arms), ST5 and the registry done 09-28; MANIFEST follows the chain.
+  Left: the Methods "Frozen Readout" motivation sentences (early stop in the
+  first quarter, non-monotone val AUROC) become cost and stability (user).
+- Intro references: 20 verified 09-22 (plan section 9). Refs 9, 10, 11, 15 and
+  17 should cite the published versions (NeurIPS 2020, NeurIPS 2020, ICML
+  2020, ICLR 2024, NeurIPS 2023); ref 7 needs URL and access date; ref 2 its
+  article number (10).
 - Forward-view probe (analysis/5mc_forward_view_probe), low priority: rerun for
   the random-init control (the 09-17 job stopped after two of three
   representations) and extend the C grid below 0.001. Completeness only: the
@@ -49,8 +76,9 @@ Claude's implementation plan for the manuscript work packages is
   latent PCA control (0.621 vs 0.794) already show the gain is pretraining, not
   random features (docs/indexing_bug_v3.md section 9.1). About 20 min CPU:
   `OMP_NUM_THREADS=8 python analysis/5mc_forward_view_probe/collect.py`.
-- Discussion: the untested-choice list (report/methods_facts.md section 15)
-  and the pipeline defects below, as limitations and future experiments.
+- Discussion: five paragraphs per plan section 10 (user writes); the
+  untested-choice list (report/methods_facts.md section 15) and the pipeline
+  defects below enter as limitations and future experiments.
 
 ## Pipeline defects (found 09-14/15 and 09-17; code fixes after the hand-in unless decided otherwise)
 
@@ -94,17 +122,22 @@ Fix plan (approved 2026-09-19, five gated phases, new code beside the old):
 on today's writers) done 2026-09-19. Phase 2 code in place 2026-09-19 (the
 three v3 writers, sibling templates, rows and keys, finetune_frozen_full_cpgv3);
 Phase 2 gate PASSED 09-22 (analysis/5mc_cpgv3_by_view): frozen SSL d768 1k
-0.70 -> 0.80 on the fixed store with the same encoders. Open: (a) submit
-finetune_stable_joint_cpgv3 (registered, group cpgv3; 1k to 100k first, 8M on
-gpu-h200 later) and extend the by-view script to it; (b) yoran_raw_v3.memmap
+0.70 -> 0.80 on the fixed store with the same encoders. Open: (a)
+finetune_stable_joint_cpgv3 at every rung and the frozen 8M cells run inside
+the report chain (submitted 09-28, log row [pending]); extend the by-view
+script to the stable arm; (b) yoran_raw_v3.memmap
 finishing (job 64519861, 36 h): rerun check_v3.py on the complete store and
-fill the log row; (c) Phase 3 configs (plan: random 8,197-shard subset, 4 ranks,
-ssl_58's step budgets) plus a methodology entry on the truncated old store and
-the subset choice; (d) the manuscript numbers move: frozen d768 1k 0.80; the
-figures for the talk / supplement are analysis/strand_view_alignment/plot.py,
+fill the log row; (c) Phase 3 configs written and registered 09-22 (targets
+ssl_64_size_d768_L8 / d512_L8 / d256_L8 / d128_L4; log row [pending]; methodology
+09-22): submit d768 + d512 once (b) passes, then d256 + d128; stage.n_shards stays
+8,197 (decided 09-22: the ssl_58 comparison is a footnote, the seed plus the
+staged_shards.txt manifest pin the draw); (d) the
+manuscript numbers move: frozen d768 1k 0.80; the figures for the talk / supplement are analysis/strand_view_alignment/plot.py,
 5mc_cpgv3_by_view/plot.py and 5mc_latent_pca_v3/plot.py (bare, not registered);
-analysis/5mc_pca_raw_vs_readout/plot.py is the one to rerun with the ssl_64
-encoders (set CKPT and TAG at the top).
+the three readout diagnostics (analysis/5mc_pca_raw_vs_readout_ssl64,
+5mc_readout_ladder, 5mc_readout_layer_sweep) ran 09-28 on the interim d768
+checkpoint (step 3.9M): rerun with auto_best once the reprobe exists, and
+extend the ladder to the other widths as their runs land (prediction (ii)).
 NOTE: `gwf run report collect_all` now pulls the whole cpgv3 arm (the
 collectors and the three figures depend on it) until that arm has landed.
 
@@ -126,6 +159,9 @@ collectors and the three figures depend on it) until that arm has landed.
    secondary and supplementary records; rebuild the zarrs of the aligned BAMs.
 
 ## Parked experiments (after this manuscript version)
+
+- WP5 (cut 09-28 for the hand-in): rep-aware fix of analysis/m6a_confirmed_bracket
+  and m6a_reference_trainsets, then the confirmed-label-subset bracket (C10).
 
 - From-scratch arm with its own encoder LR: rungs 1k to 100k, the early-stopped
   config minus the stop (encoder 3e-4, patience 0, 60 epochs, 100k on

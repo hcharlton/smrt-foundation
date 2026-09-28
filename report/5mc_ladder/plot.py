@@ -1,11 +1,13 @@
 """Manuscript Fig 1c: the 5mC label-efficiency ladder (drop-in SVG for the Fig 1 canvas).
 
-Held-out val3 AUROC vs number of labelled training windows, one panel per
-architecture, three series, all full-budget arms with no early stopping:
-frozen SSL (ssl_58 encoder frozen, head trained; finetune_frozen_full),
+Held-out val3 AUROC vs number of labelled training windows on the corrected
+CpG store cpg_{pos,neg}_v3.memmap (docs/indexing_bug_v3.md; the v2-store
+render is kept in report_v2/), one panel per architecture, three series, all
+full-budget arms with no early stopping:
+frozen SSL (ssl_58 encoder frozen, head trained; finetune_frozen_full_cpgv3),
 SSL fine-tuned (ssl_58 init, encoder and head trained end to end with the
-stable recipe; finetune_stable_joint) and from scratch (random init, the
-same stable recipe; finetune_stable_joint). Mean over replicates, whiskers =
+stable recipe; finetune_stable_joint_cpgv3) and from scratch (random init, the
+same stable recipe; finetune_stable_joint_cpgv3). Mean over replicates, whiskers =
 min-max, dashed grey rule = no-model IPD floor. The paired lifts and the
 width cross-sections are Fig 2 (report/5mc_lift); the m6A twin is Fig 3.
 
@@ -36,11 +38,11 @@ import polars as pl
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
-FLOOR = json.loads((ROOT / "analysis/5mc_ipd_floor/stats.json").read_text())["floor"]["auroc"]
+FLOOR = json.loads((ROOT / "analysis/5mc_ipd_floor_v3/stats.json").read_text())["floor"]["auroc"]
 SERIES = {  # (experiment, init_name) -> series label; every arm full budget, no early stop
-    ("finetune_frozen_full", "ssl_58_best"): "frozen SSL",
-    ("finetune_stable_joint", "ssl_58_best"): "SSL fine-tuned",
-    ("finetune_stable_joint", "random"): "from scratch",
+    ("finetune_frozen_full_cpgv3", "ssl_58_best"): "frozen SSL",
+    ("finetune_stable_joint_cpgv3", "ssl_58_best"): "SSL fine-tuned",
+    ("finetune_stable_joint_cpgv3", "random"): "from scratch",
 }
 COLORS = {"frozen SSL": "#eb6834", "SSL fine-tuned": "#2a78d6", "from scratch": "#4a3aa7"}
 ARCHS = ["d128_L4", "d256_L8", "d512_L8", "d768_L8"]

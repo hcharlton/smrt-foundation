@@ -146,10 +146,12 @@ SSL_EXPERIMENTS = [
 ]
 ```
 
-Run (target `ssl_<dirname>`):
+Run. The target is `ssl_<N>_<dirname>` when the experiment sits in a numbered
+grid directory `scripts/experiments/ssl_<N>_*/` (`ssl_64_size_d768_L8`), else
+`ssl_<dirname>`; the ssl_64 grid carries its own copy of the harness.
 ```bash
 gwf status -g ssl
-gwf run -g ssl                       # or: gwf run ssl_<dirname>
+gwf run -g ssl                       # or: gwf run ssl_64_size_d768_L8
 ```
 Watch `iters/sec` + `step_time_ms` in TB / `nvtop` for utilization. Single-node
 only; multi-node needs an `srun` rendezvous gwf can't emit yet.
@@ -269,7 +271,12 @@ The manuscript layer is a DAG since 2026-09-10 (design and tracking sheet:
 below: raw artifacts (run dirs, checkpoints, logs, memmaps, BAMs) -> collectors
 (group `analysis`, CPU: ft_collect, pred_collect, collect_<exp>, ssl_collect,
 dataset_inventory -> flat parquets under `data/02_analysis/`) -> anchors (the
-analysis/ stats.json files a table cites; targets in phase 3) -> renderers
+analysis/ stats.json files a figure or table cites; since 2026-09-28 each new
+one is a gwf target `anchor_<name>` in group `analysis`, registered with
+`templates.report_script` and its shard or schema files as inputs, so the
+number a figure draws is produced by the DAG and never by a by-hand run:
+CLAUDE.md rule 8; the pre-2026-09-28 anchors were by-hand runs of the same
+kind of bare script) -> renderers
 (group `report`, one target per figure or table, registry
 `scripts/utils/report_items.py`: script, inputs, outputs). Renderers are
 leaves: a table never reads another table's csv.

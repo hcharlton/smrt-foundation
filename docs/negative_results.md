@@ -278,3 +278,13 @@ Consequences, both confirmed:
 **Observation:** every unlabelled BAM is coordinate-sorted with 47 to 51 percent reverse-mapped reads, the 5mC BAMs are unaligned. Forward-mapped reads have correspondence in the even view (0.933) and not the odd (0.008); reverse-mapped reads the opposite (0.003 / 0.968).
 
 **Conclusion:** verified, and it is two defects acting together: scripts/bam_to_zarr.py:51-52 takes query_sequence without restoring native orientation (B), and scripts/zarr_to_memmap_instanceNorm.py:155 still carries v1's same-index flip (C). With the CpG writer's second flip (A, zarr_to_methyl_memmap_v2.py:136-139, inherited from LegacyMethylDataset) that makes three. The 2026-02 conclusion of the first entry in this file ("traced to reverse kinetics misalignment in v1") stands for v1 and was incomplete for v2. Full record: docs/indexing_bug_v3.md.
+
+## 2026-09-28: An Oblique Class Axis Does Not Cost the Few-Label Linear Readout; the Best-Single-Component PCA Score Is Not a Readout Gate
+
+**Hypothesis:** the ssl_64 d768 readout spreads its methylation axis over several principal components (best single component 0.738 against 0.801 for ssl_58 on the same rows, analysis/5mc_pca_raw_vs_readout_ssl64), and a few-label linear head learns high-variance input directions first, so the 1k-label readout of ssl_64 would fall below ssl_58's 0.802 while the 500k-label probe (0.874) stays above.
+
+**Experimental Setup:** analysis/5mc_readout_ladder: the same logistic head with C selected on val2 on both readouts, the fine-tune arms' chunks, five replicates at 1k, val3 endpoint on cpg_*_v3.
+
+**Observation:** ssl_64 0.815 against ssl_58 0.801 at 1k, positive in 5 of 5 chunks and in all 14 paired chunks up to 100k; the selected C sits at the bottom of the grid, where the head approaches the class-centroid direction.
+
+**Conclusion:** rejected. The centroid direction of the ssl_64 readout separates the classes better than ssl_58's although it is not a principal axis, and a ridge-regularised head finds it with 500 labels per class. The single-component score of the PCA figures measures the alignment of the class axis with the variance axes, not readout quality, and is not a gate for the Phase 4 arm; the logistic ladder is the proxy (methodology 2026-09-28).

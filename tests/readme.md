@@ -520,6 +520,7 @@ Last run: 2026-09-19 (Phase 2, both writer generations listed), 8 passed / 5 xfa
 
 ### `test_report_registry.py`
 
+
 `scripts/utils/report_items.py` and `scripts/report_manifest.py` (report DAG phase 2, 2026-09-10). Static checks over every registered renderer script plus a synthetic manifest round trip; no cluster data beyond the declared inputs existing.
 
 | Test | Verifies |
@@ -530,6 +531,8 @@ Last run: 2026-09-19 (Phase 2, both writer generations listed), 8 passed / 5 xfa
 | `test_outputs_written_and_unique` | Each output basename appears in its script; no output is claimed twice; MANIFEST.json is not an item output |
 | `test_layer_rule` | No renderer mentions results.csv, checkpoints, dumps, probe histories, slurm logs or globs, imports the repo, or reads another renderer's output |
 | `test_manifest_build_and_check` | Manifest hashes and sizes; `check` passes on a match and names the item for a changed input, a re-rendered output, a missing output, and registry / manifest mismatches |
+
+- 2026-09-28: `tests/test_report_registry.py` after the switch of report/ to the corrected-store arms: 5 passed, 1 failed. The failure is `test_scripts_inputs_and_outputs_exist` on fig1c_5mc_ladder's declared input analysis/5mc_ipd_floor_v3/stats.json, which does not exist until the gwf target anchor_5mc_ipd_floor_v3 has run (the S3 curves parquets of the cpgv3 arms are in the same state). Passes once `gwf run report` has produced them; the code-path checks (path literals declared, inputs allowed, outputs written, layer rule) all pass.
 
 ### `test_collect_index.py`
 

@@ -38,6 +38,7 @@ resources_by_train_size:
   5000:   { partition: gpu-short, walltime: "02:00:00" }
   10000:  { partition: gpu-short, walltime: "02:00:00" }
   100000: { partition: gpu-h200, walltime: "04:00:00" }   # 3x the landed budget: 11,760 steps + 40 x 1M-row evals
+  8000000: { partition: gpu-h200, walltime: "03:00:00" }   # stable 8M measured 27 to 84 min on one H200 (analysis/ft_walltime); 3 h so the job can backfill ahead of a maintenance reservation
 
 # Labeled CpG windows, four-way split. Each partition is named here rather than
 # derived, so the selection hygiene is visible: the SSL checkpoint is chosen on

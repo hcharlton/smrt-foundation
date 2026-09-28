@@ -20,14 +20,14 @@ CONFIG = 'scripts/experiments/{}/config.yaml'
 REPORT_ITEMS = {
     'fig1c_5mc_ladder': {
         'script': 'report/5mc_ladder/plot.py',
-        'inputs': [f'{A}/ft_metrics.parquet', 'analysis/5mc_ipd_floor/stats.json'],
+        'inputs': [f'{A}/ft_metrics.parquet', 'analysis/5mc_ipd_floor_v3/stats.json'],
         'outputs': ['report/5mc_ladder/fig1c_5mc_ladder.svg',
                     'report/5mc_ladder/fig1c_5mc_ladder.png',
                     'report/5mc_ladder/stats.json'],
     },
     'fig2_5mc_lift': {
         'script': 'report/5mc_lift/plot.py',
-        'inputs': [f'{A}/ft_metrics.parquet', 'analysis/5mc_ipd_floor/stats.json'],
+        'inputs': [f'{A}/ft_metrics.parquet', 'analysis/5mc_ipd_floor_v3/stats.json'],
         'outputs': ['report/5mc_lift/fig2_5mc_lift.svg',
                     'report/5mc_lift/fig2_5mc_lift.png',
                     'report/5mc_lift/stats.json'],
@@ -42,9 +42,8 @@ REPORT_ITEMS = {
     },
     's3_readout_stability': {  # supplement: report/supplement/<folder>/, same rules as report/
         'script': 'report/supplement/readout_stability/plot.py',
-        'inputs': [f'{A}/finetune_frozen_full_curves.parquet', f'{A}/finetune_example_curves.parquet',
-                   f'{A}/finetune_stable_joint_curves.parquet',
-                   'analysis/5mc_finetune_feature_drift/stats.json', f'{A}/ft_metrics.parquet'],
+        'inputs': [f'{A}/finetune_frozen_full_cpgv3_curves.parquet', f'{A}/finetune_stable_joint_cpgv3_curves.parquet',
+                   f'{A}/ft_metrics.parquet'],
         'outputs': ['report/supplement/readout_stability/s3_readout_stability.svg',
                     'report/supplement/readout_stability/s3_readout_stability.png',
                     'report/supplement/readout_stability/stats.json'],
@@ -76,18 +75,18 @@ REPORT_ITEMS = {
     },
     'st4_evaluation_contract': {
         'script': 'report/evaluation_contract/make_table.py',
-        'inputs': ['data/01_processed/val_sets/cpg_pos_v2.memmap/train/schema.json',
+        'inputs': ['data/01_processed/val_sets/cpg_pos_v3.memmap/train/schema.json',
                    'data/01_processed/val_sets/m6a_2_2.memmap/pos/train/schema.json',
-                   'analysis/5mc_ipd_floor/stats.json', 'analysis/m6a_ipd_floor/stats.json',
+                   'analysis/5mc_ipd_floor_v3/stats.json', 'analysis/m6a_ipd_floor/stats.json',
                    'analysis/m6a_pilot_vs_floor/stats.json', 'analysis/m6a_label_noise/stats.json',
-                   CONFIG.format('finetune_example'), f'{A}/ft_metrics.parquet', f'{A}/ssl_runs.parquet'],
+                   CONFIG.format('finetune_stable_joint_cpgv3'), f'{A}/ft_metrics.parquet', f'{A}/ssl_runs.parquet'],
         'outputs': ['report/evaluation_contract/st4_evaluation_contract.md',
                     'report/evaluation_contract/st4_evaluation_contract.csv'],
     },
     'st5_recipes': {
         'script': 'report/recipes/make_table.py',
-        'inputs': [CONFIG.format(e) for e in ('finetune_example', 'finetune_frozen_full', 'finetune_stable_joint',
-                                              'm6a_grid_2_2', 'm6a_frozen_full', 'm6a_stable_joint')]
+        'inputs': [CONFIG.format(e) for e in ('finetune_frozen_full_cpgv3', 'finetune_stable_joint_cpgv3',
+                                              'm6a_frozen_full', 'm6a_stable_joint')]
                   + [f'{A}/ssl_runs.parquet'],
         'outputs': ['report/recipes/st5_recipes.md', 'report/recipes/st5_recipes.csv'],
     },

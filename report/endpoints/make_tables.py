@@ -3,8 +3,10 @@
 One row per (benchmark, arm, architecture, train size): mean and sd of the
 val3 endpoint per init, the paired SSL-minus-random lift (both inits share the
 label chunk and seed within a replicate), and the sign count. Arms: frozen
-readout, end-to-end (stable) and end-to-end (early-stopped); the stable arm's
-within-arm block is Fig 2b / Fig 3c. 5mC rows use the val3 AUROC from
+readout and end-to-end (stable); the early-stopped arm is superseded and not
+tabulated (methodology 2026-09-28). The stable arm's within-arm block is
+Fig 2b / Fig 3c. 5mC rows are the corrected-store arms (cpg_{pos,neg}_v3.memmap;
+the v2-store table is kept in report_v2/) and use the val3 AUROC from
 data/02_analysis/ft_metrics.parquet; m6A rows use the natural-prevalence val3
 AUPR from data/02_analysis/pred_metrics.parquet and are omitted with a note
 until that parquet exists (the balanced fteval metric is never used for m6A).
@@ -24,13 +26,11 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 FT_METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
 PRED_METRICS = ROOT / "data/02_analysis/pred_metrics.parquet"
-ARMS = {  # experiment -> (benchmark, arm)
-    "finetune_frozen_full": ("5mC", "frozen readout"),
-    "finetune_stable_joint": ("5mC", "end-to-end (stable)"),
-    "finetune_example": ("5mC", "end-to-end (early-stopped)"),
+ARMS = {  # experiment -> (benchmark, arm); 5mC = the corrected-store arms (cpg_{pos,neg}_v3.memmap)
+    "finetune_frozen_full_cpgv3": ("5mC", "frozen readout"),
+    "finetune_stable_joint_cpgv3": ("5mC", "end-to-end (stable)"),
     "m6a_frozen_full": ("m6A", "frozen readout"),
     "m6a_stable_joint": ("m6A", "end-to-end (stable)"),
-    "m6a_grid_2_2": ("m6A", "end-to-end (early-stopped)"),
 }
 FROM_SCRATCH_ARM = "end-to-end (stable)"  # the from-scratch baseline of Figs 1c, 2 and 3
 FOOTNOTES = {  # (benchmark, arm, arch, size) -> note under the block, marked on the random / from-scratch cell and the lift (md only)

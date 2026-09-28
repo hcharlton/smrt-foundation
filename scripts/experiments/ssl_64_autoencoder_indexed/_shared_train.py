@@ -1,61 +1,81 @@
-"""Shared masked-autoencoder training loop for ssl_58.
+"""Shared training loop of the ssl_64 autoencoder grid.
 
-Scales the autoencoder lineage (ssl_24/25/29/30 → SmrtAutoencoder /
-SmrtAutoencoderSmallRF + MaskedReconstructionLoss) to ctx=512 across
-the 4-size grid (d128_L4 / d256_L8 / d512_L8 / d768_L8) under the modern
-ssl_57 harness. The bet: every contrastive variant in this project has
-collapsed or failed to beat random-init probe, while autoencoder runs at
-ctx=32–128 have consistently produced positive transfer (62–66% probe).
-MSE on masked kinetics directly preserves per-position kinetic
-variation — the signal CpG methylation lives in — by construction.
+Every `size_*/train.py` in this directory imports `main` from here and passes its
+`config.yaml`. One job trains one width: masked reconstruction of PacBio kinetics
+on the pretraining shards, with a linear probe on labelled CpG windows as the
+transfer metric, resumable state, and a portable milestone per probe.
 
-Inherited from ssl_57's harness (verbatim):
+Data
+  `ShardedMemmapDataset` over the raw float16 shards [reads, 4096, 4] with channels
+  (seq, IPD, PW, pad), read from `$SMRT_SSL_MEMMAP_DIR` when the job has staged the
+  store to node-local disk (the gwf template exports it), else from
+  `data/01_processed/ssl_sets/<ssl_dataset>`; `ds_limit` caps the reads (0 = all).
+  `KineticsNorm` fits per-channel log1p z-scoring on 16,384 reads at the start of a
+  fresh run and is restored from `norm_stats.pt` on resume. `NormedDataset`
+  normalises each read and takes a random crop of `context` positions;
+  `ChunkedRandomSampler` shuffles within chunks of `chunk_size` reads so shard
+  access stays sequential; the DataLoader runs 6 workers with prefetch 8 per rank.
 
-  - No `accelerator.prepare(scheduler)` — the wrapped LambdaLR's step()
-    advances by `num_processes` per call, compressing the schedule by 8x
-    on 8 GPUs. Same fix supervised_40 applied.
-  - `ChunkedRandomSampler` (sequential shard reads, ~3-6x I/O speedup
-    over random `shuffle=True` on the source memmap).
-  - Step-cap schedule: `total_steps` set explicitly in config; outer
-    loop exits on `global_step >= total_steps` regardless of epoch
-    boundary. Step-based cadences (probe / portable encoder ckpt /
-    Accelerate state resume), all on `global_step % N == 0`.
-  - Step-0 baseline eval (probe + pair-val on the random-init encoder)
-    so every trajectory is anchored to a calibrated starting point.
-  - Non-finite-grad skip + `nonfinite_skip_count` TB scalar (defensive;
-    autoencoder doesn't have the projection-head magnitude pathway, but
-    keeping the safety net costs nothing).
-  - ProgressState registered with Accelerate state for atomic resume,
-    `skip_first_batches` for mid-epoch resume, run_metadata.yaml sidecar
-    + `_check_resume_compatible` arch_keys guard.
-  - Encoder-only portable milestones (drops the decoder, which is not
-    used downstream).
-  - SSL pair-val with dual-set (yoran in-dist, ob007 held-out) as a
-    guardrail diagnostic — the autoencoder objective doesn't penalise
-    read-level shortcuts directly, so the pair-val Spearman ρ vs gap
-    catches them if they appear.
-  - Linear probe on labeled CpG data (center-latent, frozen encoder),
-    the primary transfer metric.
+Model, loss, optimisation
+  `SmrtAutoencoderSmallRF(d_model, n_layers, n_head, context, p_mask, mask_size)`:
+  hybrid embedding of tokens and kinetics, a 4-block CNN stem (receptive field 27
+  bases, 4x downsampling), transformer blocks, and a decoder back to input
+  resolution. The forward zeroes the two kinetics channels on random spans (centres
+  drawn per position with probability `p_mask`, widened to `mask_size`, padding
+  excluded; zero is the channel mean after normalisation) and returns the
+  reconstruction, the unmasked kinetics and the span mask. `MaskedReconstructionLoss`
+  is the MSE over masked positions only. AdamW at `max_lr` with `weight_decay`;
+  warmup for `pct_start` of `schedule_steps`, cosine to 5 percent of `max_lr`, then
+  constant from `schedule_steps` to `total_steps` (`schedule_steps` 0 means equal to
+  `total_steps`); gradients clipped at `grad_clip`; a non-finite gradient norm skips
+  the optimizer step and is counted. The scheduler is stepped by hand and kept out
+  of `accelerator.prepare`, so its stride does not scale with the process count.
 
-What changes vs ssl_57's harness:
+Parallelism
+  HuggingFace Accelerate DDP, one process per GPU (`accelerate launch
+  --num_processes=N`), bf16 autocast, `find_unused_parameters=True`; `batch_size`
+  is per rank, so the global batch is N times it. Seed 42 on every rank.
 
-  - Model: SmrtAutoencoderSmallRF (4-block CNN, r0=27, 4x downsample
-    preserved) instead of Smrt2VecInputMaskLN(SmallRF). Forward returns
-    (kin_recon, kin_target, mask). No projection head.
-  - Loss: MaskedReconstructionLoss(kin_recon, kin_target, mask) — MSE
-    on masked positions, kinetics channels only. No contrastive pool, no
-    all-gather, no NCCL collectives in the loss path → no analog of
-    ssl_57 v5's d=768 NCCL deadlock to worry about.
-  - Diagnostics: encoder transformer output `c` (shape [B, T/4, d_model])
-    is captured via a forward hook on the encoder submodule. We log
-    std/norm on it under the same TB keys as ssl_57 (embed_z_std,
-    embed_z_norm) so trajectories are visually comparable.
-  - DEFAULT context=512, p_mask=0.15 (autoencoder lineage convention),
-    pct_start=0.03 (modern harness). No temperature, max_negatives, or
-    cnn_variant in the DEFAULT — the autoencoder doesn't use them.
+Logging (main process)
+  TensorBoard under `training_logs/ssl/<experiment_name>/` with `hparams.yaml`; a
+  stdout line and a `train_history.csv` row every LOG_EVERY (100) steps: loss, LR,
+  gradient norm, std and norm of the encoder output captured by a forward hook,
+  step time, it/s, non-finite skip count.
 
-Pass criterion: probe_top1 ≥ 0.67 (beats ssl_25's 66%) and non-decreasing
-over the last 3 evals.
+Evaluation, every `probe_every_steps` and at step 0 of a fresh run
+  Linear probe: the frozen encoder embeds `probe.ds_limit` balanced windows from
+  `probe_{pos,neg}_train` and `probe_{pos,neg}_val`; a `Linear(d_model, 1)` head is
+  trained on the centre latent of the training windows for `probe.epochs` at
+  `probe.lr` and scored on the validation windows (top-1, AUROC). Optional pair
+  validation when `ssl_pair_val_train` / `ssl_pair_val_val` are set: per-gap
+  InfoNCE top-1, loss and cosine on `PairedGapMemmapDataset` pairs plus the
+  Spearman correlation of cosine with gap (a diagnostic, never used for selection).
+  Each eval appends to `probe_history.csv` (and `pair_val_history.csv`), logs the
+  same scalars to TensorBoard, and writes the milestone `checkpoints/step_<N>.pt`
+  holding the encoder and decoder state dicts, the mask config, the config and the
+  normalisation statistics.
+
+Resume
+  Every `resume_every_steps` the Accelerate state (model, optimizer, RNG,
+  `ProgressState` counters) goes to `checkpoints/latest` with `run_metadata.yaml`
+  and `norm_stats.pt`. `resume_from: <exp_dir>/checkpoints/latest` restores it,
+  refuses on an architecture mismatch with the sidecar, replays the scheduler to the
+  restored step and skips the batches of the epoch already consumed.
+
+End of run
+  The loop stops when `global_step` reaches `total_steps`; a walltime limit stops it
+  earlier and `resume_from` continues it. `checkpoints/final_model.pt` is written
+  and the last three probe values are printed against the legacy pass line (top-1
+  at least 0.67, non-decreasing). Checkpoint selection for downstream use is not
+  done here: it is the argmax of the val1 reprobe over the milestones
+  (`scripts/ft_eval.py reprobe`, wired by workflow.py).
+
+Config keys read here: experiment_type, experiment_name, ssl_dataset,
+probe_pos_train, probe_neg_train, probe_pos_val, probe_neg_val, ssl_pair_val_train,
+ssl_pair_val_val, resume_from, the `smrt2vec` block (defaults in DEFAULT below;
+`checkpoint_every_steps` is accepted and unused, milestones follow the probe
+cadence) and the `probe` block. `resources`, `stage` and `env` are read by the gwf
+template (templates.ssl_pretrain), not here.
 """
 
 import os

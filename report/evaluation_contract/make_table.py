@@ -6,10 +6,12 @@ stats file, a schema file, a config or a collected parquet; the two constants
 that are pipeline defaults (val3 evaluation size, the pretraining selection
 rule) are named as such.
 
-Sources: split schema.json files (fractions, seed, unit); analysis/5mc_ipd_floor,
+Sources: split schema.json files (fractions, seed, unit; 5mC from the corrected
+store cpg_pos_v3.memmap, same split as v2); analysis/5mc_ipd_floor_v3,
 analysis/m6a_ipd_floor, analysis/m6a_pilot_vs_floor, analysis/m6a_label_noise
-stats.json; scripts/experiments/finetune_example/config.yaml (selection metric,
-val2 size); data/02_analysis/ft_metrics.parquet (cost of accuracy selection);
+stats.json; scripts/experiments/finetune_stable_joint_cpgv3/config.yaml (selection
+metric, val2 size); data/02_analysis/ft_metrics.parquet (cost of accuracy
+selection, the four manuscript arms only);
 data/02_analysis/ssl_runs.parquet (cost of top-1 selection: the selected
 segment's probe AUROC against the best over every milestone, at the four
 decimals the table reports).
@@ -25,13 +27,14 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
-CPG_SCHEMA = ROOT / "data/01_processed/val_sets/cpg_pos_v2.memmap/train/schema.json"
+CPG_SCHEMA = ROOT / "data/01_processed/val_sets/cpg_pos_v3.memmap/train/schema.json"
 M6A_SCHEMA = ROOT / "data/01_processed/val_sets/m6a_2_2.memmap/pos/train/schema.json"
-FLOOR_5MC = json.loads((ROOT / "analysis/5mc_ipd_floor/stats.json").read_text())
+FLOOR_5MC = json.loads((ROOT / "analysis/5mc_ipd_floor_v3/stats.json").read_text())
 FLOOR_M6A = json.loads((ROOT / "analysis/m6a_ipd_floor/stats.json").read_text())
 REF_M6A = json.loads((ROOT / "analysis/m6a_pilot_vs_floor/stats.json").read_text())
 NOISE_M6A = json.loads((ROOT / "analysis/m6a_label_noise/stats.json").read_text())["datasets"]["m6a_2_2 (train cell)"]
-FT_CONFIG = yaml.safe_load((ROOT / "scripts/experiments/finetune_example/config.yaml").read_text())
+FT_CONFIG = yaml.safe_load((ROOT / "scripts/experiments/finetune_stable_joint_cpgv3/config.yaml").read_text())
+MANUSCRIPT_ARMS = ("finetune_frozen_full_cpgv3", "finetune_stable_joint_cpgv3", "m6a_frozen_full", "m6a_stable_joint")  # the arms the figures draw
 FT_METRICS = ROOT / "data/02_analysis/ft_metrics.parquet"
 SSL_RUNS = ROOT / "data/02_analysis/ssl_runs.parquet"
 VAL3_EVAL_ROWS = 1_000_000  # scripts/ft_eval.py default --limit: rows in total, class-balanced (500k per class)
@@ -62,11 +65,11 @@ B = ["| | 5mC | m6A |", "|---|---|---|",
      f"| secondary metric | none in the main text | AUROC |",
      f"| no-model floor | rank val3 by the stored IPD code at the best single window position: position {fl5['position']}, AUROC {fl5['auroc']:.4f} (full val3, {FLOOR_5MC['n_pos']:,} pos / {FLOOR_5MC['n_neg']:,} neg) | same rule: position {flm['position']} (the centre T), AUPR {flm['aupr']:.4f}, AUROC {flm['auroc']:.4f} (full val3, {FLOOR_M6A['n_pos']:,} pos / {FLOOR_M6A['n_neg']:,} neg) |",
      f"| reference line | none | fibertools CNN scored on the same rows: AUPR {ref['aupr']:.4f}, AUROC {ref['auroc']:.4f} |",
-     f"| label caveat | sample-level labels (whole library methylated or unmethylated) | GMM-call labels; {val3_noise['suspect_pos_rate']:.1%} of val3 positives fall below the reference CNN's own t95 = {NOISE_M6A['t95']:.4f}; conclusions re-checked on the confirmed subset |",
+     f"| label caveat | sample-level labels (whole library methylated or unmethylated) | GMM-call labels; {val3_noise['suspect_pos_rate']:.1%} of val3 positives fall below the reference CNN's own t95 = {NOISE_M6A['t95']:.4f} |",
      f"| lift definition | paired: same block and seed for both encoders within a replicate; mean, min to max, count of positive pairs; no intervals at n <= 5 | same |"]
 
 # (C) selection rules and their measured cost
-ft = pl.read_parquet(FT_METRICS).filter((pl.col("size") == 1000) & pl.col("test_auroc_aurocsel").is_not_null())
+ft = pl.read_parquet(FT_METRICS).filter((pl.col("size") == 1000) & pl.col("test_auroc_aurocsel").is_not_null() & pl.col("experiment").is_in(MANUSCRIPT_ARMS))
 cost = (ft.with_columns((pl.col("test_auroc_aurocsel") - pl.col("test_auroc")).alias("delta"))
           .group_by("experiment", "init_name").agg(pl.col("delta").mean().alias("mean"), pl.col("delta").max().alias("max"), pl.len().alias("n"))
           .sort("experiment", "init_name"))
@@ -81,8 +84,8 @@ C = ["| stage | rule | split | measured cost of the rule |", "|---|---|---|---|"
      f"| fine-tune recipe (stable arm) | val2 trajectory amplitude and level at n = 5k, rep 0 (analysis/5mc_recipe_grid_selection) | val2 | n/a (val3 never read) |"]
 
 md = ["# Evaluation contract", "", "## A. Splits", "", *A, "", "## B. Endpoints", "", *B, "", "## C. Checkpoint selection", "", *C, "",
-      "Sources: split schema.json files; analysis/{5mc_ipd_floor,m6a_ipd_floor,m6a_pilot_vs_floor,m6a_label_noise}/stats.json; "
-      "scripts/experiments/finetune_example/config.yaml; data/02_analysis/ft_metrics.parquet; data/02_analysis/ssl_runs.parquet. "
+      "Sources: split schema.json files; analysis/{5mc_ipd_floor_v3,m6a_ipd_floor,m6a_pilot_vs_floor,m6a_label_noise}/stats.json; "
+      "scripts/experiments/finetune_stable_joint_cpgv3/config.yaml; data/02_analysis/ft_metrics.parquet; data/02_analysis/ssl_runs.parquet. "
       f"Constants: val3 evaluation size {VAL3_EVAL_ROWS:,} rows (scripts/ft_eval.py default) and the auto_best rule (scripts/utils/select_best_ssl_checkpoint.py)."]
 (OUT / "st4_evaluation_contract.md").write_text("\n".join(md) + "\n")
 rows = [{"table": "A", "item": s, "value": f"5mC {a:.2f} / m6A {b:.2f}; {u}; selects {sel}; reports {rep}"} for s, a, b, u, sel, rep in splits]
