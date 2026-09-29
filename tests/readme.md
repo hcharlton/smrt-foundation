@@ -485,6 +485,23 @@ Last run: 2026-09-19 (Phase 2, both writer generations listed), 8 passed / 5 xfa
 
 ---
 
+### `test_m6a_strand_views.py`
+
+Physical tests of the strand views of the m6A store, written 2026-09-29 as the twin of `test_strand_views.py` (docs/indexing_bug_v3.md section 12 listed the store as not examined). The shards are a positional copy of the fibertools windows (`test_npy_to_m6a_memmap.py` covers the copy), so the frame under test is theirs: strand 0 rows come from a T in the read (sequence as read, `fi` / `fp`), strand 1 rows from an A (reverse complement, `ri` / `rp`). Same statistics and thresholds as the 5mC tests on the 15-base window (shard offsets 8 .. 22, centre T at window index 7, excluded as IPD position and as base position). There is no writer to parametrize and no BAM behind the windows, so the defective case is built from the same rows and listed as a strict expected failure: kinetics mirrored inside the window (defect A) and kinetics permuted over rows (sequence decoupled, what defect B leaves).
+
+Rows: 4 `neg/train` shards of `m6a_2_2.memmap` evenly spaced over the leaf (52,288 negative windows), strand from the source's `strands.npy` through the sidecar's `source_row`. Skips when the store or the source is absent.
+
+| Test | Defect | Verifies |
+|---|---|---|
+| `test_m6a_layout` | (layout) | centre token T in every row, tokens in 0 .. 3, both strands present in near-equal numbers |
+| `test_m6a_strands_are_locally_aligned[kinetics]` | A | E[k, k'] = eta2 of IPD[k] by base[k'] per strand; mean on the local band k' - k in [-4, 1] at least twice the mean on the mirror band k + k' in [10, 15], on both strands |
+| `test_m6a_offset_profile_is_upstream[kinetics]` | A, B | pooled eta2 of IPD[k] by base[k + d] per strand: mean at d = -4 .. -2 at least three times the mean at d = +2 .. +4 and at least ten times the sampling floor 3 / n (a ratio of two noise values cannot pass) |
+| `test_fibertools_reverse_window_is_the_reverse_view` | (arithmetic) | the slicing of train-m6A-calling (`m6adata.py` lines 444 and 629 to 634) on a read with tags in PacBio order equals `comp(S[a:b])[::-1]` with `ri[L-b : L-a]` unflipped, the reverse view of indexing_bug_v3 section 2 |
+
+Last run: 2026-09-29, 4 passed / 4 xfailed in 1 s (`.venv`, cn-1042). As stored: local / mirror mass strand 0 7.60, strand 1 9.20; upstream over downstream 12.8 and 35.8. Mirrored control 0.13 / 0.11 and 0.44 / 0.64; permuted control 0.77 / 0.94, with an upstream over downstream of 5.5 on strand 0 that is a ratio of two noise values (upstream 2e-5, below ten times the floor), which is why the floor condition is part of the test. The measurement on 25 shards with the per-fiber and downstream tests is analysis/m6a_strand_view_alignment (gwf target).
+
+---
+
 ## Adding new tests
 
 - Place new test modules in this directory, named `test_*.py`. They are automatically picked up by the gwf workflow &mdash; no changes to `workflow.py` needed.
@@ -533,6 +550,7 @@ Last run: 2026-09-19 (Phase 2, both writer generations listed), 8 passed / 5 xfa
 | `test_manifest_build_and_check` | Manifest hashes and sizes; `check` passes on a match and names the item for a changed input, a re-rendered output, a missing output, and registry / manifest mismatches |
 
 - 2026-09-28: `tests/test_report_registry.py` after the switch of report/ to the corrected-store arms: 5 passed, 1 failed. The failure is `test_scripts_inputs_and_outputs_exist` on fig1c_5mc_ladder's declared input analysis/5mc_ipd_floor_v3/stats.json, which does not exist until the gwf target anchor_5mc_ipd_floor_v3 has run (the S3 curves parquets of the cpgv3 arms are in the same state). Passes once `gwf run report` has produced them; the code-path checks (path literals declared, inputs allowed, outputs written, layer rule) all pass.
+- 2026-09-29: `tests/test_report_registry.py` after the chain rendered and with the new item `results_numbers` registered: 6 passed. The 09-28 failure is gone because the anchor and the cpgv3 curves now exist. The layer rule holds for the new script (inputs are the two collected parquets and three anchor stats files; it writes eight csv files beside itself).
 
 ### `test_collect_index.py`
 

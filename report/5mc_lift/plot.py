@@ -28,6 +28,7 @@ The m6A twin of panels a and b is Fig 3. Outputs land beside this script.
 """
 
 import json
+import math
 from pathlib import Path
 
 import altair as alt
@@ -124,7 +125,9 @@ def lift_vs_width(label, first):
     return alt.layer(zero(lift_dom), whiskers, lines).properties(width=W_CD, height=200, title=alt.TitleParams(label, fontWeight="normal"))
 
 
-level_dom = [0.55, 0.78]
+# Panel d range from the data it draws: the IPD floor sits at the bottom edge, both bounds on a 0.02 grid.
+panel_d = level.filter(pl.col("size").is_in(LEVEL_SIZES))
+level_dom = [math.floor(min(float(panel_d["lo"].min()), FLOOR) * 50) / 50, math.ceil(float(panel_d["hi"].max()) * 50) / 50]
 
 
 def level_vs_width(size, first):

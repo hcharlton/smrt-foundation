@@ -1,131 +1,117 @@
 # Research Status
-*Last updated: 2026-09-28 evening (report/ now renders every 5mC item from the corrected CpG store; one `gwf run report` submits the whole chain incl. the 8M rung; report_v2/ = frozen v2 render; anchor_5mc_ipd_floor_v3 = first DAG-produced anchor; CLAUDE.md rule 8; Discussion structure plan s.10, calendar s.11; ssl_64 d768 ends 09-29; supervisor meeting Wed 10-01)*
+*Last updated: 2026-09-29 (the corrected-store chain landed: every 5mC figure and table now renders from cpg_*_v3 with the ssl_58 encoders; frozen claim restricted to d256 and wider; floor 0.623; manuscript text still carries old-store numbers; supervisor meeting Wed 10-01; ssl_64 d768 still running)*
 
 ## Objective
 
-Part A hand-in 2026-10-09 (defense 10-22) = a TARGETED MANUSCRIPT. Headline: a frozen kinetics foundation model
-(ssl_58 autoencoder) plus a small readout matches or beats end-to-end
-supervised training of the same architecture up to ~10^4 labelled windows,
-with the lift growing with model width the fewer the labels (SimCLRv2's
-principle, reproduced in a new modality), on two benchmarks. Plan file:
-`~/.claude/plans/read-the-plan-at-zippy-frog.md` (sections 9 to 11: refs,
-readiness, Discussion structure, compressed calendar); claims ledger in
-`~/.claude/plans/it-s-time-to-write-partitioned-wilkes.md`.
+Part A hand-in 2026-10-09 (defense 10-22) = a TARGETED MANUSCRIPT. Headline: pretraining on
+unlabelled polymerase kinetics (ssl_58 masked autoencoder) makes modification calling
+label-efficient: fine-tuning the pretrained encoder beats the same architecture from scratch at
+every label budget, a frozen encoder with a shallow readout suffices up to 10^4 labels for d256
+and wider, and the lift grows with width the fewer the labels (SimCLRv2's principle in a new
+modality), on two benchmarks.
 
-Decisions 09-07: no linear-head arm (frozen head = Linear(d, d/2) -> GELU ->
-Linear(d/2, 1); say "shallow readout"); m6A in the main text. 09-10: main
-figures draw FULL-BUDGET arms only; series = frozen SSL / SSL fine-tuned
-(stable, ssl init) / from scratch (stable, random init); frozen random to the
-supplement. 09-11: no plateau claim; d1024 excluded; paired lift vs width =
-Fig 2c; probe = S4. 09-14: three main figures (Fig 1 = draw.io a, b + the
-5mC ladder c; Fig 2 = report/5mc_lift; Fig 3 = report/m6a_label_efficiency).
-09-23: the early-stopped arm is SUPERSEDED and appears nowhere.
-09-28 (SUPERSEDES the 09-23 hand-in scope): every 5mC figure and table is
-rendered from the corrected store cpg_{pos,neg}_v3.memmap with the ssl_58
-encoders (arms finetune_frozen_full_cpgv3, finetune_stable_joint_cpgv3); the
-corpus defect stays in the encoders as a stated limitation; ssl_64 enters only
-if landed by 10-05, else defense material; WP5 (confirmed subset) cut;
-report_v2/ keeps the v2 render, revert = one commit (methodology 09-28).
-Rule 8 (CLAUDE.md, 09-28): every persistent result comes from committed code
-run as a gwf target; anchors included.
+Standing decisions: shallow readout = Linear(d, d/2) -> GELU -> Linear(d/2, 1), never "linear
+layer"; main figures draw full-budget arms only; series = frozen SSL / SSL fine-tuned / from
+scratch; frozen random in the supplement; no plateau claim, d1024 excluded; three main figures
+(methodology 09-14); the early-stopped arm appears nowhere (09-23); every 5mC item renders from
+the corrected store, report_v2/ keeps the old-store render, revert = one commit (09-28); every
+persistent result comes from committed code run as a gwf target (CLAUDE.md rule 8).
 
-Arm names: frozen = finetune_frozen_full[_cpgv3] / m6a_frozen_full (encoder
-fixed, MLP head, patience 0); stable = finetune_stable_joint[_cpgv3] /
-m6a_stable_joint (end-to-end, head 3e-3, encoder 3e-5, warmup 0.3, patience 0,
-60 epochs). early-stopped (finetune_example / m6a_grid_2_2) = not reported.
+Arms: frozen = finetune_frozen_full_cpgv3 / m6a_frozen_full; stable = finetune_stable_joint_cpgv3
+/ m6a_stable_joint (end-to-end, head 3e-3, encoder 3e-5, warmup 0.3, no early stop, 60 passes).
+
+## Where things are
+
+- Figures and tables: rendered 2026-09-29 by `gwf run report` (log row 09-28). Ten items, fresh
+  MANIFEST (records a dirty tree; rerun after the next commit). Fig 2 panel d range is data-driven.
+- Manuscript: Introduction, Results, Methods, Discussion drafted; Abstract and supplement text
+  missing. EVERY 5mC NUMBER IN THE TEXT IS AN OLD-STORE VALUE. Priorities per draft:
+  docs/manuscript_todo.md (untracked, rewritten on every pasted draft).
+- Open decisions: store for the hand-in (Wed 10-01); linear baseline in or out; interim ssl_64
+  number in the Discussion; S4 stays on old-store probe data or is reprobed.
+- Backlog: docs/todo.md. Plans: ~/.claude/plans/read-the-plan-at-zippy-frog.md (sections 9 to 11),
+  ~/.claude/plans/provenance-hardening.md (Phase A this week, Phase B after the hand-in; figure
+  aggregates become in-memory, stats.json goes).
+
+## Numbers the manuscript rests on (val3; corrected store, ssl_58 encoders)
+
+Sources: report/5mc_ladder/stats.json, report/5mc_lift/stats.json, report/endpoints/st1_endpoints.csv,
+analysis/5mc_ipd_floor_v3/stats.json. Old-store values: report_v2/.
+
+5mC, d768 at 1k / 5k / 10k / 100k / 8M: SSL fine-tuned 0.814 / 0.834 / 0.839 / 0.878 / 0.905;
+frozen SSL 0.808 / 0.827 / 0.830 / 0.860 / 0.884; from scratch 0.688 at 1k, 0.756 at 10k, 0.897
+at 8M, flat in width at 1k (0.679 to 0.690). Paired lifts vs from scratch, d768: fine-tuned
++0.127 / +0.090 / +0.083 / +0.054 / +0.008, frozen +0.120 / +0.083 / +0.074 / +0.037 / -0.013.
+Positive pairs of 60: fine-tuned vs from scratch 58 (d128 at 1k 3/5); frozen vs from scratch 48
+(d256 to d768 42/42 up to 100k, 0/3 at 8M; d128 6/15); fine-tuned vs frozen 57 (17/20 at 1k,
+every pair from 5k); frozen SSL vs frozen random 59, at 1k +0.021 / +0.071 / +0.115 / +0.137.
+Rise over width (d768 minus d128) at 1k / 5k / 10k: fine-tuned +0.118 / +0.042 / +0.027, frozen
++0.123 / +0.088 / +0.077. Label efficiency at d768 (log-linear, between 10k and 100k, the 100k
+rung a single run): fine-tuned 73x, frozen 58x. Floor 0.6233 at position 18.
+Two-benchmark total, fine-tuned vs from scratch: 114/120.
+
+m6A (Fig 3, unchanged): 1k levels frozen SSL 0.775 / 0.906 / 0.918 / 0.906, SSL fine-tuned 0.908
+/ 0.926 / 0.926 / 0.910, from scratch 0.856 / 0.890 / 0.902 / 0.897; fine-tuned vs from scratch
+56/60; frozen SSL vs from scratch 14/15 at 1k for d256 to d768, d128 below the floor (the
+earlier "frozen below end-to-end 120/120" was counted against the early-stopped arm and does
+not hold on the stable arm: take the count from report/results_numbers); floor 0.8643 AUPR, reference CNN 0.9654, 21 percent suspect positives;
+d512 at 100k from scratch 0.911 = accuracy-selection artifact (log row 09-11).
+OPEN 09-29, both as gwf targets, log rows pending: (1) the m6A levels are ranked by a float32
+prob column that ties at 1.0 from logit 16.64 (pipeline defect 9), so confident cells read low
+and the 0.911 is mostly that; no m6A number is final until analysis/m6a_prob_saturation has run
+and pred_collect's ranking is decided. (2) strand views of the m6A store:
+analysis/m6a_strand_view_alignment, tests pass on a four-shard sample.
+
+Other anchors: probe AUROC (S4, old-store windows) 0.718 / 0.750 / 0.780 / 0.791 vs random
+encoder 0.659 to 0.716; selected d768 checkpoint step 3.52M = 474 GPU-hours; fine-tune wall
+times frozen 4 to 13 min on one L40S up to 100k, 8M on one H200 15 to 85 min; masking 0.15
+centres, span 10, about 80 percent masked, median run 20.
+
+## What changed against the old store (negative_results 09-29)
+
+- d128: the frozen readout does not beat from scratch at any rung; its old lift was the
+  from-scratch arm's handicap of learning two conventions at once.
+- Floor 0.571 -> 0.623: on v2 the signal of position 18 was split between indices 18 and 13.
+- Everything else strengthened: levels +0.08 to +0.10 at 1k, lifts larger, label efficiency
+  about three times larger.
+
+## Strand views (docs/indexing_bug_v3.md)
+
+Three defects, all order errors, fixed as new code beside the old (scripts/*_v3.py;
+tests/test_strand_views.py 8 passed, 5 strict xfails on the old writers): the CpG writer reversed
+already-reversed kinetics; bam_to_zarr kept aligned reads' reverse-complemented sequence beside
+native-order tags; the SSL writer sliced reverse kinetics at unmirrored coordinates. Stores:
+cpg_{pos,neg}_v3.memmap (same rows, order, split as v2), yoran_v3.zarr, yoran_raw_v3.memmap
+(11,768 shards). ssl_58 was pretrained on the defective corpus (6,605 shards of a truncated
+build); that stays in the encoders and is a stated limitation. ssl_64 = the ssl_58 recipe on the
+corrected corpus, one H200 node per width: d768 running since 09-23 (interim 3.9M checkpoint:
+logistic readout 0.815 vs ssl_58 0.801 at 1k on v3, 14/14 chunks, a diagnostic, not a manuscript
+number); d512 / d256 / d128 queued behind the maintenance of 10-01 12:00 to 16:00. Not examined:
+the m6A store. The SSL family comparison (docs/ssl_lineage.md) ran on the defective stores: the
+rejected families failed by collapse, the ranking inside the autoencoder family is not claimed;
+their checkpoints are archived and can be reprobed on the corrected windows.
 
 ## Compute
-GenomeDK: 2 x 4 H200 (`gpu-h200`, MaxTime 7 d, node-local NVMe about 5.9 TB);
-L40S `gpu-short` (2 h cap). Maintenance reservation root_275 on ALL gn nodes
-Wed 10-01 12:00 to 16:00: a job must fit before it (8M rung walltime set to
-3 h in both cpgv3 configs for that reason; measured 15 to 84 min).
-faststorage compresses: verify outputs by content. d768 on one H200 4.78 it/s.
+GenomeDK: 2 x 4 H200 (`gpu-h200`, contended), one node of 8 L40S (`gpu-short`, 2 h cap). The
+evaluation targets are hard-coded to gpu-h200 with an 8 h request (templates.ft_evaluate); one
+takes about 1:40 on an H200. faststorage compresses: verify outputs by content.
 
-## Report DAG (09-09/10; anchors as targets since 09-28)
-`analysis/` = diagnostics; `report/` = manuscript figures and tables, one bare
-script per folder, reading only parquets under data/02_analysis/, anchor
-stats and configs. Palette: frozen SSL #eb6834, frozen random #8a8984, from
-scratch #4a3aa7, SSL fine-tuned #2a78d6. Chain: collectors (group analysis)
--> anchors (`anchor_<name>`, group analysis, templates.report_script) ->
-renderers (group report, registry scripts/utils/report_items.py) -> `report`
-(MANIFEST.json). `gwf run report` dry run 09-28: 176 cpgv3 fine-tune and dump
-targets, fteval x 2, ft_collect, pred_collect, dataset_inventory (v3 memmaps),
-anchor_5mc_ipd_floor_v3, ten items, report; no SSL target. Nothing renders
-until the slowest 8M cell lands (Wed night or Thu am is the estimate).
-tests/test_report_registry.py: 5 passed, 1 failed until the anchor has run
-(fig1c's input analysis/5mc_ipd_floor_v3/stats.json absent); S4 keeps the v2
-floor (its probe ran on v2 val1). report/slides/ (09-17) not registered.
-
-## Numbers (val3 endpoints; v2 store = the report_v2/ render, SUPERSEDED for
-## 5mC once the chain lands; m6A unchanged)
-
-5mC v2, frozen SSL vs from scratch d768: 0.707 / 0.609 (1k), 0.746 / 0.666
-(5k), 0.754 / 0.681 (10k); 51/52 paired cells positive at <= 10k. SSL
-fine-tuned vs from scratch 59/60, 1k +0.007 / +0.048 / +0.092 / +0.104; ties
-frozen at 1k (+0.003, 14/20), ahead from 5k (20/20). Label efficiency vs from
-scratch (log-linear between rungs): fine-tuned 1.3x / 4.5x / 17.9x / 20.6x.
-Rise over width (d768 minus d128) at 1k / 5k / 10k: frozen +0.084 / +0.059 /
-+0.046, fine-tuned +0.098 / +0.040 / +0.019. Probe AUROC (S4) 0.718 / 0.750 /
-0.780 / 0.791 vs random encoder 0.659..0.716. Floors 0.5708 AUROC (5mC v2),
-0.8643 AUPR (m6A); reference CNN 0.9654. Linear baseline (v2): from scratch
-within 0.011 of logistic regression at <= 10k (26/52); per-view forward rows
-0.656 at 1k.
-
-5mC v3 (frozen arm on cpg_*_v3, same ssl_58 encoders; rep 0 dumps,
-analysis/5mc_cpgv3_by_view): d768 0.802 / 0.826 / 0.834 / 0.858 at 1k .. 100k
-(v2: 0.703 / 0.745 / 0.758 / 0.794); reverse view 0.599 -> 0.796, view gap 0.01;
-widths at 1k 0.667 / 0.729 / 0.785 / 0.802; frozen random d768 1k 0.593 -> 0.671
-(lift vs control +0.131). From scratch and SSL fine-tuned on v3: [pending] in the
-chain. ssl_64 interim d768 (3.9M) logistic ladder 0.815 vs ssl_58 0.801 at 1k on
-v3, 14/14 paired chunks (analysis/5mc_readout_ladder; not a manuscript number).
-
-m6A (Fig 3): 1k levels frozen SSL 0.775 / 0.906 / 0.918 / 0.906, SSL
-fine-tuned 0.908 / 0.926 / 0.926 / 0.910, from scratch 0.856 / 0.890 / 0.902 /
-0.897; frozen minus from scratch 14/15 positive for d256-d768 at 1k, d128
-negative; frozen below end-to-end 120/120; SSL fine-tuned minus from scratch
-56/60; frozen minus frozen random 60/60. d512@100k from scratch 0.911 =
-accuracy-selection artifact (hollow marker). Suspect positives 21 percent.
-Fine-tune wall times (analysis/ft_walltime): frozen 1k to 100k 4 to 13 min on
-one L40S; 8M on one H200 15 to 32 min frozen vs 27 to 85 end-to-end.
-
-## Strand views (docs/indexing_bug_v3.md; GATE PASSED 09-22)
-Three defects (A: CpG v2 writer mirrors ri / rp in every odd row; B:
-bam_to_zarr keeps aligned BAMs' reverse-complemented SEQ next to native tags;
-C: the SSL writer has v1's same-index flip), fixed as new code beside the old
-(scripts/*_v3.py, tests/test_strand_views.py 8 passed, 5 strict xfails).
-Stores: cpg_{pos,neg}_v3.memmap verified (same rows, order, split as v2);
-yoran_v3.zarr; yoran_raw_v3.memmap complete (11,768 shards). The old
-yoran_raw.memmap is a truncated build and ssl_58 saw 6,605 shards; ssl_64
-keeps the 8,197-shard draw. Phase 3 (ssl_64, corrected corpus): d768 running
-on gn-1003, ends about 09-29 08:00 (probe plateau since 2.5M, best 0.874 at
-3.9M); d512 blocked by the maintenance reservation, d256 / d128 pending.
-Phase 4 (arms on ssl_64) after that. m6A store never checked for the mirror
-(to do, as a gwf target). Readout diagnostics 09-28: layer sweep says the
-centre latent is right at every depth, blocks 5 and 6 best by 0.008, default
-kept; the single-PC PCA score is not a readout gate (negative_results 09-28).
-
-## Manuscript state (user writes every sentence)
-Intro, Results (v2 numbers), Methods drafted; Discussion = stub (structure:
-plan s.10, five paragraphs); Abstract, supplement text: empty. Calendar (plan
-s.11): Tue store-independent writing; Wed 10-01 supervisor meeting decides v3
-vs v2 BEFORE any Results retype; Wed pm to Thu retype Results and the Methods
-Data paragraph; Thu am gate on the 8M column (fallback report_v2 plus the
-disclosure paragraph); Fri 10-02 content-complete; 10-05 to 10-09 Part A.
-
-## Open items
-docs/todo.md (single backlog). Manuscript work packages, checklist, Discussion
-structure and calendar: ~/.claude/plans/read-the-plan-at-zippy-frog.md.
+## Report DAG
+collectors (group analysis) -> anchors (`anchor_<name>`, gwf targets since 09-28; four older
+anchors are still by-hand runs) -> renderers (group report, registry
+scripts/utils/report_items.py) -> `report` (MANIFEST.json). Standing pair
+`gwf run report collect_all`. Audit of 09-28: the chain is traceable to the BAMs through gwf
+targets for stores, fine-tunes and collectors; gaps are the by-hand anchors, derived numbers
+from a scratchpad script, and the pretraining record (plan provenance-hardening.md).
 
 ## Established results
 
 | Result | Experiment | Notes |
 |--------|-----------|-------|
-| Autoencoder is the only SSL family with positive transfer | ssl_24-58 | contrastive variants failed; docs/ssl_lineage.md |
-| ssl_58 d768 best probe 0.7133 top1 | ssl_58 d768_L8_long | auto_best = step 3.52M |
-| CpG v2: frozen readout beats from scratch up to 10k (51/52), trails at 8M | finetune_frozen_full | frozen minus frozen random 59/60 |
-| CpG v2: stable recipe ties frozen at 1k, beats it from 5k (20/20), lift 59/60 | finetune_stable_joint | from scratch -0.02 at 100k (recipe under-trains a random encoder) |
-| CpG v3: same encoders, frozen d768 1k 0.703 -> 0.802, view gap 0.01 | finetune_frozen_full_cpgv3 | log row 09-19; the manuscript's 5mC store since 09-28 |
-| From scratch = logistic regression on the raw window up to 10k (v2) | analysis/5mc_raw_logistic | negative_results 09-17 |
-| Reverse-strand view misbuilt in both stores; three defects, v3 writers | docs/indexing_bug_v3.md | negative_results 09-17; tests/test_strand_views.py |
-| m6A: frozen readout below end-to-end in every cell; d128 below the floor at 1k | m6a_frozen_full | frozen minus frozen random 60/60 |
-| m6A: stable recipe lift 56/60; ssl@8M 0.979 vs reference CNN 0.965 | m6a_stable_joint | Fig 3 series; 21 percent suspect positives |
+| Autoencoder is the only SSL family with positive transfer | ssl_24-58 | contrastive variants collapsed; docs/ssl_lineage.md |
+| Fine-tuning the pretrained encoder beats from scratch, 58/60 on 5mC, 56/60 on m6A | stable arms | corrected store for 5mC |
+| Frozen readout beats from scratch up to 100k for d256 to d768 (42/42), trails at 8M; fails at d128 | finetune_frozen_full_cpgv3 | negative_results 09-29 |
+| Lift grows with width the fewer the labels | Fig 2c | d128 has 4 layers; selection at 2.65 to 86 epochs |
+| From scratch is flat in width at 1k and close to a linear model at <= 10k | analysis/5mc_raw_logistic (v2) | not yet in the manuscript |
+| Reverse-strand indexing defects in both stores, fixed | docs/indexing_bug_v3.md | found through the readout PCA |
+| m6A: frozen readout below end-to-end in every cell | m6a_frozen_full | 17 of 32 positions padded, signal on one position |

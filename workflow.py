@@ -966,6 +966,68 @@ gwf.target_from_template(
     ),
 )
 
+# Diagnostics on the m6A benchmark as gwf targets (CLAUDE.md rule 8), two bare
+# scripts per folder: check.py measures and writes stats beside itself, plot.py
+# draws from those files only. Inputs are files: the store's sentinel
+# (partition.csv), the sidecar that maps shard rows to source rows, the source's
+# strand and fiber arrays, the dumps read row by row.
+#   m6a_strand_view_alignment: are both strand populations of the m6A store one
+#       of the two physical views (the twin of analysis/strand_view_alignment)?
+#   m6a_prob_saturation: is the collected m6A AUPR lowered by ties in the
+#       float32 prob column of the dumps?
+_M6A_STORE = 'data/01_processed/val_sets/m6a_2_2.memmap'
+_M6A_SOURCE = 'data/00_raw/labeled/m6a/PS00109_2_npy'
+_M6A_VIEW_CELLS = [f'{exp}/{init}/d768_L8/n{n}' for exp, init, n in (
+    ('m6a_stable_joint', 'random', 1000), ('m6a_frozen_full', 'random', 1000),
+    ('m6a_frozen_full', 'ssl_58_best', 1000), ('m6a_stable_joint', 'ssl_58_best', 1000),
+    ('m6a_stable_joint', 'random', 8000000), ('m6a_frozen_full', 'ssl_58_best', 8000000),
+    ('m6a_stable_joint', 'ssl_58_best', 8000000))]
+gwf.target_from_template(
+    name='analysis_m6a_strand_view_alignment',
+    template=templates.report_script(
+        script=templates.abs_path('analysis/m6a_strand_view_alignment/check.py'),
+        inputs=[templates.abs_path(p) for p in
+                [f'{_M6A_STORE}/partition.csv', f'{_M6A_STORE}/reference_scores.parquet',
+                 f'{_M6A_SOURCE}/strands.npy', f'{_M6A_SOURCE}/fibers.npy']
+                + [f'scripts/experiments/{c}/preds_val3.parquet' for c in _M6A_VIEW_CELLS]],
+        outputs=[templates.abs_path(f'analysis/m6a_strand_view_alignment/{f}')
+                 for f in ('stats.json', 'per_fiber.parquet')],
+        group='analysis',
+        options={'cores': 4, 'memory': '32gb', 'walltime': '01:00:00'},
+    ),
+)
+gwf.target_from_template(
+    name='analysis_m6a_strand_view_alignment_plot',
+    template=templates.report_script(
+        script=templates.abs_path('analysis/m6a_strand_view_alignment/plot.py'),
+        inputs=[templates.abs_path(p) for p in
+                ('analysis/m6a_strand_view_alignment/stats.json', 'analysis/m6a_strand_view_alignment/per_fiber.parquet',
+                 'analysis/strand_view_alignment/stats_v3.json')],
+        outputs=[templates.abs_path(f'analysis/m6a_strand_view_alignment/m6a_strand_view_alignment.{e}')
+                 for e in ('png', 'svg')],
+        group='analysis',
+    ),
+)
+gwf.target_from_template(
+    name='analysis_m6a_prob_saturation',
+    template=templates.report_script(
+        script=templates.abs_path('analysis/m6a_prob_saturation/check.py'),
+        inputs=[templates.abs_path('data/02_analysis/pred_metrics.parquet')],
+        outputs=[templates.abs_path(f'analysis/m6a_prob_saturation/{f}') for f in ('saturation.parquet', 'stats.json')],
+        group='analysis',
+        options={'cores': 8, 'memory': '32gb', 'walltime': '01:00:00'},
+    ),
+)
+gwf.target_from_template(
+    name='analysis_m6a_prob_saturation_plot',
+    template=templates.report_script(
+        script=templates.abs_path('analysis/m6a_prob_saturation/plot.py'),
+        inputs=[templates.abs_path('analysis/m6a_prob_saturation/saturation.parquet')],
+        outputs=[templates.abs_path(f'analysis/m6a_prob_saturation/m6a_prob_saturation.{e}') for e in ('png', 'svg')],
+        group='analysis',
+    ),
+)
+
 # The analysis interface's own terminal target: every collector's parquet is
 # an input, INDEX.md beside them is the output. `gwf run report collect_all`
 # is the standing pair: the manuscript, and everything by-hand analysis reads.
