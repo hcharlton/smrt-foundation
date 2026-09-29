@@ -1,5 +1,5 @@
 # Research Status
-*Last updated: 2026-09-29 (the corrected-store chain landed: every 5mC figure and table now renders from cpg_*_v3 with the ssl_58 encoders; frozen claim restricted to d256 and wider; floor 0.623; manuscript text still carries old-store numbers; supervisor meeting Wed 10-01; ssl_64 d768 still running)*
+*Last updated: 2026-09-29 midday (quoted statistics now come from report/results_numbers/*.csv; report/ cleaned; the corrected-store chain landed: every 5mC figure and table now renders from cpg_*_v3 with the ssl_58 encoders; frozen claim restricted to d256 and wider; floor 0.623; manuscript text still carries old-store numbers; supervisor meeting Wed 10-01; ssl_64 d768 still running)*
 
 ## Objective
 
@@ -22,8 +22,15 @@ Arms: frozen = finetune_frozen_full_cpgv3 / m6a_frozen_full; stable = finetune_s
 
 ## Where things are
 
-- Figures and tables: rendered 2026-09-29 by `gwf run report` (log row 09-28). Ten items, fresh
-  MANIFEST (records a dirty tree; rerun after the next commit). Fig 2 panel d range is data-driven.
+- Figures and tables: rendered 2026-09-29 by `gwf run report` (log row 09-28). Eleven items, fresh
+  MANIFEST (records a dirty tree; `gwf run -f report` after the next commit). Fig 2 panel d range
+  is data-driven. report/ holds registered items, the manifest and the Fig 1 schematic only.
+- NUMBERS TO QUOTE: report/results_numbers/*.csv, written by report/results_numbers/make.py
+  (one linear script, definitions in its docstring; methodology 09-29): levels and lifts as the
+  mean over the replicates of a cell, one column per train size; sign counts per width and in
+  total; width rise; label efficiency; runs above the floor; anchors. Never quote a number from
+  memory or from docs/methods_facts.md. .gitignore ignores *.csv, *.svg, *.png: tracking them
+  is an open git decision.
 - Manuscript: Introduction, Results, Methods, Discussion drafted; Abstract and supplement text
   missing. EVERY 5mC NUMBER IN THE TEXT IS AN OLD-STORE VALUE. Priorities per draft:
   docs/manuscript_todo.md (untracked, rewritten on every pasted draft).
@@ -35,8 +42,8 @@ Arms: frozen = finetune_frozen_full_cpgv3 / m6a_frozen_full; stable = finetune_s
 
 ## Numbers the manuscript rests on (val3; corrected store, ssl_58 encoders)
 
-Sources: report/5mc_ladder/stats.json, report/5mc_lift/stats.json, report/endpoints/st1_endpoints.csv,
-analysis/5mc_ipd_floor_v3/stats.json. Old-store values: report_v2/.
+Sources: report/results_numbers/*.csv, report/endpoints/st1_endpoints.csv. Old-store values: report_v2/.
+Values below are a snapshot for orientation; the csv files are the authority.
 
 5mC, d768 at 1k / 5k / 10k / 100k / 8M: SSL fine-tuned 0.814 / 0.834 / 0.839 / 0.878 / 0.905;
 frozen SSL 0.808 / 0.827 / 0.830 / 0.860 / 0.884; from scratch 0.688 at 1k, 0.756 at 10k, 0.897

@@ -1,0 +1,16 @@
+table,item,value
+A,train,5mC 0.70 / m6A 0.70; fine-tune training sets (first-n blocks per class); probe-head fitting; selects nothing; reports nothing
+A,val1,"5mC 0.10 / m6A 0.10; linear probe of every pretraining milestone; selects the SSL checkpoint (one per architecture, shared by both benchmarks); reports probe curves only"
+A,val2,5mC 0.10 / m6A 0.10; in-training evaluation of every fine-tune run; selects the fine-tune checkpoint within a run; recipes within an experiment; reports trajectory figures only
+A,val3,5mC 0.10 / m6A 0.10; one scoring pass per finished run; selects nothing; reports every endpoint in the paper
+B,primary metric,AUROC | AUPR at natural prevalence
+B,evaluation rows,"1,000,000 val3 rows, class-balanced (500,000 per class; pipeline default) | full val3, 9,110,848 rows at 0.129 positive"
+B,why this metric,"prevalence-invariant, so commensurable with the full-split floor | AUROC saturates (floor 0.984, reference 0.995); AUPR spans 0.864 to 0.965"
+B,secondary metric,none in the main text | AUROC
+B,no-model floor,"rank val3 by the stored IPD code at the best single window position: position 18, AUROC 0.6233 (full val3, 10,700,024 pos / 32,201,798 neg) | same rule: position 15 (the centre T), AUPR 0.8643, AUROC 0.9843 (full val3, 1,176,515 pos / 7,934,333 neg)"
+B,reference line,"none | fibertools CNN scored on the same rows: AUPR 0.9654, AUROC 0.9946"
+B,label caveat,sample-level labels (whole library methylated or unmethylated) | GMM-call labels; 21.0% of val3 positives fall below the reference CNN's own t95 = 0.6274
+B,lift definition,"paired: same block and seed for both encoders within a replicate; mean, min to max, count of positive pairs; no intervals at n <= 5 | same"
+C,pretraining checkpoint,"argmax of val1 linear-probe top-1 accuracy over every 10k-step milestone (auto_best) | val1 | best-AUROC milestone exceeds the selected one by d128_L4 0.0000, d256_L8 0.0003, d512_L8 0.0002, d768_L8 0.0008, d1024_L8 0.0000 AUROC"
+C,fine-tune checkpoint,"best val2 `accuracy` over the eval schedule (40 log-spaced points; val2 evaluated on 1,000,000 balanced rows) | val2 | AUROC-selected sibling minus accuracy-selected, val3 AUROC at n = 1k: finetune_frozen_full_cpgv3/random mean +0.0020, max +0.0083 (n 20); finetune_frozen_full_cpgv3/ssl_58_best mean +0.0007, max +0.0029 (n 20); finetune_stable_joint_cpgv3/random mean +0.0044, max +0.0146 (n 20); finetune_stable_joint_cpgv3/ssl_58_best mean +0.0015, max +0.0132 (n 20); m6a_frozen_full/random mean +0.0008, max +0.0062 (n 20); m6a_frozen_full/ssl_58_best mean +0.0007, max +0.0042 (n 20); m6a_stable_joint/random mean +0.0003, max +0.0021 (n 20); m6a_stable_joint/ssl_58_best mean +0.0003, max +0.0014 (n 20)"
+C,fine-tune recipe (stable arm),"val2 trajectory amplitude and level at n = 5k, rep 0 (analysis/5mc_recipe_grid_selection) | val2 | n/a (val3 never read)"

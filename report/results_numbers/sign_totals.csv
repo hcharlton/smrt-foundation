@@ -1,0 +1,9 @@
+benchmark,a,b,n_pos,n
+5mC,SSL fine-tuned,from scratch,58,60
+5mC,SSL fine-tuned,frozen SSL,57,60
+5mC,frozen SSL,from scratch,48,60
+5mC,frozen SSL,frozen random,59,60
+m6A,SSL fine-tuned,from scratch,56,60
+m6A,SSL fine-tuned,frozen SSL,52,60
+m6A,frozen SSL,from scratch,35,60
+m6A,frozen SSL,frozen random,60,60

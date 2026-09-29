@@ -248,3 +248,4 @@ migrate.sh
 report/methods_facts.md
 report/results_numbers.md
 report/smrt_autoencoder.drawio
+!report/**/*.csv

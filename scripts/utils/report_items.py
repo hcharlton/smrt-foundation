@@ -90,6 +90,14 @@ REPORT_ITEMS = {
                   + [f'{A}/ssl_runs.parquet'],
         'outputs': ['report/recipes/st5_recipes.md', 'report/recipes/st5_recipes.csv'],
     },
+    'results_numbers': {  # every statistic the text quotes; definitions in the script's docstring
+        'script': 'report/results_numbers/make.py',
+        'inputs': [f'{A}/ft_metrics.parquet', f'{A}/pred_metrics.parquet', 'analysis/5mc_ipd_floor_v3/stats.json',
+                   'analysis/m6a_ipd_floor/stats.json', 'analysis/m6a_pilot_vs_floor/stats.json'],
+        'outputs': [f'report/results_numbers/{f}.csv' for f in
+                    ('levels', 'lifts', 'sign_counts', 'sign_totals', 'width_rise', 'label_efficiency',
+                     'above_floor', 'anchors')],
+    },
 }
 
 MANIFEST = 'report/MANIFEST.json'
