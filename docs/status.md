@@ -63,11 +63,14 @@ m6A (Fig 3, unchanged): 1k levels frozen SSL 0.775 / 0.906 / 0.918 / 0.906, SSL 
 earlier "frozen below end-to-end 120/120" was counted against the early-stopped arm and does
 not hold on the stable arm: take the count from report/results_numbers); floor 0.8643 AUPR, reference CNN 0.9654, 21 percent suspect positives;
 d512 at 100k from scratch 0.911 = accuracy-selection artifact (log row 09-11).
-OPEN 09-29, both as gwf targets, log rows pending: (1) the m6A levels are ranked by a float32
-prob column that ties at 1.0 from logit 16.64 (pipeline defect 9), so confident cells read low
-and the 0.911 is mostly that; no m6A number is final until analysis/m6a_prob_saturation has run
-and pred_collect's ranking is decided. (2) strand views of the m6A store:
-analysis/m6a_strand_view_alignment, tests pass on a four-shard sample.
+NOT FINAL (09-29, analysis/m6a_prob_saturation, log row filled): these m6A levels are ranked by
+a float32 prob column that ties at 1.0 from logit 16.64. Ranked by logit: SSL fine-tuned at 1k
+0.908 / 0.929 / 0.933 / 0.938 (monotone in width), fine-tuned vs from scratch 60/60, the 0.911
+cell 0.950 (0.040 of its deficit was ties, 0.007 the memorised checkpoint); from scratch and
+frozen unchanged to 0.002; 29 of 240 dumps move by more than 0.001. Decision open: pred_collect
+ranks by logit, then Fig 3, ST1 and results_numbers re-render. 5mC is not affected.
+m6A store, strand views: correctly built, four tests pass (log row 09-29, indexing_bug_v3 s.12).
+S5 (strand views, both benchmarks) written, anchors and item registered, not yet run.
 
 Other anchors: probe AUROC (S4, old-store windows) 0.718 / 0.750 / 0.780 / 0.791 vs random
 encoder 0.659 to 0.716; selected d768 checkpoint step 3.52M = 474 GPU-hours; fine-tune wall
@@ -93,10 +96,16 @@ cpg_{pos,neg}_v3.memmap (same rows, order, split as v2), yoran_v3.zarr, yoran_ra
 build); that stays in the encoders and is a stated limitation. ssl_64 = the ssl_58 recipe on the
 corrected corpus, one H200 node per width: d768 running since 09-23 (interim 3.9M checkpoint:
 logistic readout 0.815 vs ssl_58 0.801 at 1k on v3, 14/14 chunks, a diagnostic, not a manuscript
-number); d512 / d256 / d128 queued behind the maintenance of 10-01 12:00 to 16:00. Not examined:
-the m6A store. The SSL family comparison (docs/ssl_lineage.md) ran on the defective stores: the
+number); d512 / d256 / d128 queued behind the maintenance of 10-01 12:00 to 16:00. The m6A
+store was examined 09-29 and is correctly built. The SSL family comparison (docs/ssl_lineage.md) ran on the defective stores: the
 rejected families failed by collapse, the ranking inside the autoencoder family is not claimed;
 their checkpoints are archived and can be reprobed on the corrected windows.
+
+## Incident 09-29 (methodology entry)
+`gwf run -f report` forced the whole DAG; 543 jobs submitted, 3 ran, none wrote to a store (inode
+times, slurm accounting, byte-identical anchor rerun). gwf's tracked-jobs file was reset for the 542
+cancelled or failed entries (backup beside it). Rule: `-f` only with `-n`, dry-run first. Open: make
+the stores read-only and fingerprint the ssl_64 corpus before the queued runs start.
 
 ## Compute
 GenomeDK: 2 x 4 H200 (`gpu-h200`, contended), one node of 8 L40S (`gpu-short`, 2 h cap). The

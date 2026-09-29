@@ -12,18 +12,24 @@ Plans: ~/.claude/plans/read-the-plan-at-zippy-frog.md (manuscript), ~/.claude/pl
 - Anchors as gwf targets (m6a_ipd_floor, m6a_pilot_vs_floor, m6a_label_noise, 5mc_ipd_floor for S4),
   manifest check in tests/test_report_registry.py, loaded SSL checkpoint logged per run. Plan A2 to A4.
 - S2: frozen SSL minus frozen random on both benchmarks (report/supplement/frozen_random).
-- m6A store, strand views: check written and registered 09-29 (analysis/m6a_strand_view_alignment,
-  tests/test_m6a_strand_views.py); run `analysis_m6a_strand_view_alignment_plot` after the commit,
-  then fill the log row and indexing_bug_v3 sections 8 and 12. Gates the two items below.
-- m6A endpoint ranked by a float32 prob column that ties at 1.0 (pipeline defect 9): run
-  `analysis_m6a_prob_saturation_plot`, then decide whether pred_collect ranks by logit and Fig 3,
-  ST1 and the m6A numbers are re-rendered. Log row 09-29 pending.
-- m6A re-scoring under AUROC selection and replicates at 100k (decided 09-29, on hold): scope to be
-  set again once the saturation result is in, since the hollow cell is mostly the ties.
+- S5 strand views (both benchmarks, report/supplement/strand_views): commit, then run
+  `analysis_5mc_strand_view_alignment_plot s5_strand_views`; caption from the script's docstring;
+  fill the log row 09-29. The figure number is a guess (rename = the item key and two file names).
+- DECIDE: pred_collect ranks by logit (pipeline defect 9, log row 09-29 filled). Moves Fig 3, ST1,
+  results_numbers: SSL fine-tuned at 1k becomes 0.908 / 0.929 / 0.933 / 0.938, the fine-tuned lift
+  60/60, the hollow cell 0.950. CPU re-collect, no new dump.
+- m6A re-scoring under AUROC selection and replicates at 100k (decided 09-29, on hold): the
+  re-scoring buys about 0.007 on one cell once the ranking is fixed; the replicates stand.
+- m6a_2_2_cell2 and m6a_revio: strand views not examined (same code, other BAMs). Only if used.
 - report/ cleanup, the git part: `git rm report/evaluation_contract/evaluation_contract.md` (old name of ST4);
   decide whether the renders and csv files under report/ are tracked (.gitignore ignores *.svg, *.png, *.csv);
   .gitignore lines 248 and 249 name two files that no longer exist.
-- After the next commit: `gwf run report collect_all` (the manifest records a dirty tree; INDEX.md stale).
+- Now: `gwf run report` (dry run 09-29: five targets, the four items downstream of the anchor and the
+  manifest). After the next commit: `gwf run -f -n report` for a manifest on a clean tree. NEVER `-f`
+  without `-n` (methodology 09-29); `gwf run collect_all` for the stale index.
+- Protect the stores before the ssl_64 jobs start (Wed 10-01 16:00 at the earliest): make the finished
+  stores read-only; full-store check_v3.py and a checksum manifest of yoran_raw_v3.memmap as gwf
+  targets (the corpus has no content fingerprint); guard or remove `overwrite=True` in bam_to_zarr.
 - Consistency pass Thu to Fri: every number in the text against the numbers sheet.
 - ssl_64 (corrected corpus): d768 running, d512 / d256 / d128 queued behind the 10-01 maintenance.
   Enters the manuscript only if an encoder and its frozen arm land by 10-05. Log row 09-22 pending.
@@ -40,7 +46,6 @@ Plans: ~/.claude/plans/read-the-plan-at-zippy-frog.md (manuscript), ~/.claude/pl
   ssl_64 checkpoints.
 - By-view metric in the prediction collector, so the view split can be a registered supplement item
   (today it lives in analysis/5mc_cpgv3_by_view, rep 0, frozen arm only).
-- yoran_raw_v3.memmap: full-store check_v3.py (shard_00000 passed).
 - Forward-view probe: random-init control rerun and a lower C grid. Completeness only.
 
 ## Pipeline defects (code fixes after the hand-in)

@@ -551,6 +551,7 @@ Last run: 2026-09-29, 4 passed / 4 xfailed in 1 s (`.venv`, cn-1042). As stored:
 
 - 2026-09-28: `tests/test_report_registry.py` after the switch of report/ to the corrected-store arms: 5 passed, 1 failed. The failure is `test_scripts_inputs_and_outputs_exist` on fig1c_5mc_ladder's declared input analysis/5mc_ipd_floor_v3/stats.json, which does not exist until the gwf target anchor_5mc_ipd_floor_v3 has run (the S3 curves parquets of the cpgv3 arms are in the same state). Passes once `gwf run report` has produced them; the code-path checks (path literals declared, inputs allowed, outputs written, layer rule) all pass.
 - 2026-09-29: `tests/test_report_registry.py` after the chain rendered and with the new item `results_numbers` registered: 6 passed. The 09-28 failure is gone because the anchor and the cpgv3 curves now exist. The layer rule holds for the new script (inputs are the two collected parquets and three anchor stats files; it writes eight csv files beside itself).
+- 2026-09-29: with the supplement item `s5_strand_views` registered: 5 passed, 1 failed. The failure is `test_scripts_inputs_and_outputs_exist` on its declared input analysis/5mc_strand_view_alignment/stats.json, absent until the gwf target analysis_5mc_strand_view_alignment has run; the code-path checks pass (the script reads two anchor stats files and writes svg and png beside itself, no stats.json of its own).
 
 ### `test_collect_index.py`
 

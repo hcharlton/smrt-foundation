@@ -55,6 +55,12 @@ REPORT_ITEMS = {
                     'report/supplement/pretraining_probe/s4_pretraining_probe.png',
                     'report/supplement/pretraining_probe/stats.json'],
     },
+    's5_strand_views': {  # both inputs are gwf anchors (analysis_5mc_strand_view_alignment, analysis_m6a_strand_view_alignment)
+        'script': 'report/supplement/strand_views/plot.py',
+        'inputs': ['analysis/5mc_strand_view_alignment/stats.json', 'analysis/m6a_strand_view_alignment/stats.json'],
+        'outputs': ['report/supplement/strand_views/s5_strand_views.svg',
+                    'report/supplement/strand_views/s5_strand_views.png'],
+    },
     'st1_endpoints': {
         'script': 'report/endpoints/make_tables.py',
         'inputs': [f'{A}/ft_metrics.parquet', f'{A}/pred_metrics.parquet'],

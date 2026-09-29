@@ -1028,6 +1028,42 @@ gwf.target_from_template(
     ),
 )
 
+# The 5mC twin of the strand-view check: CpG windows and pretraining segments,
+# old build beside corrected build (the old stores are the defective case).
+# Its stats.json and the m6A one are the two anchors of the supplement item
+# s5_strand_views (scripts/utils/report_items.py), so these targets must exist
+# whenever that item is registered. Inputs: the first shard of each store and
+# the d768 rep-0 dumps of both store generations.
+_5MC_VIEW_SHARDS = [f'data/01_processed/{s}/shard_00000.npy' for s in (
+    'val_sets/cpg_neg_v2.memmap/train', 'val_sets/cpg_neg_v3.memmap/train',
+    'ssl_sets/yoran_raw.memmap', 'ssl_sets/yoran_raw_v3.memmap')]
+_5MC_VIEW_CELLS = [f'{exp}{gen}/{init}/d768_L8/n{n}' for gen in ('', '_cpgv3') for exp, init, n in (
+    ('finetune_stable_joint', 'random', 1000), ('finetune_frozen_full', 'ssl_58_best', 1000),
+    ('finetune_stable_joint', 'ssl_58_best', 1000), ('finetune_stable_joint', 'random', 8000000),
+    ('finetune_stable_joint', 'ssl_58_best', 8000000))]
+gwf.target_from_template(
+    name='analysis_5mc_strand_view_alignment',
+    template=templates.report_script(
+        script=templates.abs_path('analysis/5mc_strand_view_alignment/check.py'),
+        inputs=[templates.abs_path(p) for p in
+                _5MC_VIEW_SHARDS + [f'scripts/experiments/{c}/preds_val3.parquet' for c in _5MC_VIEW_CELLS]],
+        outputs=[templates.abs_path(f'analysis/5mc_strand_view_alignment/{f}')
+                 for f in ('stats.json', 'per_segment.parquet')],
+        group='analysis',
+        options={'cores': 4, 'memory': '32gb', 'walltime': '01:00:00'},
+    ),
+)
+gwf.target_from_template(
+    name='analysis_5mc_strand_view_alignment_plot',
+    template=templates.report_script(
+        script=templates.abs_path('analysis/5mc_strand_view_alignment/plot.py'),
+        inputs=[templates.abs_path(f'analysis/5mc_strand_view_alignment/{f}') for f in ('stats.json', 'per_segment.parquet')],
+        outputs=[templates.abs_path(f'analysis/5mc_strand_view_alignment/5mc_strand_view_alignment.{e}')
+                 for e in ('png', 'svg')],
+        group='analysis',
+    ),
+)
+
 # The analysis interface's own terminal target: every collector's parquet is
 # an input, INDEX.md beside them is the output. `gwf run report collect_all`
 # is the standing pair: the manuscript, and everything by-hand analysis reads.

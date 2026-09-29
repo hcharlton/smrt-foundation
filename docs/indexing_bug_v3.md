@@ -468,7 +468,7 @@ convention).
 - Every result on the v2 shards: supervised_18 / 20, the pretraining probe, all fine-tune
   arms (the 5mC rows of `ft_metrics.parquet`), the IPD floor, `analysis/5mc_raw_logistic`,
   both PCAs, the manuscript figures and `report/slides`.
-- m6A: the shards are not examined; the encoder applied to them is the affected one.
+- m6A: the shards are correctly built (examined 2026-09-29, section 12); the encoder applied to them is the affected one.
 
 ### 9.1 Does the pretraining claim survive on correctly built rows? (the linear baseline by view)
 
@@ -689,9 +689,11 @@ the existing zarrs plus a frozen-arm rerun, and needs none of the above.
 
 ## 12. Not examined
 
-- The m6A shards' frame. The writer was examined 2026-09-19 (section 8): immune to A, B and C by
-  construction; whether the fibertools frame is one of the two physical views is a separate
-  question.
+- (Examined 2026-09-29, no longer open.) The m6A shards' frame: analysis/m6a_strand_view_alignment, gwf target, tests/test_m6a_strand_views.py.
+  Both strand populations of m6a_2_2.memmap are physical views: local / mirror eta2 mass 9.12 (T in the read) and 10.08 (A in the read),
+  upstream over downstream 14.9 and 32.5, upstream R2 above downstream R2 in 0.977 and 0.967 of (fiber, strand) cells, largest strand gap
+  in val3 AUROC 0.0017. The fibertools slicing (m6adata.py lines 444, 624 to 634) equals the section 2 reverse view; their code carried
+  the mirror from 2022-09-22 to 2022-10-19 (commit fd61f62). Still not examined: m6a_2_2_cell2 and m6a_revio.
 - Orientation of the non-kinetics per-base tags (`sm`, `sx`, `sa`, `fn`, `rn`).
 - Whether anything downstream of `bam_to_labeled_memmap.py` (tissue experiments) changes;
   its exposure to defect B is derived from the code, not measured.
