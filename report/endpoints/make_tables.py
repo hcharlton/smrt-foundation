@@ -35,9 +35,8 @@ ARMS = {  # experiment -> (benchmark, arm); 5mC = the corrected-store arms (cpg_
 FROM_SCRATCH_ARM = "end-to-end (stable)"  # the from-scratch baseline of Figs 1c, 2 and 3
 FOOTNOTES = {  # (benchmark, arm, arch, size) -> note under the block, marked on the random / from-scratch cell and the lift (md only)
     ("m6A", "end-to-end (stable)", "d512_L8", 100000):
-        "random d512_L8 at 100,000 (single run): the val2-accuracy-selected checkpoint is a memorised model (0.911 AUPR); "
-        "its AUROC-selected sibling (step 1,302 of 11,760) scores 0.9945 vs 0.9910 balanced val2 AUROC and has no "
-        "natural-prevalence dump. Drawn hollow in Fig 3.",
+        "random d512_L8 at 100,000 (single run): the val2-accuracy-selected checkpoint is the last step of a memorised "
+        "model and scores below the other widths at this rung. Drawn hollow in Fig 3.",
     ("m6A", "frozen SSL vs from scratch (stable)", "d512_L8", 100000):
         "from scratch d512_L8 at 100,000 is the accuracy-selection artifact noted under the m6A end-to-end (stable) block; "
         "drawn hollow in Fig 3.",

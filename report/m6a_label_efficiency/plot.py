@@ -54,9 +54,9 @@ LADDER = [1000, 5000, 10000, 100000, 8000000]
 REFERENCE_N = 1000
 ARTIFACTS = {  # (series, arch, size) -> why the cell is drawn hollow; stats.json carries the same text
     ("from scratch", "d512_L8", 100000): (
-        "single run; the checkpoint selected by val2 accuracy is a memorised model (0.911 AUPR). The AUROC-selected "
-        "checkpoint of the same run (step 1,302 of 11,760) scores 0.9945 vs 0.9910 balanced val2 AUROC and has no "
-        "natural-prevalence dump (negative_results 2026-09-10). Both lifts at this cell subtract the same value."),
+        "single run; the checkpoint selected by val2 accuracy is the last step (11,760 of 11,760) of a memorised model "
+        "(train loss 0.000002, val2 loss 4.1 times its minimum) and scores below the other widths at this rung. "
+        "Both lifts at this cell subtract the same value."),
 }
 artifact_keys = pl.DataFrame([{"series": s, "arch": a, "size": n, "artifact": True} for (s, a, n) in ARTIFACTS],
                              schema={"series": pl.Utf8, "arch": pl.Utf8, "size": pl.Int64, "artifact": pl.Boolean})

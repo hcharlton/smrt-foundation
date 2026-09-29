@@ -67,10 +67,11 @@ NOT FINAL (09-29, analysis/m6a_prob_saturation, log row filled): these m6A level
 a float32 prob column that ties at 1.0 from logit 16.64. Ranked by logit: SSL fine-tuned at 1k
 0.908 / 0.929 / 0.933 / 0.938 (monotone in width), fine-tuned vs from scratch 60/60, the 0.911
 cell 0.950 (0.040 of its deficit was ties, 0.007 the memorised checkpoint); from scratch and
-frozen unchanged to 0.002; 29 of 240 dumps move by more than 0.001. Decision open: pred_collect
-ranks by logit, then Fig 3, ST1 and results_numbers re-render. 5mC is not affected.
+frozen unchanged to 0.002; 29 of 240 dumps move by more than 0.001. Decided 09-29: pred_collect
+ranks by logit (code in place, methodology 09-29); the re-collect and the re-render of Fig 3, ST1
+and results_numbers are pending (log row 09-29). 5mC is not affected.
 m6A store, strand views: correctly built, four tests pass (log row 09-29, indexing_bug_v3 s.12).
-S5 (strand views, both benchmarks) written, anchors and item registered, not yet run.
+S5 (strand views, both benchmarks): rendered 09-29, report/supplement/strand_views.
 
 Other anchors: probe AUROC (S4, old-store windows) 0.718 / 0.750 / 0.780 / 0.791 vs random
 encoder 0.659 to 0.716; selected d768 checkpoint step 3.52M = 474 GPU-hours; fine-tune wall

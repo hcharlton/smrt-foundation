@@ -6,7 +6,7 @@ Left: per dump, AUPR ranked by logit minus AUPR ranked by prob, against the shar
 carry prob = 1.0 exactly (logit >= 16.64 in float32). A dump with no saturated row sits at the origin; the loss
 grows with the share because the whole tie group is scored at one precision.
 Right, one panel per architecture: the level ladder of the three Fig 3 series, mean over replicates, ranked by
-logit (filled, solid) and by prob (hollow, dashed; the collected value that Fig 3 draws today).
+logit (filled, solid) and by prob (hollow, dashed; what the collector reported until 2026-09-29).
 
 Outputs m6a_prob_saturation.png / .svg beside this script.
 gwf target analysis_m6a_prob_saturation_plot.
@@ -43,7 +43,7 @@ for ax, (arch, label) in zip(axes[1:], ARCHS.items()):
     for series in FIG3_SERIES:
         d = levels.filter((pl.col("series") == series) & (pl.col("arch") == arch))
         x = [LADDER.index(n) for n in d["size"]]
-        ax.plot(x, d["aupr_prob"], color=COLOUR[series], ls="--", lw=1, marker="o", ms=5, mfc="white", label=f"{series}, ranked by prob (collected)")
+        ax.plot(x, d["aupr_prob"], color=COLOUR[series], ls="--", lw=1, marker="o", ms=5, mfc="white", label=f"{series}, ranked by prob")
         ax.plot(x, d["aupr_logit"], color=COLOUR[series], lw=1.4, marker="o", ms=4, label=f"{series}, ranked by logit")
     ax.set_title(label, loc="left"); ax.set_xticks(range(len(LADDER))); ax.set_xticklabels(["1k", "5k", "10k", "100k", "8M"])
     ax.set_xlabel("labelled windows"); ax.set_ylim(0.76, 1.0)

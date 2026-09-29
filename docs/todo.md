@@ -15,9 +15,10 @@ Plans: ~/.claude/plans/read-the-plan-at-zippy-frog.md (manuscript), ~/.claude/pl
 - S5 strand views (both benchmarks, report/supplement/strand_views): commit, then run
   `analysis_5mc_strand_view_alignment_plot s5_strand_views`; caption from the script's docstring;
   fill the log row 09-29. The figure number is a guess (rename = the item key and two file names).
-- DECIDE: pred_collect ranks by logit (pipeline defect 9, log row 09-29 filled). Moves Fig 3, ST1,
-  results_numbers: SSL fine-tuned at 1k becomes 0.908 / 0.929 / 0.933 / 0.938, the fine-tuned lift
-  60/60, the hollow cell 0.950. CPU re-collect, no new dump.
+- pred_collect ranks by logit (decided 09-29, code in place): commit, `gwf run -f -n pred_collect`,
+  then `gwf run report analysis_m6a_prob_saturation_plot`; check the landed Fig 3, ST1 and
+  results_numbers against the expectations of the log row 09-29 and fill it. Then the m6A Results
+  paragraph and one Methods sentence (ranking metrics are computed from the logits).
 - m6A re-scoring under AUROC selection and replicates at 100k (decided 09-29, on hold): the
   re-scoring buys about 0.007 on one cell once the ranking is fixed; the replicates stand.
 - m6a_2_2_cell2 and m6a_revio: strand views not examined (same code, other BAMs). Only if used.
@@ -65,10 +66,11 @@ Evidence: docs/methods_facts.md sections 7, 9, 15; analysis/ssl_input_view; docs
    ones. Still open: the old writers and the two tests that assert their definition
    (test_zarr_to_methyl_memmap_v2.py:275, test_cpg_pipeline_fidelity.py:431) are in the tree; the
    zarrs of the other aligned BAMs (ob007, da1) are not rebuilt.
-9. Ranking metrics computed on a float32 sigmoid: scripts/predict.py:147 stores prob as float32
-   (1.0 exactly from logit 16.64), scripts/pred_collect.py:62 ranks by it; finetune.py:166 and
-   ft_eval.py:164 hand logits to torchmetrics, which applies the same sigmoid. Rank by the logit.
-   Evidence: analysis/m6a_prob_saturation (pending). 5mC dumps carry no saturated row.
+9. Ranking metrics computed on a float32 sigmoid (1.0 exactly from logit 16.64). The collector
+   ranks by logit since 09-29 (methodology). Still open: finetune.py:166 and ft_eval.py:164 hand
+   logits to torchmetrics, which applies the same sigmoid, so val2 AUROC / AUPR, the AUROC-selected
+   sibling and the balanced fteval columns of the m6A arms carry the ties. Fix before the next arm
+   is trained. Evidence: analysis/m6a_prob_saturation. 5mC dumps carry no saturated row.
 
 ## Parked experiments
 

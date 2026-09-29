@@ -552,6 +552,21 @@ Last run: 2026-09-29, 4 passed / 4 xfailed in 1 s (`.venv`, cn-1042). As stored:
 - 2026-09-28: `tests/test_report_registry.py` after the switch of report/ to the corrected-store arms: 5 passed, 1 failed. The failure is `test_scripts_inputs_and_outputs_exist` on fig1c_5mc_ladder's declared input analysis/5mc_ipd_floor_v3/stats.json, which does not exist until the gwf target anchor_5mc_ipd_floor_v3 has run (the S3 curves parquets of the cpgv3 arms are in the same state). Passes once `gwf run report` has produced them; the code-path checks (path literals declared, inputs allowed, outputs written, layer rule) all pass.
 - 2026-09-29: `tests/test_report_registry.py` after the chain rendered and with the new item `results_numbers` registered: 6 passed. The 09-28 failure is gone because the anchor and the cpgv3 curves now exist. The layer rule holds for the new script (inputs are the two collected parquets and three anchor stats files; it writes eight csv files beside itself).
 - 2026-09-29: with the supplement item `s5_strand_views` registered: 5 passed, 1 failed. The failure is `test_scripts_inputs_and_outputs_exist` on its declared input analysis/5mc_strand_view_alignment/stats.json, absent until the gwf target analysis_5mc_strand_view_alignment has run; the code-path checks pass (the script reads two anchor stats files and writes svg and png beside itself, no stats.json of its own).
+- 2026-09-29, after the 5mC anchor had run: 6 passed.
+
+### `test_pred_collect.py`
+
+`scripts/pred_collect.py`: one row per prediction dump with provenance, AUPR and AUROC. Fixtures are synthetic dumps as `scripts/predict.py` writes them (float32 logit and its float32 sigmoid), built in `tmp_path`. 5 tests, no cluster data.
+
+| Test | Verifies |
+|------|----------|
+| `test_metrics_match_sklearn_and_flag_prevalence` | row and positive counts, checkpoint step, AUPR and AUROC equal to scikit-learn on the logit, `ranked_by` = logit, `natural` true at 0.13 prevalence and false at 0.5 |
+| `test_ranks_by_logit_when_prob_saturates` | a confident model (logits scaled by 12, more than half of the positives at prob = 1.0 exactly): the collected AUPR is the logit ranking and exceeds the prob ranking of the same dump by more than 0.01 |
+| `test_dump_without_logit_raises` | a dump holding only `prob` raises; there is no fallback |
+| `test_layouts_reps_and_experiment_merge` | both run-tree layouts, the `_r<rep>` suffix, a non-leaf directory skipped, experiments merged with the recipe column null where absent |
+| `test_no_dumps_exits` | an empty tree exits |
+
+Last run: 2026-09-29, 5 passed in 7 s (`.venv`, cn-1051), after the collector was changed to rank by logit (methodology 2026-09-29; the defect is measured in analysis/m6a_prob_saturation). On three real dumps the collector equals the diagnostic's logit ranking to 1e-12: from scratch d512 at 100k 0.950400 (prob ranking 0.910694), SSL fine-tuned d768 at 1k rep 0 0.907380 (0.830665), frozen random d256 at 5k rep 2 0.857782 (no tied row, 0.857782).
 
 ### `test_collect_index.py`
 

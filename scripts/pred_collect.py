@@ -1,6 +1,6 @@
 """Collect per-dump endpoint metrics from every prediction dump into one flat
 parquet: one row per preds_<split>.parquet (experiment, recipe, init, arch,
-size, rep, checkpoint step, row count, prevalence, AUPR, AUROC).
+size, rep, checkpoint step, row count, prevalence, AUPR, AUROC, ranked_by).
 
     python -m scripts.pred_collect \
         --exp m6a_grid_2_2=scripts/experiments/m6a_grid_2_2 \
@@ -20,6 +20,15 @@ figures' long-standing balanced-dump guard): the CpG dumps are balanced
 Consumers filter on it. Layouts walked: `<init>/<arch>/n<size>[_r<rep>]/`
 and `<recipe>/<init>/<arch>/n<size>[_r<rep>]/` (recipe null otherwise).
 Missing or empty dumps are skipped with a note, never fabricated.
+
+Rows are ranked by the `logit` column, never by `prob` (since 2026-09-29).
+scripts/predict.py stores prob as a float32 sigmoid, which equals 1.0 exactly
+for every logit >= 24 ln 2 = 16.64; a confident model puts most of its
+positives into that tie group and the ranking inside it is lost, which lowered
+the m6A AUPR by up to 0.077 in one dump (analysis/m6a_prob_saturation,
+methodology 2026-09-29). AUPR and AUROC depend on the order of the scores
+only, so the logit gives the same value as an exact probability would. A dump
+without a logit column raises: there is no fallback to prob.
 """
 import argparse
 import multiprocessing
@@ -56,13 +65,13 @@ def walk_dumps(exp_dir, split='val3'):
 
 def dump_metrics(path):
     """Endpoint metrics of one dump: n_rows, n_pos, prevalence, natural,
-    auprc, auroc, step. None for an empty dump."""
+    auprc, auroc (both ranked by logit), step. None for an empty dump."""
     lf = pl.scan_parquet(path)
-    df = lf.select('label', 'prob').collect()
+    df = lf.select('label', 'logit').collect()
     if df.height == 0:
         return None
     y = df['label'].to_numpy().astype(np.int8)
-    s = df['prob'].to_numpy().astype(np.float64)
+    s = df['logit'].to_numpy().astype(np.float64)
     prevalence = float(y.mean())
     step = lf.select(pl.col('step').first()).collect().item() if 'step' in lf.collect_schema().names() else None
     return {
@@ -73,6 +82,7 @@ def dump_metrics(path):
         'natural': not (BALANCED[0] < prevalence < BALANCED[1]),
         'auprc': float(average_precision_score(y, s)),
         'auroc': float(roc_auc_score(y, s)),
+        'ranked_by': 'logit',
     }
 
 
