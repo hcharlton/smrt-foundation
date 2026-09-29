@@ -1,0 +1,1407 @@
+{
+  "hypothesis": "the collected m6A AUPR is lowered by ties at prob = 1.0 in the float32 prob column; ranking by logit removes them",
+  "sources": {
+    "pred_metrics": "data/02_analysis/pred_metrics.parquet",
+    "arms": [
+      "m6a_stable_joint",
+      "m6a_frozen_full"
+    ]
+  },
+  "saturation_logit_float32": 16.635532333438686,
+  "dumps": 240,
+  "dumps_with_any_row_at_prob_1": 79,
+  "dumps_moved_by_more_than_0.001_aupr": 29,
+  "moved_by_series": {
+    "SSL fine-tuned": 17,
+    "from scratch": 8,
+    "frozen SSL": 4
+  },
+  "moved_by_size": {
+    "1000": 17,
+    "5000": 7,
+    "10000": 4,
+    "100000": 1
+  },
+  "largest_moves": [
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 1000,
+      "rep": 0,
+      "step": 68,
+      "aupr_prob": 0.8306645582639178,
+      "aupr_logit": 0.9073803583196506,
+      "aupr_logit_minus_prob": 0.07671580005573275,
+      "auroc_logit_minus_prob": 0.00500831096900789,
+      "share_positives_prob_is_1": 0.8503181004917064,
+      "logit_max": 50.98234558105469
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 100000,
+      "rep": 0,
+      "step": 11760,
+      "aupr_prob": 0.9106936814634313,
+      "aupr_logit": 0.9504002467203855,
+      "aupr_logit_minus_prob": 0.03970656525695415,
+      "auroc_logit_minus_prob": 0.0024621726688406342,
+      "share_positives_prob_is_1": 0.9059901488718801,
+      "logit_max": 43.11103439331055
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 1000,
+      "rep": 3,
+      "step": 68,
+      "aupr_prob": 0.9153617425404282,
+      "aupr_logit": 0.9434936452799499,
+      "aupr_logit_minus_prob": 0.028131902739521708,
+      "auroc_logit_minus_prob": 0.001489084936066587,
+      "share_positives_prob_is_1": 0.8123568335295343,
+      "logit_max": 52.5245361328125
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 10000,
+      "rep": 2,
+      "step": 1200,
+      "aupr_prob": 0.9242721040059285,
+      "aupr_logit": 0.9437560122011301,
+      "aupr_logit_minus_prob": 0.019483908195201627,
+      "auroc_logit_minus_prob": 0.0009416391134351443,
+      "share_positives_prob_is_1": 0.7708715995971152,
+      "logit_max": 39.222354888916016
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 1000,
+      "rep": 4,
+      "step": 90,
+      "aupr_prob": 0.930845653845198,
+      "aupr_logit": 0.9493516464106996,
+      "aupr_logit_minus_prob": 0.01850599256550156,
+      "auroc_logit_minus_prob": 0.0009180720710446622,
+      "share_positives_prob_is_1": 0.781116262861077,
+      "logit_max": 43.773475646972656
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d512_L8",
+      "size": 1000,
+      "rep": 4,
+      "step": 99,
+      "aupr_prob": 0.9258619619341185,
+      "aupr_logit": 0.9431841181796636,
+      "aupr_logit_minus_prob": 0.017322156245545117,
+      "auroc_logit_minus_prob": 0.0007845316048752382,
+      "share_positives_prob_is_1": 0.7271993982227171,
+      "logit_max": 39.5682487487793
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 10000,
+      "rep": 0,
+      "step": 1200,
+      "aupr_prob": 0.9269044767731912,
+      "aupr_logit": 0.9426578345022054,
+      "aupr_logit_minus_prob": 0.015753357729014206,
+      "auroc_logit_minus_prob": 0.0006828757601611279,
+      "share_positives_prob_is_1": 0.716726093589967,
+      "logit_max": 34.53725051879883
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 5000,
+      "rep": 4,
+      "step": 496,
+      "aupr_prob": 0.9335634807054115,
+      "aupr_logit": 0.9486103778916997,
+      "aupr_logit_minus_prob": 0.015046897186288155,
+      "auroc_logit_minus_prob": 0.0007203873720516007,
+      "share_positives_prob_is_1": 0.7662622236010591,
+      "logit_max": 42.286033630371094
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d256_L8",
+      "size": 5000,
+      "rep": 4,
+      "step": 451,
+      "aupr_prob": 0.932165027846198,
+      "aupr_logit": 0.9463758269274547,
+      "aupr_logit_minus_prob": 0.014210799081256664,
+      "auroc_logit_minus_prob": 0.0005972856445796149,
+      "share_positives_prob_is_1": 0.6975992656277226,
+      "logit_max": 47.01849365234375
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 5000,
+      "rep": 1,
+      "step": 340,
+      "aupr_prob": 0.9380372630961666,
+      "aupr_logit": 0.9514134455952072,
+      "aupr_logit_minus_prob": 0.0133761824990406,
+      "auroc_logit_minus_prob": 0.0005952753486669904,
+      "share_positives_prob_is_1": 0.7397644738911107,
+      "logit_max": 36.884681701660156
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d512_L8",
+      "size": 5000,
+      "rep": 1,
+      "step": 309,
+      "aupr_prob": 0.9374755513048348,
+      "aupr_logit": 0.9506107479000784,
+      "aupr_logit_minus_prob": 0.013135196595243537,
+      "auroc_logit_minus_prob": 0.0005812323860655555,
+      "share_positives_prob_is_1": 0.742015188926618,
+      "logit_max": 30.655080795288086
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d256_L8",
+      "size": 10000,
+      "rep": 1,
+      "step": 903,
+      "aupr_prob": 0.932886565027497,
+      "aupr_logit": 0.9458609522685291,
+      "aupr_logit_minus_prob": 0.01297438724103206,
+      "auroc_logit_minus_prob": 0.0005064366845601853,
+      "share_positives_prob_is_1": 0.6690632928606945,
+      "logit_max": 45.165931701660156
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d512_L8",
+      "size": 1000,
+      "rep": 3,
+      "step": 46,
+      "aupr_prob": 0.9312117077716437,
+      "aupr_logit": 0.9441684198942596,
+      "aupr_logit_minus_prob": 0.012956712122615843,
+      "auroc_logit_minus_prob": 0.0005530232769819232,
+      "share_positives_prob_is_1": 0.7014368707581289,
+      "logit_max": 34.748538970947266
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 1000,
+      "rep": 2,
+      "step": 99,
+      "aupr_prob": 0.9294381351645299,
+      "aupr_logit": 0.9397433822083053,
+      "aupr_logit_minus_prob": 0.010305247043775445,
+      "auroc_logit_minus_prob": 0.00041617970791729686,
+      "share_positives_prob_is_1": 0.6693599316625798,
+      "logit_max": 33.01668167114258
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d768_L8",
+      "size": 1000,
+      "rep": 0,
+      "step": 22,
+      "aupr_prob": 0.8186113787622221,
+      "aupr_logit": 0.8275711257268821,
+      "aupr_logit_minus_prob": 0.008959746964659954,
+      "auroc_logit_minus_prob": 0.0001822116311259725,
+      "share_positives_prob_is_1": 0.35746590566206127,
+      "logit_max": 45.37538528442383
+    }
+  ],
+  "levels": [
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d128_L4",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.9083816527925229,
+      "aupr_logit": 0.9084025015305253,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 2.084873800234366e-05
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d128_L4",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9404357328846183,
+      "aupr_logit": 0.9404371371223592,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.4042377408651774e-06
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d128_L4",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9484200472754504,
+      "aupr_logit": 0.9484203143918909,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 2.6711644052213046e-07
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d128_L4",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9650834240615839,
+      "aupr_logit": 0.9650836378919008,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 2.1383031689747867e-07
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d128_L4",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.97851217515296,
+      "aupr_logit": 0.9785123110009264,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.3584796643151265e-07
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d256_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.9260493629396164,
+      "aupr_logit": 0.9285644990620288,
+      "max_share_positives_prob_is_1": 0.5009277399778158,
+      "aupr_logit_minus_prob": 0.002515136122412387
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d256_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9434287674675392,
+      "aupr_logit": 0.9462739372393252,
+      "max_share_positives_prob_is_1": 0.6975992656277226,
+      "aupr_logit_minus_prob": 0.002845169771785949
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d256_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9446198706616192,
+      "aupr_logit": 0.9489466847039499,
+      "max_share_positives_prob_is_1": 0.6690632928606945,
+      "aupr_logit_minus_prob": 0.004326814042330707
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d256_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9643481547439368,
+      "aupr_logit": 0.9643483853813819,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 2.3063744514217888e-07
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d256_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9778111442506565,
+      "aupr_logit": 0.977811261587959,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.1733730242990958e-07
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d512_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.9257122587170212,
+      "aupr_logit": 0.9331416124161903,
+      "max_share_positives_prob_is_1": 0.7271993982227171,
+      "aupr_logit_minus_prob": 0.007429353699169083
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d512_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9500524847499483,
+      "aupr_logit": 0.9526798805337947,
+      "max_share_positives_prob_is_1": 0.742015188926618,
+      "aupr_logit_minus_prob": 0.002627395783846409
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d512_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9552016130146012,
+      "aupr_logit": 0.9552018622461397,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 2.4923153851830193e-07
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d512_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9645930616241107,
+      "aupr_logit": 0.9645931580031342,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 9.637902342873872e-08
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d512_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9788868615029901,
+      "aupr_logit": 0.9788870138177794,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.5231478933674936e-07
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.9098523587357938,
+      "aupr_logit": 0.9379242810696315,
+      "max_share_positives_prob_is_1": 0.8503181004917064,
+      "aupr_logit_minus_prob": 0.028071922333837707
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9447985435515012,
+      "aupr_logit": 0.950483801398101,
+      "max_share_positives_prob_is_1": 0.7662622236010591,
+      "aupr_logit_minus_prob": 0.005685257846599789
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9560571351856156,
+      "aupr_logit": 0.9560579781332444,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 8.429476288096538e-07
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9638625054318781,
+      "aupr_logit": 0.9638626036297396,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 9.819786150888632e-08
+    },
+    {
+      "series": "SSL fine-tuned",
+      "arch": "d768_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9790224403362198,
+      "aupr_logit": 0.9790226298123176,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.894760978116139e-07
+    },
+    {
+      "series": "from scratch",
+      "arch": "d128_L4",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.8555081401382442,
+      "aupr_logit": 0.855521478734189,
+      "max_share_positives_prob_is_1": 1.0199614964535089e-05,
+      "aupr_logit_minus_prob": 1.3338595944878406e-05
+    },
+    {
+      "series": "from scratch",
+      "arch": "d128_L4",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9246736423111706,
+      "aupr_logit": 0.9246745509290226,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 9.086178520689714e-07
+    },
+    {
+      "series": "from scratch",
+      "arch": "d128_L4",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9355928266414592,
+      "aupr_logit": 0.9355933673644218,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 5.407229626275267e-07
+    },
+    {
+      "series": "from scratch",
+      "arch": "d128_L4",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9580647629479645,
+      "aupr_logit": 0.9580650239919968,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 2.610440322792229e-07
+    },
+    {
+      "series": "from scratch",
+      "arch": "d128_L4",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9764755759681862,
+      "aupr_logit": 0.9764757457618092,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.6979362293945144e-07
+    },
+    {
+      "series": "from scratch",
+      "arch": "d256_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.8898507014370655,
+      "aupr_logit": 0.8899852256875501,
+      "max_share_positives_prob_is_1": 0.0161502403284276,
+      "aupr_logit_minus_prob": 0.00013452425048465777
+    },
+    {
+      "series": "from scratch",
+      "arch": "d256_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9327577419067256,
+      "aupr_logit": 0.9328885802826026,
+      "max_share_positives_prob_is_1": 0.04597901429221047,
+      "aupr_logit_minus_prob": 0.0001308383758770182
+    },
+    {
+      "series": "from scratch",
+      "arch": "d256_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9394466566614446,
+      "aupr_logit": 0.939447687348244,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.0306867994636093e-06
+    },
+    {
+      "series": "from scratch",
+      "arch": "d256_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9590205572952671,
+      "aupr_logit": 0.9590207194452925,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.6215002540675982e-07
+    },
+    {
+      "series": "from scratch",
+      "arch": "d256_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9774476014135208,
+      "aupr_logit": 0.9774477436960063,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.4228248546022115e-07
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.9020118223224965,
+      "aupr_logit": 0.9023176991690424,
+      "max_share_positives_prob_is_1": 0.06382919044806058,
+      "aupr_logit_minus_prob": 0.00030587684654581615
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9356508896148314,
+      "aupr_logit": 0.9370051559742854,
+      "max_share_positives_prob_is_1": 0.28258118256035836,
+      "aupr_logit_minus_prob": 0.001354266359453904
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9326657530639143,
+      "aupr_logit": 0.9413309388919108,
+      "max_share_positives_prob_is_1": 0.7708715995971152,
+      "aupr_logit_minus_prob": 0.008665185827996469
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9106936814634313,
+      "aupr_logit": 0.9504002467203855,
+      "max_share_positives_prob_is_1": 0.9059901488718801,
+      "aupr_logit_minus_prob": 0.03970656525695415
+    },
+    {
+      "series": "from scratch",
+      "arch": "d512_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9773948001281264,
+      "aupr_logit": 0.9773949960389786,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.9591085220760363e-07
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.8965674234299137,
+      "aupr_logit": 0.8968750807354328,
+      "max_share_positives_prob_is_1": 0.08351699723335444,
+      "aupr_logit_minus_prob": 0.0003076573055190712
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9381787777017481,
+      "aupr_logit": 0.9382028872805787,
+      "max_share_positives_prob_is_1": 0.010175815862951174,
+      "aupr_logit_minus_prob": 2.410957883058895e-05
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9377859410984213,
+      "aupr_logit": 0.943037852104002,
+      "max_share_positives_prob_is_1": 0.716726093589967,
+      "aupr_logit_minus_prob": 0.005251911005580756
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9552464338031439,
+      "aupr_logit": 0.9552465566009647,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.22797820800713e-07
+    },
+    {
+      "series": "from scratch",
+      "arch": "d768_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9772945526391563,
+      "aupr_logit": 0.9772947662145561,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 2.135753998100398e-07
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d128_L4",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.7747693363343651,
+      "aupr_logit": 0.7747701255544224,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 7.892200573067498e-07
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d128_L4",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.8518785451003381,
+      "aupr_logit": 0.8518787896311647,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 2.445308265874857e-07
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d128_L4",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.8708632886196764,
+      "aupr_logit": 0.870863387698873,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 9.907919651386266e-08
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d128_L4",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9193554381992511,
+      "aupr_logit": 0.9193554771706813,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 3.897143019404581e-08
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d128_L4",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9408853544379056,
+      "aupr_logit": 0.940885446520309,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 9.20824034800205e-08
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d256_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.9064507616195259,
+      "aupr_logit": 0.9065071525259342,
+      "max_share_positives_prob_is_1": 0.05299379948406947,
+      "aupr_logit_minus_prob": 5.6390906408299024e-05
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d256_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.935693453360849,
+      "aupr_logit": 0.9356964729723124,
+      "max_share_positives_prob_is_1": 0.001343799271577498,
+      "aupr_logit_minus_prob": 3.01961146342844e-06
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d256_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9417948903775354,
+      "aupr_logit": 0.9417957882687694,
+      "max_share_positives_prob_is_1": 3.3998716548450294e-06,
+      "aupr_logit_minus_prob": 8.978912340307232e-07
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d256_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9527877059654485,
+      "aupr_logit": 0.9527881262119525,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 4.20246504040378e-07
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d256_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9673515416193048,
+      "aupr_logit": 0.9673516482641126,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.066448077624571e-07
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d512_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.9179391394036422,
+      "aupr_logit": 0.9201151159338625,
+      "max_share_positives_prob_is_1": 0.46227289919805525,
+      "aupr_logit_minus_prob": 0.0021759765302202805
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d512_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9423836640777026,
+      "aupr_logit": 0.9423896399947124,
+      "max_share_positives_prob_is_1": 0.003800206542203032,
+      "aupr_logit_minus_prob": 5.9759170097928305e-06
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d512_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9470929919063823,
+      "aupr_logit": 0.9470913552898431,
+      "max_share_positives_prob_is_1": 0.0001657437431736952,
+      "aupr_logit_minus_prob": -1.6366165391801246e-06
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d512_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9557420186201583,
+      "aupr_logit": 0.9557414044172362,
+      "max_share_positives_prob_is_1": 7.734708014772443e-05,
+      "aupr_logit_minus_prob": -6.142029220779222e-07
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d512_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9693841226199833,
+      "aupr_logit": 0.9693842429046104,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.2028462714752663e-07
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d768_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.9058745258660187,
+      "aupr_logit": 0.9081403455913115,
+      "max_share_positives_prob_is_1": 0.35746590566206127,
+      "aupr_logit_minus_prob": 0.002265819725292828
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d768_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9416661870033055,
+      "aupr_logit": 0.9416647459663219,
+      "max_share_positives_prob_is_1": 0.010212364483240758,
+      "aupr_logit_minus_prob": -1.4410369836292958e-06
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d768_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.9460100313367626,
+      "aupr_logit": 0.9460113119365728,
+      "max_share_positives_prob_is_1": 0.0004207341172870724,
+      "aupr_logit_minus_prob": 1.2805998101939053e-06
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d768_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9534714460830062,
+      "aupr_logit": 0.9534717048442602,
+      "max_share_positives_prob_is_1": 3.824855611700658e-05,
+      "aupr_logit_minus_prob": 2.5876125409052264e-07
+    },
+    {
+      "series": "frozen SSL",
+      "arch": "d768_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.971058792710375,
+      "aupr_logit": 0.9710588762517518,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 8.354137681632068e-08
+    },
+    {
+      "series": "frozen random",
+      "arch": "d128_L4",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.6197468673843286,
+      "aupr_logit": 0.6197469311332924,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 6.374896377447925e-08
+    },
+    {
+      "series": "frozen random",
+      "arch": "d128_L4",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.7891720067966017,
+      "aupr_logit": 0.7891720501648362,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 4.336823444806015e-08
+    },
+    {
+      "series": "frozen random",
+      "arch": "d128_L4",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.8306878398225036,
+      "aupr_logit": 0.8306879317786601,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 9.19561564671767e-08
+    },
+    {
+      "series": "frozen random",
+      "arch": "d128_L4",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.8810678909138913,
+      "aupr_logit": 0.8810679617006069,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 7.078671560023508e-08
+    },
+    {
+      "series": "frozen random",
+      "arch": "d128_L4",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9322481900332822,
+      "aupr_logit": 0.9322483535174744,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.6348419218381594e-07
+    },
+    {
+      "series": "frozen random",
+      "arch": "d256_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.7484702945627568,
+      "aupr_logit": 0.7484704261756301,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.3161287326646232e-07
+    },
+    {
+      "series": "frozen random",
+      "arch": "d256_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.8615699201655941,
+      "aupr_logit": 0.8615699763280384,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 5.616244436179585e-08
+    },
+    {
+      "series": "frozen random",
+      "arch": "d256_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.8760514514988286,
+      "aupr_logit": 0.8760515587312123,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.0723238375032196e-07
+    },
+    {
+      "series": "frozen random",
+      "arch": "d256_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9311955455049888,
+      "aupr_logit": 0.93119553098467,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": -1.4520318836197532e-08
+    },
+    {
+      "series": "frozen random",
+      "arch": "d256_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9562521030514844,
+      "aupr_logit": 0.9562522083733314,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.0532184691047775e-07
+    },
+    {
+      "series": "frozen random",
+      "arch": "d512_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.8061350115950405,
+      "aupr_logit": 0.8061360605563295,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.0489612889408306e-06
+    },
+    {
+      "series": "frozen random",
+      "arch": "d512_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9006058278494258,
+      "aupr_logit": 0.9006059395077746,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.116583487892342e-07
+    },
+    {
+      "series": "frozen random",
+      "arch": "d512_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.913255234097145,
+      "aupr_logit": 0.9132553005591147,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 6.646196970550022e-08
+    },
+    {
+      "series": "frozen random",
+      "arch": "d512_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9430869906423265,
+      "aupr_logit": 0.9430871892664244,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.9862409794679792e-07
+    },
+    {
+      "series": "frozen random",
+      "arch": "d512_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.962354938561012,
+      "aupr_logit": 0.9623550880350495,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.4947403759180133e-07
+    },
+    {
+      "series": "frozen random",
+      "arch": "d768_L8",
+      "size": 1000,
+      "reps": 5,
+      "aupr_prob": 0.8273881222321915,
+      "aupr_logit": 0.827389776423691,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.6541914995560347e-06
+    },
+    {
+      "series": "frozen random",
+      "arch": "d768_L8",
+      "size": 5000,
+      "reps": 5,
+      "aupr_prob": 0.9146944414861153,
+      "aupr_logit": 0.9146945431688428,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.0168272746025053e-07
+    },
+    {
+      "series": "frozen random",
+      "arch": "d768_L8",
+      "size": 10000,
+      "reps": 3,
+      "aupr_prob": 0.923671103213931,
+      "aupr_logit": 0.9236712716324248,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.6841849381776797e-07
+    },
+    {
+      "series": "frozen random",
+      "arch": "d768_L8",
+      "size": 100000,
+      "reps": 1,
+      "aupr_prob": 0.9483639045708716,
+      "aupr_logit": 0.9483634511321793,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": -4.534386922605549e-07
+    },
+    {
+      "series": "frozen random",
+      "arch": "d768_L8",
+      "size": 8000000,
+      "reps": 1,
+      "aupr_prob": 0.9627902328964025,
+      "aupr_logit": 0.9627903865362301,
+      "max_share_positives_prob_is_1": 0.0,
+      "aupr_logit_minus_prob": 1.536398275270301e-07
+    }
+  ],
+  "lifts": {
+    "frozen SSL minus from scratch": {
+      "pairs": 60,
+      "positive_ranked_by_prob": 35,
+      "positive_ranked_by_logit": 34,
+      "by_cell": [
+        {
+          "arch": "d128_L4",
+          "size": 1000,
+          "lift_prob": -0.08073880380387907,
+          "lift_logit": -0.08075135317976675
+        },
+        {
+          "arch": "d128_L4",
+          "size": 5000,
+          "lift_prob": -0.07279509721083237,
+          "lift_logit": -0.072795761297858
+        },
+        {
+          "arch": "d128_L4",
+          "size": 10000,
+          "lift_prob": -0.06472953802178279,
+          "lift_logit": -0.06472997966554894
+        },
+        {
+          "arch": "d128_L4",
+          "size": 100000,
+          "lift_prob": -0.03870932474871336,
+          "lift_logit": -0.038709546821315444
+        },
+        {
+          "arch": "d128_L4",
+          "size": 8000000,
+          "lift_prob": -0.035590221530280686,
+          "lift_logit": -0.035590299241500145
+        },
+        {
+          "arch": "d256_L8",
+          "size": 1000,
+          "lift_prob": 0.016600060182460453,
+          "lift_logit": 0.016521926838384115
+        },
+        {
+          "arch": "d256_L8",
+          "size": 5000,
+          "lift_prob": 0.002935711454123502,
+          "lift_logit": 0.0028078926897099786
+        },
+        {
+          "arch": "d256_L8",
+          "size": 10000,
+          "lift_prob": 0.0023482337160908675,
+          "lift_logit": 0.0023481009205254346
+        },
+        {
+          "arch": "d256_L8",
+          "size": 100000,
+          "lift_prob": -0.006232851329818656,
+          "lift_logit": -0.0062325932333400225
+        },
+        {
+          "arch": "d256_L8",
+          "size": 8000000,
+          "lift_prob": -0.010096059794216017,
+          "lift_logit": -0.010096095431893715
+        },
+        {
+          "arch": "d512_L8",
+          "size": 1000,
+          "lift_prob": 0.015927317081145632,
+          "lift_logit": 0.01779741676482005
+        },
+        {
+          "arch": "d512_L8",
+          "size": 5000,
+          "lift_prob": 0.006732774462871039,
+          "lift_logit": 0.00538448402042715
+        },
+        {
+          "arch": "d512_L8",
+          "size": 10000,
+          "lift_prob": 0.014427238842467957,
+          "lift_logit": 0.005760416397932344
+        },
+        {
+          "arch": "d512_L8",
+          "size": 100000,
+          "lift_prob": 0.04504833715672696,
+          "lift_logit": 0.005341157696850729
+        },
+        {
+          "arch": "d512_L8",
+          "size": 8000000,
+          "lift_prob": -0.008010677508143105,
+          "lift_logit": -0.008010753134368165
+        },
+        {
+          "arch": "d768_L8",
+          "size": 1000,
+          "lift_prob": 0.009307102436104974,
+          "lift_logit": 0.011265264855878887
+        },
+        {
+          "arch": "d768_L8",
+          "size": 5000,
+          "lift_prob": 0.0034874093015574647,
+          "lift_logit": 0.003461858685743291
+        },
+        {
+          "arch": "d768_L8",
+          "size": 10000,
+          "lift_prob": 0.0082240902383414,
+          "lift_logit": 0.002973459832570765
+        },
+        {
+          "arch": "d768_L8",
+          "size": 100000,
+          "lift_prob": -0.0017749877201377329,
+          "lift_logit": -0.001774851756704443
+        },
+        {
+          "arch": "d768_L8",
+          "size": 8000000,
+          "lift_prob": -0.006235759928781337,
+          "lift_logit": -0.006235889962804331
+        }
+      ]
+    },
+    "SSL fine-tuned minus from scratch": {
+      "pairs": 60,
+      "positive_ranked_by_prob": 56,
+      "positive_ranked_by_logit": 60,
+      "by_cell": [
+        {
+          "arch": "d128_L4",
+          "size": 1000,
+          "lift_prob": 0.052873512654278844,
+          "lift_logit": 0.05288102279633618
+        },
+        {
+          "arch": "d128_L4",
+          "size": 5000,
+          "lift_prob": 0.015762090573447796,
+          "lift_logit": 0.015762586193336592
+        },
+        {
+          "arch": "d128_L4",
+          "size": 10000,
+          "lift_prob": 0.012827220633991296,
+          "lift_logit": 0.012826947027469152
+        },
+        {
+          "arch": "d128_L4",
+          "size": 100000,
+          "lift_prob": 0.007018661113619373,
+          "lift_logit": 0.0070186138999039915
+        },
+        {
+          "arch": "d128_L4",
+          "size": 8000000,
+          "lift_prob": 0.002036599184773724,
+          "lift_logit": 0.002036565239117216
+        },
+        {
+          "arch": "d256_L8",
+          "size": 1000,
+          "lift_prob": 0.03619866150255082,
+          "lift_logit": 0.03857927337447877
+        },
+        {
+          "arch": "d256_L8",
+          "size": 5000,
+          "lift_prob": 0.010671025560813785,
+          "lift_logit": 0.01338535695672256
+        },
+        {
+          "arch": "d256_L8",
+          "size": 10000,
+          "lift_prob": 0.005173214000174786,
+          "lift_logit": 0.009498997355705993
+        },
+        {
+          "arch": "d256_L8",
+          "size": 100000,
+          "lift_prob": 0.005327597448669619,
+          "lift_logit": 0.005327665936089354
+        },
+        {
+          "arch": "d256_L8",
+          "size": 8000000,
+          "lift_prob": 0.0003635428371356886,
+          "lift_logit": 0.00036351789195265827
+        },
+        {
+          "arch": "d512_L8",
+          "size": 1000,
+          "lift_prob": 0.02370043639452446,
+          "lift_logit": 0.03082391324714786
+        },
+        {
+          "arch": "d512_L8",
+          "size": 5000,
+          "lift_prob": 0.014401595135116695,
+          "lift_logit": 0.015674724559509377
+        },
+        {
+          "arch": "d512_L8",
+          "size": 10000,
+          "lift_prob": 0.022535859950686854,
+          "lift_logit": 0.013870923354228867
+        },
+        {
+          "arch": "d512_L8",
+          "size": 100000,
+          "lift_prob": 0.05389938016067941,
+          "lift_logit": 0.014192911282748688
+        },
+        {
+          "arch": "d512_L8",
+          "size": 8000000,
+          "lift_prob": 0.0014920613748636846,
+          "lift_logit": 0.0014920177788008138
+        },
+        {
+          "arch": "d768_L8",
+          "size": 1000,
+          "lift_prob": 0.013284935305880197,
+          "lift_logit": 0.04104920033419892
+        },
+        {
+          "arch": "d768_L8",
+          "size": 5000,
+          "lift_prob": 0.006619765849753101,
+          "lift_logit": 0.012280914117522279
+        },
+        {
+          "arch": "d768_L8",
+          "size": 10000,
+          "lift_prob": 0.018271194087194537,
+          "lift_logit": 0.01302012602924237
+        },
+        {
+          "arch": "d768_L8",
+          "size": 100000,
+          "lift_prob": 0.008616071628734234,
+          "lift_logit": 0.008616047028774942
+        },
+        {
+          "arch": "d768_L8",
+          "size": 8000000,
+          "lift_prob": 0.001727887697063446,
+          "lift_logit": 0.0017278635977614476
+        }
+      ]
+    },
+    "frozen SSL minus frozen random": {
+      "pairs": 60,
+      "positive_ranked_by_prob": 60,
+      "positive_ranked_by_logit": 60,
+      "by_cell": [
+        {
+          "arch": "d128_L4",
+          "size": 1000,
+          "lift_prob": 0.15502246895003655,
+          "lift_logit": 0.1550231944211299
+        },
+        {
+          "arch": "d128_L4",
+          "size": 5000,
+          "lift_prob": 0.06270653830373649,
+          "lift_logit": 0.06270673946632847
+        },
+        {
+          "arch": "d128_L4",
+          "size": 10000,
+          "lift_prob": 0.04017544879717291,
+          "lift_logit": 0.04017545592021288
+        },
+        {
+          "arch": "d128_L4",
+          "size": 100000,
+          "lift_prob": 0.03828754728535988,
+          "lift_logit": 0.038287515470074474
+        },
+        {
+          "arch": "d128_L4",
+          "size": 8000000,
+          "lift_prob": 0.008637164404623365,
+          "lift_logit": 0.008637093002834662
+        },
+        {
+          "arch": "d256_L8",
+          "size": 1000,
+          "lift_prob": 0.1579804670567691,
+          "lift_logit": 0.15803672635030414
+        },
+        {
+          "arch": "d256_L8",
+          "size": 5000,
+          "lift_prob": 0.07412353319525485,
+          "lift_logit": 0.07412649664427402
+        },
+        {
+          "arch": "d256_L8",
+          "size": 10000,
+          "lift_prob": 0.06574343887870682,
+          "lift_logit": 0.06574422953755717
+        },
+        {
+          "arch": "d256_L8",
+          "size": 100000,
+          "lift_prob": 0.021592160460459642,
+          "lift_logit": 0.02159259522728252
+        },
+        {
+          "arch": "d256_L8",
+          "size": 8000000,
+          "lift_prob": 0.011099438567820363,
+          "lift_logit": 0.011099439890781215
+        },
+        {
+          "arch": "d512_L8",
+          "size": 1000,
+          "lift_prob": 0.11180412780860167,
+          "lift_logit": 0.11397905537753313
+        },
+        {
+          "arch": "d512_L8",
+          "size": 5000,
+          "lift_prob": 0.04177783622827678,
+          "lift_logit": 0.04178370048693789
+        },
+        {
+          "arch": "d512_L8",
+          "size": 10000,
+          "lift_prob": 0.03383775780923729,
+          "lift_logit": 0.03383605473072837
+        },
+        {
+          "arch": "d512_L8",
+          "size": 100000,
+          "lift_prob": 0.012655027977831801,
+          "lift_logit": 0.012654215150811776
+        },
+        {
+          "arch": "d512_L8",
+          "size": 8000000,
+          "lift_prob": 0.0070291840589713495,
+          "lift_logit": 0.007029154869560905
+        },
+        {
+          "arch": "d768_L8",
+          "size": 1000,
+          "lift_prob": 0.07848640363382717,
+          "lift_logit": 0.08075056916762051
+        },
+        {
+          "arch": "d768_L8",
+          "size": 5000,
+          "lift_prob": 0.02697174551719017,
+          "lift_logit": 0.026970202797479192
+        },
+        {
+          "arch": "d768_L8",
+          "size": 10000,
+          "lift_prob": 0.02233892812283163,
+          "lift_logit": 0.022340040304148007
+        },
+        {
+          "arch": "d768_L8",
+          "size": 100000,
+          "lift_prob": 0.00510754151213455,
+          "lift_logit": 0.005108253712080901
+        },
+        {
+          "arch": "d768_L8",
+          "size": 8000000,
+          "lift_prob": 0.008268559813972454,
+          "lift_logit": 0.008268489715521743
+        }
+      ]
+    }
+  }
+}
