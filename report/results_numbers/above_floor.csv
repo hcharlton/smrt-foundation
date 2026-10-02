@@ -3,7 +3,7 @@ benchmark,series,floor,n_above,n
 5mC,from scratch,0.623,20,20
 5mC,frozen SSL,0.623,20,20
 5mC,frozen random,0.623,20,20
-m6A,SSL fine-tuned,0.864,18,20
+m6A,SSL fine-tuned,0.864,19,20
 m6A,from scratch,0.864,16,20
 m6A,frozen SSL,0.864,13,20
 m6A,frozen random,0.864,3,20

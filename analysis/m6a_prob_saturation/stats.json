@@ -8,6 +8,7 @@
     ]
   },
   "saturation_logit_float32": 16.635532333438686,
+  "collected_value_is_ranked_by": "logit",
   "dumps": 240,
   "dumps_with_any_row_at_prob_1": 79,
   "dumps_moved_by_more_than_0.001_aupr": 29,

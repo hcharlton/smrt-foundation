@@ -1,7 +1,7 @@
 {
   "generated_by": "scripts/report_manifest.py",
   "git": {
-    "commit": "2d7f812bbfa58da7cd54c056e665d9b0f3f03f80",
+    "commit": "477e90a127d717c56a3c12fda39071f9b709fb17",
     "dirty": true
   },
   "items": {
@@ -57,25 +57,25 @@
       "inputs": {
         "analysis/m6a_ipd_floor/stats.json": "dd640dc0f54a2f35c19b9c70e496762f50233e4e4e45f6674c68e30da27daf6d",
         "analysis/m6a_pilot_vs_floor/stats.json": "8ad5bbf13a1fdea1227caf5308244ee945023c0bf132810f6a746f09094aeec3",
-        "data/02_analysis/pred_metrics.parquet": "43b0d8a4eca35f3f8edb6f2e5a5bbe0049ce7d84d0eb1389d59e501ad99a547f"
+        "data/02_analysis/pred_metrics.parquet": "0ca3d6193a6308ecd51dbfea9f1a290323cee8ce0f53da7a66abb54570568367"
       },
       "outputs": {
         "report/m6a_label_efficiency/fig3_m6a_label_efficiency.png": {
-          "sha256": "c7bd805a14ba81b69eb8a22477fbe8ada960635cb88b10f247b97346c66ece06",
-          "size": 1163928
+          "sha256": "cea40c7f7dee134d0cbd9254059bba43a0fc65cd895aa23ce1f6ab6ffbf2dd3a",
+          "size": 1170411
         },
         "report/m6a_label_efficiency/fig3_m6a_label_efficiency.svg": {
-          "sha256": "80d3e6724f86259dcde296032d8b100e95ac04deac52b4a6e07a9378061e4b6c",
-          "size": 114268
+          "sha256": "336acbf707460e71e9389e5302743d583d738f1448dd9d40ce879ca6f8d7d9c6",
+          "size": 116562
         },
         "report/m6a_label_efficiency/stats.json": {
-          "sha256": "7b853cd08b83d54bcc5e150efea84b8032f820bc22d242af806c4e2f174bf4a4",
-          "size": 43913
+          "sha256": "550599471ae713f4b13f6a896bf15dbf3c89d30a94b393bc49b732ff11a02e98",
+          "size": 43854
         }
       },
       "script": {
         "path": "report/m6a_label_efficiency/plot.py",
-        "sha256": "66f244608435d61d5e35f5f0dea4eb5f24465ec5f94c2cde544c0dd5c49b8a58"
+        "sha256": "b34ee2daafdf0c1c54be5de5503da78a96e9f61a037d2a74841fbb7433a5b9be"
       }
     },
     "results_numbers": {
@@ -84,11 +84,11 @@
         "analysis/m6a_ipd_floor/stats.json": "dd640dc0f54a2f35c19b9c70e496762f50233e4e4e45f6674c68e30da27daf6d",
         "analysis/m6a_pilot_vs_floor/stats.json": "8ad5bbf13a1fdea1227caf5308244ee945023c0bf132810f6a746f09094aeec3",
         "data/02_analysis/ft_metrics.parquet": "f95b9575de301982282024e2ad46e4fa22f8103c8accdde2df1cec96cf8b5a34",
-        "data/02_analysis/pred_metrics.parquet": "43b0d8a4eca35f3f8edb6f2e5a5bbe0049ce7d84d0eb1389d59e501ad99a547f"
+        "data/02_analysis/pred_metrics.parquet": "0ca3d6193a6308ecd51dbfea9f1a290323cee8ce0f53da7a66abb54570568367"
       },
       "outputs": {
         "report/results_numbers/above_floor.csv": {
-          "sha256": "365994899950eda4ee95da628249e92f079de35ad7323aaf2b345047f36374fe",
+          "sha256": "2941639b5ab4f2fb369a2989640dd00a888408de52f7e149786e91d5a40f6993",
           "size": 266
         },
         "report/results_numbers/anchors.csv": {
@@ -96,23 +96,23 @@
           "size": 109
         },
         "report/results_numbers/label_efficiency.csv": {
-          "sha256": "30f1969f43b0b751fa8ded8bf7fe541f9a134bae12b570556a3cef25da4965af",
-          "size": 954
+          "sha256": "60aaade9ca313535993a614d9c74f4af9af22441e76c5cd24ff9fcc264401bf7",
+          "size": 955
         },
         "report/results_numbers/levels.csv": {
-          "sha256": "0bdb755f62ad7887b57c427a86c2428a53a054b23432c541338fb82092284593",
-          "size": 1349
+          "sha256": "e87aeca48ba43e90b175f07fb80f4ee8c7bdb54651c357b26d15cde92c4318eb",
+          "size": 1348
         },
         "report/results_numbers/lifts.csv": {
-          "sha256": "7f3588f2cf9c5427d63b684bf67a2e626c75811aae1000e9fbce84466ee209f0",
-          "size": 2206
+          "sha256": "0977bd5b01442d436a3c9b57b0d0ab83fa368206903bd8a02d7eec0b89ad367c",
+          "size": 2205
         },
         "report/results_numbers/sign_counts.csv": {
-          "sha256": "8e6d6f470eebb7c20f8c2520ca44ea6d24740030b8d1a52435ed0b23863060b5",
-          "size": 1604
+          "sha256": "2eadfa1e73cf612c8f5ddc635b86c1eb0b3e75b5203cd3a47f00ce133f028be8",
+          "size": 1605
         },
         "report/results_numbers/sign_totals.csv": {
-          "sha256": "893b372fcf97da8e365c4acd25d90e536eb84e145e6e127274c9f2c128749a45",
+          "sha256": "1fbeed88f30f1ff770f552095464533fe2d9e9678b5c788c188b4f40b52d789a",
           "size": 308
         },
         "report/results_numbers/width_rise.csv": {
@@ -175,24 +175,44 @@
         "sha256": "7400a5a96f05ac900a2795b2c8892ef629ae5b5e4443469094a22e0696143c52"
       }
     },
+    "s5_strand_views": {
+      "inputs": {
+        "analysis/5mc_strand_view_alignment/stats.json": "abf9488cdc46a696b508adaf05252f1d8fddf99aa8171668edc792ab5762171a",
+        "analysis/m6a_strand_view_alignment/stats.json": "1636a55c0eca41f747d5fdcf649f41324b1671f324c43ad3890729920a760c4e"
+      },
+      "outputs": {
+        "report/supplement/strand_views/s5_strand_views.png": {
+          "sha256": "b2c6038744992bdb30a5530d1d2bfbc5c32b5b702f36db088481b088013c0914",
+          "size": 2114533
+        },
+        "report/supplement/strand_views/s5_strand_views.svg": {
+          "sha256": "087c17aabb669d946184173d852472cfbc4578fb4bd6785997bf89223dd9a754",
+          "size": 981687
+        }
+      },
+      "script": {
+        "path": "report/supplement/strand_views/plot.py",
+        "sha256": "ef63c2fc505d4f44bb5c39425f011006cd525f86e57ff5807a88a502acc41dc8"
+      }
+    },
     "st1_endpoints": {
       "inputs": {
         "data/02_analysis/ft_metrics.parquet": "f95b9575de301982282024e2ad46e4fa22f8103c8accdde2df1cec96cf8b5a34",
-        "data/02_analysis/pred_metrics.parquet": "43b0d8a4eca35f3f8edb6f2e5a5bbe0049ce7d84d0eb1389d59e501ad99a547f"
+        "data/02_analysis/pred_metrics.parquet": "0ca3d6193a6308ecd51dbfea9f1a290323cee8ce0f53da7a66abb54570568367"
       },
       "outputs": {
         "report/endpoints/st1_endpoints.csv": {
-          "sha256": "a3364f10326075cf1d06e162efaba7a31ff0ef2e5f4fe7e20e74460a439f1c8a",
-          "size": 22749
+          "sha256": "c561d94ae8cbc1acef1e8388225b8474eba12c5ac7af9d6db133c3f071fd4a49",
+          "size": 22757
         },
         "report/endpoints/st1_endpoints.md": {
-          "sha256": "20c874c810f7b3607799aa3aa42c8a24c0bb466fe5678306ffc80d18e84e91a6",
-          "size": 10118
+          "sha256": "3b77b37404c030b3c03a325fbbbdae91f9d6ed77152eeb6c9a2d20b8638f6bbb",
+          "size": 10039
         }
       },
       "script": {
         "path": "report/endpoints/make_tables.py",
-        "sha256": "44b61e6c322b8f8cae36a5c09bb1eaff9d106103cd32d2d7504563af2b66787f"
+        "sha256": "6dabdb199accffbfbdc57a5bd9a6c6d03c30da58648aa171614ecb120c1fa312"
       }
     },
     "st2_pretraining_runs": {

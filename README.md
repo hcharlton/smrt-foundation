@@ -49,7 +49,6 @@ Default d=128, L=4, H=4. Receptive field of the standard CNN is about 107 bp; `S
 smrt_foundation/    package: model, dataset, normalization, loss, optim
 scripts/            data pipeline scripts and per-experiment dirs under scripts/experiments/
 configs/            shared configs (data.yaml is the source of truth for token map and CpG pipeline params)
-docs/               status.md, experiment_log.md, methodology.md, negative_results.md
 analysis/           EDA and probe scripts (each in its own subdir with a plot.py / build.py)
 report/             final manuscript plots   
 tests/              pipeline-fidelity and unit tests (see tests/readme.md)

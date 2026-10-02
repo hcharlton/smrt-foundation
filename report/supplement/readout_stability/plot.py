@@ -21,6 +21,7 @@ data/02_analysis/ft_metrics.parquet for (b). Outputs land beside this script.
 """
 
 import json
+import math
 from pathlib import Path
 
 import altair as alt
@@ -70,11 +71,14 @@ print(spread)
 
 # ---------------------------------------------------------------- panels
 series_color = alt.Color("series:N").scale(domain=list(COLORS), range=list(COLORS.values())).title(None)
+# One y range for both trajectory panels (bounds on a 0.05 grid): the second panel hides its tick labels
+# and is read off the first, so the two must share the scale.
+traj_dom = [math.floor(traj["val_auroc"].min() * 20) / 20, math.ceil(traj["val_auroc"].max() * 20) / 20]
 
 
 def trajectory_panel(arch, first):
     d = traj.filter(pl.col("arch") == arch)
-    y = alt.Y("val_auroc:Q").scale(zero=False).title("val2 AUROC" if first else None)
+    y = alt.Y("val_auroc:Q").scale(domain=traj_dom).title("val2 AUROC" if first else None)
     return alt.Chart(d).mark_line(strokeWidth=1.2, opacity=0.8).encode(
         alt.X("step:Q").title("training step"), y if first else y.axis(labels=False, ticks=False), series_color,
         alt.StrokeDash("recipe:N").scale(domain=list(DASH), range=list(DASH.values())).legend(None),
