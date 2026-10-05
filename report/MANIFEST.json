@@ -1,7 +1,7 @@
 {
   "generated_by": "scripts/report_manifest.py",
   "git": {
-    "commit": "477e90a127d717c56a3c12fda39071f9b709fb17",
+    "commit": "503e76d5d2f741dcb8bc3f470c6eca2d93fa7b46",
     "dirty": true
   },
   "items": {
@@ -125,6 +125,26 @@
         "sha256": "03f609fc3f15cbc677a1c931d492b4a25e76fba7850c5a5bc7cf75d5513bab76"
       }
     },
+    "s1_ipd_floors": {
+      "inputs": {
+        "analysis/5mc_ipd_floor_v3/stats.json": "9538e00738de4418dcf6bd7350636599959f5214d8c8d71da4a61f87558d8ac0",
+        "analysis/m6a_ipd_floor/stats.json": "dd640dc0f54a2f35c19b9c70e496762f50233e4e4e45f6674c68e30da27daf6d"
+      },
+      "outputs": {
+        "report/supplement/ipd_floors/s1_ipd_floors.png": {
+          "sha256": "edbefbf61468d471e81773e5485f6fd5603f79af530524c517c2578353adc191",
+          "size": 447635
+        },
+        "report/supplement/ipd_floors/s1_ipd_floors.svg": {
+          "sha256": "55a5e6a4165e6b42a4f476ba34ebee63787806baf3cbe38ac91a9eea19030c96",
+          "size": 35081
+        }
+      },
+      "script": {
+        "path": "report/supplement/ipd_floors/plot.py",
+        "sha256": "aef93df3d41b8491ef5cb9b4d1a68f619aed9fcf003b2e06f73bf31471a234de"
+      }
+    },
     "s3_readout_stability": {
       "inputs": {
         "data/02_analysis/finetune_frozen_full_cpgv3_curves.parquet": "c8923819d8ad2b6e47e0dbf0522d1e3e61dee6f4403317cf053281188949c921",
@@ -133,12 +153,12 @@
       },
       "outputs": {
         "report/supplement/readout_stability/s3_readout_stability.png": {
-          "sha256": "6e3db9a894edc69b25a90fc93abbfbee3559c4d85264fa9d4f770775995b992b",
-          "size": 979212
+          "sha256": "5a62390bee7475fcb5073da7d08687b888b1a28e2ba391bbcd34c3dac6624be2",
+          "size": 932699
         },
         "report/supplement/readout_stability/s3_readout_stability.svg": {
-          "sha256": "f5a88ceaa0142994e4ac59c78ff78850768759bbab0ed597f84544e62280d8c4",
-          "size": 70888
+          "sha256": "69627174224a2fd797bfa35d1110a36f295c771c2d04f1de60370318623d2b99",
+          "size": 70441
         },
         "report/supplement/readout_stability/stats.json": {
           "sha256": "e377ee5688f319899cca14cf281425301df58f016385117076532b5198c40aa9",
@@ -147,7 +167,7 @@
       },
       "script": {
         "path": "report/supplement/readout_stability/plot.py",
-        "sha256": "91795dfeb72867b3d1d7b4034b25faddc031610d4463e11b0bd9f6f3d6d1ce7d"
+        "sha256": "27f1f9e4074408ec2c8d12139e9acb9e52fe717e9df58757412a23356a8bdfa8"
       }
     },
     "s4_pretraining_probe": {
@@ -182,17 +202,17 @@
       },
       "outputs": {
         "report/supplement/strand_views/s5_strand_views.png": {
-          "sha256": "b2c6038744992bdb30a5530d1d2bfbc5c32b5b702f36db088481b088013c0914",
-          "size": 2114533
+          "sha256": "96574de8ae5a9b8294d79db08e746475432b9a449f39b1d6757d8bbdbcebd875",
+          "size": 1511427
         },
         "report/supplement/strand_views/s5_strand_views.svg": {
-          "sha256": "087c17aabb669d946184173d852472cfbc4578fb4bd6785997bf89223dd9a754",
-          "size": 981687
+          "sha256": "2776100ca4601a7f40165e4b7bf2d2e6fdfc27cc177d1a453179d32c82e5aa0d",
+          "size": 696209
         }
       },
       "script": {
         "path": "report/supplement/strand_views/plot.py",
-        "sha256": "ef63c2fc505d4f44bb5c39425f011006cd525f86e57ff5807a88a502acc41dc8"
+        "sha256": "cb8dd82d3d2be0f57312b7ed3c10857fa9a743d98e5560ab7df1ef9e507d59de"
       }
     },
     "st1_endpoints": {

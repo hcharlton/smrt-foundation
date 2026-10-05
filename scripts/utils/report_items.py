@@ -40,6 +40,12 @@ REPORT_ITEMS = {
                     'report/m6a_label_efficiency/fig3_m6a_label_efficiency.png',
                     'report/m6a_label_efficiency/stats.json'],
     },
+    's1_ipd_floors': {  # 5mC anchor: gwf target anchor_5mc_ipd_floor_v3; m6A anchor: the run of analysis/m6a_ipd_floor that fig3 reads
+        'script': 'report/supplement/ipd_floors/plot.py',
+        'inputs': ['analysis/5mc_ipd_floor_v3/stats.json', 'analysis/m6a_ipd_floor/stats.json'],
+        'outputs': ['report/supplement/ipd_floors/s1_ipd_floors.svg',
+                    'report/supplement/ipd_floors/s1_ipd_floors.png'],
+    },
     's3_readout_stability': {  # supplement: report/supplement/<folder>/, same rules as report/
         'script': 'report/supplement/readout_stability/plot.py',
         'inputs': [f'{A}/finetune_frozen_full_cpgv3_curves.parquet', f'{A}/finetune_stable_joint_cpgv3_curves.parquet',
