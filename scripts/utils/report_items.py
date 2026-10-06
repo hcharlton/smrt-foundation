@@ -10,12 +10,19 @@ run directory, a checkpoint, a dump or another renderer's output).
 
 Layer rule (docs/adding_experiments.md, Plots): renderer inputs are collected
 parquets under data/02_analysis/, anchor stats.json files under analysis/,
-experiment configs and memmap schema files. Adding a figure or table = one
-entry here plus its bare script; the registry test tells you what you forgot.
+experiment configs and memmap schema files. Since 2026-10-06 a figure may also
+read memmap shards and a pretraining checkpoint and compute in memory, writing
+only its svg and png (S6 to S8): every shard and the checkpoint is a declared
+input, listed by a comprehension with pinned counts, never a glob. Such an item
+may carry `options` (cores, memory, walltime) for its gwf target. Adding a
+figure or table = one entry here plus its bare script; the registry test tells
+you what you forgot.
 """
 
 A = 'data/02_analysis'
+V = 'data/01_processed/val_sets'
 CONFIG = 'scripts/experiments/{}/config.yaml'
+CKPT_D768 = 'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long/checkpoints/step_3520000.pt'  # the selected ssl_58 d768 checkpoint
 
 REPORT_ITEMS = {
     'fig1c_5mc_ladder': {
@@ -66,6 +73,29 @@ REPORT_ITEMS = {
         'inputs': ['analysis/5mc_strand_view_alignment/stats.json', 'analysis/m6a_strand_view_alignment/stats.json'],
         'outputs': ['report/supplement/strand_views/s5_strand_views.svg',
                     'report/supplement/strand_views/s5_strand_views.png'],
+    },
+    's6_kinetics_distributions': {  # computes in the script: 8 shards of the pretraining store, the checkpoint's normaliser
+        'script': 'report/supplement/kinetics_distributions/plot.py',
+        'inputs': [f'data/01_processed/ssl_sets/yoran_raw.memmap/shard_{i:05d}.npy' for i in range(0, 6400, 800)] + [CKPT_D768],
+        'outputs': ['report/supplement/kinetics_distributions/s6_kinetics_distributions.svg',
+                    'report/supplement/kinetics_distributions/s6_kinetics_distributions.png'],
+        'options': {'cores': 2, 'memory': '16gb', 'walltime': '01:00:00'},
+    },
+    's7_readout_pca': {  # computes in the script: the first train shard per class through the d768 encoder, pretrained and untrained
+        'script': 'report/supplement/readout_pca/plot.py',
+        'inputs': [f'{V}/cpg_{c}_v3.memmap/train/shard_00000.npy' for c in ('pos', 'neg')] + [CKPT_D768],
+        'outputs': ['report/supplement/readout_pca/s7_readout_pca.svg',
+                    'report/supplement/readout_pca/s7_readout_pca.png'],
+        'options': {'cores': 8, 'memory': '16gb', 'walltime': '01:00:00'},
+    },
+    's8_mean_windows': {  # computes in the script: full val3 of both stores, the rows of s1_ipd_floors
+        'script': 'report/supplement/mean_windows/plot.py',
+        'inputs': [f'{V}/cpg_{c}_v3.memmap/val3/shard_{i:05d}.npy' for c, n in (('pos', 3), ('neg', 8)) for i in range(n)]
+                  + [f'{V}/m6a_2_2.memmap/{c}/val3/shard_{i:05d}.npy' for c, n in (('pos', 72), ('neg', 485)) for i in range(n)]
+                  + [f'{V}/m6a_2_2.memmap/pos/val3/schema.json'],
+        'outputs': ['report/supplement/mean_windows/s8_mean_windows.svg',
+                    'report/supplement/mean_windows/s8_mean_windows.png'],
+        'options': {'cores': 2, 'memory': '16gb', 'walltime': '01:00:00'},
     },
     'st1_endpoints': {
         'script': 'report/endpoints/make_tables.py',

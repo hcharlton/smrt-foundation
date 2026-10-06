@@ -1084,6 +1084,7 @@ for _name, _item in REPORT_ITEMS.items():
             inputs=[templates.abs_path(p) for p in _item['inputs']],
             outputs=[templates.abs_path(p) for p in _item['outputs']],
             group='report',
+            options=_item.get('options'),  # only the figures that compute from shards ask for more than REPORT_OPTIONS
         ),
     )
 

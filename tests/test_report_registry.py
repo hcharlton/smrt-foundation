@@ -1,8 +1,9 @@
 """scripts/utils/report_items.py: the report registry is complete and layered.
 Every path literal a renderer reads is a declared input or output, every
 declared input exists and is referenced, every declared output is written by
-its script, no renderer reads a run directory, a checkpoint, a dump or another
-item's output. Plus scripts/report_manifest.py on a synthetic registry."""
+its script, no renderer reads a run directory, a fine-tune checkpoint, a dump
+or another item's output; memmap shards and a pretraining checkpoint only as
+declared inputs. Plus scripts/report_manifest.py on a synthetic registry."""
 from __future__ import annotations
 
 import ast
@@ -21,16 +22,21 @@ from scripts.report_manifest import build_manifest, check_manifest  # noqa: E402
 from scripts.utils.report_items import MANIFEST, REPORT_ITEMS, all_outputs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-PATH_LITERAL = re.compile(r'"([A-Za-z0-9_./-]+\.(?:parquet|json|yaml|csv|svg|png|md))"')
+PATH_LITERAL = re.compile(r'"([A-Za-z0-9_./-]+\.(?:parquet|json|yaml|csv|svg|png|md|npy|pt))"')
 # Raw-artifact reads a renderer must not make: path literals naming run-dir
-# files, and the calls that walk or load them. Applied to code only (module
-# docstring and comments stripped), so prose about the sources is allowed.
+# files, and the calls that walk them. Applied to code only (module docstring
+# and comments stripped), so prose about the sources is allowed. Since
+# 2026-10-06 a figure may load memmap shards and a pretraining checkpoint and
+# compute in memory: np.load and torch are allowed, and PATH_LITERAL makes
+# every shard or checkpoint path written out in a script a declared input.
 RAW_PATH = re.compile(r'"[A-Za-z0-9_./-]*(?:results\.csv|best_ckpt\.pt|preds_[a-z0-9]+\.parquet|probe_history[A-Za-z0-9_]*\.csv|'
-                      r'inter_ssl_eval\.csv|step_\d*\.pt|\.out|events\.out\.tfevents)[A-Za-z0-9_./*-]*"')
-RAW_CALL = re.compile(r'\.glob\(|rglob\(|os\.walk\(|iterdir\(|read_csv\(|np\.load\(|torch\.load\(|^import (?:torch|pysam|zarr)\b|'
-                      r'^from (?:torch|pysam|zarr)\b|pysam\.|zarr\.open', re.M)
+                      r'inter_ssl_eval\.csv|\.out|events\.out\.tfevents)[A-Za-z0-9_./*-]*"')
+RAW_CALL = re.compile(r'\.glob\(|rglob\(|os\.walk\(|iterdir\(|read_csv\(|^import (?:pysam|zarr)\b|'
+                      r'^from (?:pysam|zarr)\b|pysam\.|zarr\.open', re.M)
 ALLOWED_INPUT = re.compile(r'^(data/02_analysis/[A-Za-z0-9_]+\.parquet|analysis/[A-Za-z0-9_]+/stats\.json|'
-                           r'scripts/experiments/[A-Za-z0-9_]+/config\.yaml|data/01_processed/.+/schema\.json)$')
+                           r'scripts/experiments/[A-Za-z0-9_]+/config\.yaml|data/01_processed/.+/schema\.json|'
+                           r'data/01_processed/.+/shard_\d+\.npy|'
+                           r'scripts/experiments/[A-Za-z0-9_]+/[A-Za-z0-9_]+/checkpoints/step_\d+\.pt)$')
 
 
 def _source(item):
@@ -73,7 +79,7 @@ class TestReportRegistry:
         for name, item in REPORT_ITEMS.items():
             src = _source(item)
             for p in item['inputs']:
-                assert ALLOWED_INPUT.match(p), f'{name}: {p} is not a parquet, anchor stats, config or schema file'
+                assert ALLOWED_INPUT.match(p), f'{name}: {p} is not a parquet, anchor stats, config, schema, shard or pretraining checkpoint'
                 assert p in src or Path(p).parent.name in src, f'{name}: declared input {p} is never referenced'
 
     def test_outputs_written_and_unique(self):

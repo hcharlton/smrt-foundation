@@ -1003,9 +1003,10 @@ def report_script(script, inputs, outputs, *, group, options=None):
     """One manuscript figure or table, or an anchor computation the report
     reads: `python <script>`, a bare script that writes beside itself. The
     script is its own first input, so editing it marks only its item stale;
-    the rest are parquets, anchor stats and configs (never a run dir, a
-    checkpoint or another renderer's output). `options` overrides
-    REPORT_OPTIONS for an anchor that scans a store."""
+    the rest are parquets, anchor stats and configs, or the memmap shards and
+    the pretraining checkpoint a figure computes from (never a run dir, a
+    fine-tune checkpoint or another renderer's output). `options` overrides
+    REPORT_OPTIONS for an anchor or a figure that scans a store."""
     spec = f"""
 {venv_prelude()}
 python {script}
