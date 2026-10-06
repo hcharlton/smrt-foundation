@@ -97,6 +97,13 @@ REPORT_ITEMS = {
                     'report/supplement/mean_windows/s8_mean_windows.png'],
         'options': {'cores': 2, 'memory': '16gb', 'walltime': '01:00:00'},
     },
+    's9_selection_cost': {  # the 5mC ladder on val2 at the selected and at the last step; numbers: item selection_cost in the same folder
+        'script': 'report/supplement/selection_cost/plot.py',
+        'inputs': [f'{A}/finetune_frozen_full_cpgv3_curves.parquet', f'{A}/finetune_stable_joint_cpgv3_curves.parquet',
+                   f'{A}/ft_metrics.parquet'],
+        'outputs': ['report/supplement/selection_cost/s9_selection_cost.svg',
+                    'report/supplement/selection_cost/s9_selection_cost.png'],
+    },
     'st1_endpoints': {
         'script': 'report/endpoints/make_tables.py',
         'inputs': [f'{A}/ft_metrics.parquet', f'{A}/pred_metrics.parquet'],
@@ -139,6 +146,14 @@ REPORT_ITEMS = {
         'outputs': [f'report/results_numbers/{f}.csv' for f in
                     ('levels', 'lifts', 'sign_counts', 'sign_totals', 'width_rise', 'label_efficiency',
                      'above_floor', 'anchors')],
+    },
+    'selection_cost': {  # the reported runs scored at the last step of the budget beside the val2-selected step
+        'script': 'report/supplement/selection_cost/make_table.py',
+        'inputs': [f'{A}/{e}_curves.parquet' for e in ('finetune_frozen_full_cpgv3', 'finetune_stable_joint_cpgv3',
+                                                        'm6a_frozen_full', 'm6a_stable_joint')]
+                  + [f'{A}/ft_metrics.parquet', f'{A}/pred_metrics.parquet'],
+        'outputs': [f'report/supplement/selection_cost/{f}.csv' for f in
+                    ('runs', 'cells', 'lifts', 'sign_totals', 'label_efficiency')],
     },
 }
 

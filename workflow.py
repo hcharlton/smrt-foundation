@@ -1064,6 +1064,39 @@ gwf.target_from_template(
     ),
 )
 
+# The probe's label budget (analysis/5mc_probe_label_budget): does a probe on
+# 5,000 or 10,000 windows per class select the pretraining checkpoint that the
+# probe on 250,000 per class selects, on the corrected store? check.py runs once
+# per width on one L40S (gpu-short, 2 h cap) over a grid of that width's ssl_58
+# milestones and writes probe_<arch>.parquet; plot.py reads the four and writes
+# stats.json and the figure. Inputs: the four shards the probe rows come from
+# (the first of train and val1 per class); the milestones are named in check.py.
+_PROBE_BUDGET = 'analysis/5mc_probe_label_budget'
+_PROBE_BUDGET_ARCHS = ('d128_L4', 'd256_L8', 'd512_L8', 'd768_L8')
+for _arch in _PROBE_BUDGET_ARCHS:
+    gwf.target_from_template(
+        name=f'analysis_5mc_probe_label_budget_{_arch}',
+        template=templates.report_script(
+            script=templates.abs_path(f'{_PROBE_BUDGET}/check.py'),
+            arg=_arch,
+            inputs=[templates.abs_path(f'data/01_processed/val_sets/cpg_{c}_v3.memmap/{s}/shard_00000.npy')
+                    for c in ('pos', 'neg') for s in ('train', 'val1')],
+            outputs=[templates.abs_path(f'{_PROBE_BUDGET}/probe_{_arch}.parquet')],
+            group='analysis',
+            options=templates.gpu_options({'cores': 4, 'memory': '32gb', 'walltime': '02:00:00', 'partition': 'gpu-short'}),
+        ),
+    )
+gwf.target_from_template(
+    name='analysis_5mc_probe_label_budget_plot',
+    template=templates.report_script(
+        script=templates.abs_path(f'{_PROBE_BUDGET}/plot.py'),
+        inputs=[templates.abs_path(f'{_PROBE_BUDGET}/probe_{a}.parquet') for a in _PROBE_BUDGET_ARCHS],
+        outputs=[templates.abs_path(f'{_PROBE_BUDGET}/{f}')
+                 for f in ('stats.json', '5mc_probe_label_budget.png', '5mc_probe_label_budget.svg')],
+        group='analysis',
+    ),
+)
+
 # The analysis interface's own terminal target: every collector's parquet is
 # an input, INDEX.md beside them is the output. `gwf run report collect_all`
 # is the standing pair: the manuscript, and everything by-hand analysis reads.

@@ -999,17 +999,19 @@ python -m scripts.dataset_inventory \\
                            options=dict(REPORT_OPTIONS), spec=spec, group=group)
 
 
-def report_script(script, inputs, outputs, *, group, options=None):
+def report_script(script, inputs, outputs, *, group, options=None, arg=''):
     """One manuscript figure or table, or an anchor computation the report
     reads: `python <script>`, a bare script that writes beside itself. The
     script is its own first input, so editing it marks only its item stale;
     the rest are parquets, anchor stats and configs, or the memmap shards and
     the pretraining checkpoint a figure computes from (never a run dir, a
     fine-tune checkpoint or another renderer's output). `options` overrides
-    REPORT_OPTIONS for an anchor or a figure that scans a store."""
+    REPORT_OPTIONS for an anchor or a figure that scans a store. `arg` is one
+    positional argument for an analysis script that runs once per width; the
+    spec of a target without it is unchanged."""
     spec = f"""
 {venv_prelude()}
-python {script}
+python {script}{' ' + arg if arg else ''}
 """
     return AnonymousTarget(inputs=[script] + list(inputs), outputs=list(outputs),
                            options=dict(REPORT_OPTIONS if options is None else options), spec=spec, group=group)
