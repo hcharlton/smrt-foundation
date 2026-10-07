@@ -104,6 +104,13 @@ REPORT_ITEMS = {
         'outputs': ['report/supplement/selection_cost/s9_selection_cost.svg',
                     'report/supplement/selection_cost/s9_selection_cost.png'],
     },
+    's10_loss_vs_probe': {  # the pretraining checkpoint by training loss against by probe, per milestone, ssl_58 and ssl_64
+        'script': 'report/supplement/loss_vs_probe/plot.py',
+        'inputs': [f'{A}/ssl_loss_milestones.parquet', f'{A}/ssl64_probe_curves.parquet',
+                   f'{A}/ssl_probe_curves.parquet', f'{A}/ssl_runs.parquet'],
+        'outputs': ['report/supplement/loss_vs_probe/s10_loss_vs_probe.svg',
+                    'report/supplement/loss_vs_probe/s10_loss_vs_probe.png'],
+    },
     'st1_endpoints': {
         'script': 'report/endpoints/make_tables.py',
         'inputs': [f'{A}/ft_metrics.parquet', f'{A}/pred_metrics.parquet'],
