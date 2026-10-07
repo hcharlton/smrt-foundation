@@ -44,7 +44,8 @@ probe_neg_val: 'data/01_processed/val_sets/cpg_neg_v3.memmap/val1'
 ssl_pair_val_train: ''   # the pair-val sets were built from the old store: off (never entered selection)
 ssl_pair_val_val:   ''
 
-resume_from: ''   # fallback if the cap is going to be missed: '<exp_dir>/checkpoints/latest' (the scheduler is replayed)
+resume_from: 'scripts/experiments/ssl_64_autoencoder_indexed/size_d256_L8/checkpoints/latest'  # set 2026-10-07: the first
+  # attempt died at step 1,688,000 of 4,390,000 (NCCL collective timeout, 10-06 21:49); latest = step 1,680,000
 
 smrt2vec:
   d_model: 256
