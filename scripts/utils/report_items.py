@@ -111,6 +111,12 @@ REPORT_ITEMS = {
         'outputs': ['report/supplement/loss_vs_probe/s10_loss_vs_probe.svg',
                     'report/supplement/loss_vs_probe/s10_loss_vs_probe.png'],
     },
+    's11_checkpoint_rule': {  # the selected pretraining checkpoint against the last and the lowest-loss milestone, ssl_58 only
+        'script': 'report/supplement/checkpoint_rule/plot.py',
+        'inputs': [f'{A}/ssl_loss_milestones.parquet', f'{A}/ssl_probe_curves.parquet', f'{A}/ssl_runs.parquet'],
+        'outputs': ['report/supplement/checkpoint_rule/s11_checkpoint_rule.svg',
+                    'report/supplement/checkpoint_rule/s11_checkpoint_rule.png'],
+    },
     'st1_endpoints': {
         'script': 'report/endpoints/make_tables.py',
         'inputs': [f'{A}/ft_metrics.parquet', f'{A}/pred_metrics.parquet'],
