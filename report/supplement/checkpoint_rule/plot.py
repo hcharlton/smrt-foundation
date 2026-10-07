@@ -3,7 +3,7 @@
 Every downstream run uses the pretraining checkpoint that a linear probe selected: trained on 250k
 labelled CpG windows per class, scored at every 10,000-step milestone, first argmax of probe top-1
 (the auto_best rule). This figure asks what a rule without labels would have cost. One panel per width
-of the ssl_58 grid: the val1 probe AUROC at every milestone (colour, left axis; the curve of Fig S4a)
+of the ssl_58 grid, two by two: the val1 probe AUROC at every milestone (colour, left axis; the curve of Fig S4a)
 and the training loss at the milestone (grey, right axis; the mean of the per-step masked
 reconstruction loss over the 10,000 steps ending there), both against the pretraining step on a log
 axis; the legend names the encoders and the loss line. Three open marks on the probe curve, named in
@@ -49,7 +49,7 @@ RUNS = ROOT / "data/02_analysis/ssl_runs.parquet"
 ARCHS = {"d128_L4": "#b7d3f6", "d256_L8": "#6da7ec", "d512_L8": "#2a78d6", "d768_L8": "#104281"}  # d1024 excluded
 LOSS_COLOR, INK = "#8a8984", "#33302e"
 PROBE_DOMAIN, LOSS_DOMAIN, STEP_DOMAIN = [0.64, 0.80], [0.70, 0.81], [1e4, 6e6]
-W, H = 200, 190
+W, H = 230, 190
 
 # ---------------------------------------------------------------- data
 loss = (pl.read_parquet(LOSS).filter((pl.col("family") == "ssl_58") & pl.col("arch").is_in(list(ARCHS)))
@@ -90,13 +90,13 @@ for arch, s in stats.items():
 MARKS = {"selected checkpoint": "diamond", "last milestone": "circle", "lowest loss": "triangle-up"}
 series = alt.Scale(domain=[*ARCHS, "training loss"], range=[*ARCHS.values(), LOSS_COLOR])  # one legend: the probe per encoder, the loss
 title = lambda text, sub: alt.TitleParams(text, subtitle=sub, fontWeight="normal", fontSize=11, subtitleFontSize=10, subtitleColor="#52514e")
-x = alt.X("step:Q").scale(type="log", domain=STEP_DOMAIN).axis(values=[1e4, 1e5, 1e6], format="~s").title("pretraining step")
 panels = []
-for i, arch in enumerate(ARCHS):
+for i, arch in enumerate(ARCHS):  # a 2 x 2 grid: d128, d256 / d512, d768
     g, s = frames[arch], stats[arch]
-    first, last = i == 0, i == len(ARCHS) - 1
-    y_probe = alt.Y("probe_auroc:Q", axis=alt.Axis(labels=first, ticks=first)).scale(domain=PROBE_DOMAIN).title("val1 probe AUROC" if first else None)
-    y_loss = alt.Y("loss_mean:Q", axis=alt.Axis(orient="right", grid=False) if last else None).scale(domain=LOSS_DOMAIN).title("training loss at the milestone" if last else None)
+    col, row = i % 2, i // 2
+    x = alt.X("step:Q").scale(type="log", domain=STEP_DOMAIN).axis(values=[1e4, 1e5, 1e6], format="~s").title("pretraining step" if row == 1 else None)
+    y_probe = alt.Y("probe_auroc:Q", axis=alt.Axis(labels=col == 0, ticks=col == 0)).scale(domain=PROBE_DOMAIN).title("val1 probe AUROC" if col == 0 else None)
+    y_loss = alt.Y("loss_mean:Q", axis=alt.Axis(orient="right", grid=False) if col == 1 else None).scale(domain=LOSS_DOMAIN).title("training loss at the milestone" if col == 1 else None)
     marked = pl.concat([g.filter(pl.col(flag)).with_columns(pl.lit(name).alias("mark"))
                         for flag, name in (("is_selected", "selected checkpoint"), ("is_last", "last milestone"), ("is_lowest_loss", "lowest loss"))])
     probe_layer = alt.layer(  # one y scale for the probe line and the marks
@@ -109,7 +109,7 @@ for i, arch in enumerate(ARCHS):
     panels.append(alt.layer(loss_layer, probe_layer).resolve_scale(y="independent").properties(width=W, height=H, title=title(arch, sub)))
 
 chart = (
-    alt.hconcat(*panels, spacing=14)
+    alt.vconcat(alt.hconcat(*panels[:2], spacing=14), alt.hconcat(*panels[2:], spacing=14), spacing=16)
     .configure_axis(labelFontSize=10, titleFontSize=11, gridColor="#ececec", domainColor="#52514e")
     .configure_legend(labelFontSize=10, symbolStrokeWidth=1.5, symbolSize=90)
     .configure_view(strokeWidth=0)
