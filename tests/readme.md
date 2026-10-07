@@ -522,6 +522,19 @@ Last run: 2026-09-29, 4 passed / 4 xfailed in 1 s (`.venv`, cn-1042). As stored:
 | `test_assertions` | Segments sharing a step, a probe csv missing a milestone, a log/event host mismatch and an event-count mismatch all raise |
 | `test_no_runs_exits` | No `--run` exits |
 
+### `test_ssl_curves_collect.py`
+
+`scripts/ssl_curves_collect.py`: the pretraining loss of the ssl_58 and ssl_64 runs per 1,000-step bucket and per 10,000-step milestone, and the in-training probe of ssl_64, from the TensorBoard event files into `ssl_loss_curves`, `ssl_loss_milestones` and `ssl64_probe_curves` parquets (the loss-against-probe supplement figure, 2026-10-07). Fixtures are event files written by torch's `SummaryWriter` (the writer behind accelerate's tracker) into `tmp_path` and renamed to controlled start epochs, with a `learning_rate` scalar per step that the reader must skip. 6 tests, no cluster data, about two minutes (writing 100k records).
+
+| Test | Verifies |
+|------|----------|
+| `test_reader_matches_the_writer` | The plain TFRecord reader returns every `train_loss` of a file the real writer produced, in step order, with the probe scalars |
+| `test_resumed_attempt_keeps_the_later_value` | Two attempts in epoch order: the steps the resumed attempt re-logs keep its values, the duplicate count is reported |
+| `test_keep_last_and_bucket_means` | `keep_last` on an unsorted step list with repeats; bucket ends, means and counts with a partial last bucket |
+| `test_collect_tables` | Curves per bucket, milestones only for complete 10,000-step windows, the probe table of the named family only and its columns; no run of the probe family is an error |
+| `test_probe_cadence_is_asserted` | A probe off the 10,000-step cadence is an assertion |
+| `test_truncated_tail_and_corrupted_record` | Bytes of an incomplete record at the end of a file are skipped and reported; a flipped byte inside a record fails its checksum |
+
 ### `test_dataset_inventory.py`
 
 `scripts/dataset_inventory.py`: BAM header, memmap schema and shard-header, zarr and partition facts in long format (dataset, item, JSON value, dtype, source). Fixtures: header-only BAMs written with pysam (one without LB / SM), memmap dirs in all three layouts (shards at the root, `<split>/`, `<class>/<split>/`) with small `shard_*.npy` files, a zarr v3 group, a partition.csv. 6 tests, no cluster data.

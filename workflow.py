@@ -857,7 +857,7 @@ for _cfg in SSL_EXPERIMENTS:
 
 
 ############################# REPORT ##########################################
-# The manuscript layer (docs/adding_experiments.md, Report). Two collectors
+# The manuscript layer (docs/adding_experiments.md, Report). Three collectors
 # feed the parquets that report/ reads alongside ft_collect, pred_collect and
 # collect_<exp>; REPORT_ITEMS (scripts/utils/report_items.py) is one target per
 # figure or table; `report` writes MANIFEST.json over every renderer output.
@@ -874,6 +874,17 @@ SSL_REPORT_RUNS = [  # (arch, run dir); a repeated arch lists its segments in tr
     ('d1024_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d1024_L8_long'),
 ]
 SSL_LOGS = 'archive/training_logs/ssl'
+SSL_CURVE_RUNS = [  # (family, arch, run dir): the report's encoders and the same recipe on the corrected corpus
+    ('ssl_58', 'd128_L4', 'scripts/experiments/ssl_58_autoencoder_grid/size_d128_L4_long'),
+    ('ssl_58', 'd256_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d256_L8_long'),
+    ('ssl_58', 'd512_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d512_L8_long'),
+    ('ssl_58', 'd768_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'),
+    ('ssl_64', 'd128_L4', 'scripts/experiments/ssl_64_autoencoder_indexed/size_d128_L4'),
+    ('ssl_64', 'd256_L8', 'scripts/experiments/ssl_64_autoencoder_indexed/size_d256_L8'),
+    ('ssl_64', 'd512_L8', 'scripts/experiments/ssl_64_autoencoder_indexed/size_d512_L8'),
+    ('ssl_64', 'd768_L8', 'scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8'),
+]
+SSL_CURVE_LOGS = {'ssl_58': SSL_LOGS, 'ssl_64': 'training_logs/ssl'}  # TensorBoard root per family
 DATASET_INVENTORY = {  # NAME = <dataset>[.<class>], as scripts/dataset_inventory.py items are keyed
     'bams': [('pretraining', 'data/00_raw/unlabeled/yoran_kinetics_diploid.bam'),
              ('5mC.pos', 'data/00_raw/labeled/methylated_hifi_reads.bam'),
@@ -931,6 +942,35 @@ gwf.target_from_template(
 )
 COLLECTED_PARQUETS.extend(('ssl_collect', templates.abs_path(f'data/02_analysis/{n}.parquet'))
                           for n in ('ssl_runs', 'ssl_probe_curves', 'ssl_attempts'))
+
+
+def _ssl_curve_inputs():
+    """The files ssl_curves_collect reads, per run: config.yaml (its experiment_name
+    names the event directory) and every event file there, one per slurm attempt."""
+    files = []
+    for family, _, d in SSL_CURVE_RUNS:
+        d = templates.abs_path(d)
+        with open(os.path.join(d, 'config.yaml')) as fh:
+            exp_name = yaml.safe_load(fh)['experiment_name']
+        files.append(os.path.join(d, 'config.yaml'))
+        files += sorted(glob.glob(os.path.join(templates.abs_path(SSL_CURVE_LOGS[family]), exp_name, 'events.out.tfevents.*')))
+    return files
+
+
+gwf.target_from_template(
+    name='ssl_curves_collect',
+    template=templates.ssl_curves_collect(
+        runs=[(f, a, templates.abs_path(d)) for f, a, d in SSL_CURVE_RUNS],
+        logs={f: templates.abs_path(r) for f, r in SSL_CURVE_LOGS.items()},
+        probe_family='ssl_64',
+        inputs=_ssl_curve_inputs(),
+        outputs=[templates.abs_path(f'data/02_analysis/{n}.parquet')
+                 for n in ('ssl_loss_curves', 'ssl_loss_milestones', 'ssl64_probe_curves')],
+        group='analysis',
+    ),
+)
+COLLECTED_PARQUETS.extend(('ssl_curves_collect', templates.abs_path(f'data/02_analysis/{n}.parquet'))
+                          for n in ('ssl_loss_curves', 'ssl_loss_milestones', 'ssl64_probe_curves'))
 
 gwf.target_from_template(
     name='dataset_inventory',

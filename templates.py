@@ -979,6 +979,32 @@ python -m scripts.ssl_collect \\
                            options=dict(REPORT_OPTIONS), spec=spec, group=group)
 
 
+def ssl_curves_collect(runs, logs, probe_family, inputs, outputs, *, group):
+    """scripts/ssl_curves_collect.py over the pretraining runs of the report (ssl_58)
+    and of the same recipe on the corrected corpus (ssl_64): the training loss per
+    1,000-step bucket and per 10,000-step milestone of every run, and the in-training
+    probe of `probe_family`. `runs` is [(family, arch, run_dir)], `logs` is
+    {family: TensorBoard root}; `inputs` are each run's config.yaml and event files,
+    declared as files (a directory's mtime ignores changes inside it; a resumed
+    attempt adds an event file, seen on the next gwf invocation); `outputs` =
+    (loss curves, loss milestones, probe curves) parquets. The reader does about
+    30 s per GB, 10 GB in all, so REPORT_OPTIONS with the walltime raised to an hour."""
+    run_flags = ' \\\n    '.join(f'--run {family}={arch}={d}' for family, arch, d in runs)
+    log_flags = ' '.join(f'--logs {family}={root}' for family, root in logs.items())
+    spec = f"""
+{venv_prelude()}
+python -m scripts.ssl_curves_collect \\
+    {run_flags} \\
+    {log_flags} \\
+    --probe-family {probe_family} \\
+    --out-curves {outputs[0]} \\
+    --out-milestones {outputs[1]} \\
+    --out-probe {outputs[2]}
+"""
+    return AnonymousTarget(inputs=list(inputs), outputs=list(outputs),
+                           options={**REPORT_OPTIONS, 'walltime': '01:00:00'}, spec=spec, group=group)
+
+
 def dataset_inventory(bams, memmaps, uniform, zarrs, partitions, inputs, out_parquet, *, group):
     """scripts/dataset_inventory.py: BAM headers, memmap schema and shard
     headers, zarr shapes and the m6A partition into one long-format parquet.
