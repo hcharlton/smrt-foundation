@@ -6,8 +6,9 @@ labelled CpG windows per class, scored at every 10,000-step milestone, first arg
 of the ssl_58 grid: the val1 probe AUROC at every milestone (colour, left axis; the curve of Fig S4a)
 and the training loss at the milestone (grey, right axis; the mean of the per-step masked
 reconstruction loss over the 10,000 steps ending there), both against the pretraining step on a log
-axis. Diamond: the selected checkpoint. Open circle: the last milestone, the "train to the end" rule.
-Open triangle: the milestone with the lowest training loss, the "select by loss" rule. The panel
+axis; the legend names the encoders and the loss line. Three open marks on the probe curve, named in
+the shape legend: diamond, the selected checkpoint; circle, the last milestone, the "train to the end"
+rule; triangle, the milestone with the lowest training loss, the "select by loss" rule. The panel
 subtitle gives each rule's probe AUROC minus the selected checkpoint's.
 
 What to read off: the loss completes its descent early in the budget and is flat afterwards while the
@@ -67,7 +68,7 @@ for arch in ARCHS:
     assert steps[i_sel] == auto_best[arch], f"{arch}: argmax {steps[i_sel]} is not the recorded auto_best_step {auto_best[arch]}"
     idx = np.arange(len(g))
     frames[arch] = g.with_columns(pl.Series("is_selected", idx == i_sel), pl.Series("is_last", idx == i_last),
-                                  pl.Series("is_lowest_loss", idx == i_low))
+                                  pl.Series("is_lowest_loss", idx == i_low), pl.lit(arch).alias("series"))
     descent = (lo[0] - lo) / (lo[0] - lo[i_low])  # share of the loss descent from the first milestone to the floor
     stats[arch] = {"n": len(g), "selected_step": int(steps[i_sel]), "selected_auroc": float(au[i_sel]), "selected_top1": float(t1[i_sel]),
                    "last_step": int(steps[i_last]), "last_auroc": float(au[i_last]), "last_top1": float(t1[i_last]),
@@ -86,31 +87,31 @@ for arch, s in stats.items():
           f"loss range over the last tenth of the milestones {s['late_range']:.4f}")
 
 # ---------------------------------------------------------------- panels
+MARKS = {"selected checkpoint": "diamond", "last milestone": "circle", "lowest loss": "triangle-up"}
+series = alt.Scale(domain=[*ARCHS, "training loss"], range=[*ARCHS.values(), LOSS_COLOR])  # one legend: the probe per encoder, the loss
 title = lambda text, sub: alt.TitleParams(text, subtitle=sub, fontWeight="normal", fontSize=11, subtitleFontSize=10, subtitleColor="#52514e")
 x = alt.X("step:Q").scale(type="log", domain=STEP_DOMAIN).axis(values=[1e4, 1e5, 1e6], format="~s").title("pretraining step")
 panels = []
-for i, (arch, color) in enumerate(ARCHS.items()):
+for i, arch in enumerate(ARCHS):
     g, s = frames[arch], stats[arch]
     first, last = i == 0, i == len(ARCHS) - 1
     y_probe = alt.Y("probe_auroc:Q", axis=alt.Axis(labels=first, ticks=first)).scale(domain=PROBE_DOMAIN).title("val1 probe AUROC" if first else None)
     y_loss = alt.Y("loss_mean:Q", axis=alt.Axis(orient="right", grid=False) if last else None).scale(domain=LOSS_DOMAIN).title("training loss at the milestone" if last else None)
-    base = alt.Chart(g)
-    probe_layer = alt.layer(  # one y scale for the probe line and the three marks
-        base.mark_line(strokeWidth=1.6, color=color).encode(x, y_probe),
-        base.transform_filter(alt.datum.is_selected == True).mark_point(shape="diamond", filled=True, size=120, color=color, stroke=INK, strokeWidth=1).encode(x, y_probe),  # noqa: E712
-        base.transform_filter(alt.datum.is_last == True).mark_point(filled=False, size=120, color=INK, strokeWidth=1.5).encode(x, y_probe),  # noqa: E712
-        base.transform_filter(alt.datum.is_lowest_loss == True).mark_point(shape="triangle-up", filled=False, size=120, color=INK, strokeWidth=1.5).encode(x, y_probe))  # noqa: E712
-    loss_layer = base.mark_line(strokeWidth=1.2, color=LOSS_COLOR).encode(x, y_loss)
+    marked = pl.concat([g.filter(pl.col(flag)).with_columns(pl.lit(name).alias("mark"))
+                        for flag, name in (("is_selected", "selected checkpoint"), ("is_last", "last milestone"), ("is_lowest_loss", "lowest loss"))])
+    probe_layer = alt.layer(  # one y scale for the probe line and the marks
+        alt.Chart(g).mark_line(strokeWidth=1.6).encode(x, y_probe, alt.Color("series:N").scale(series).legend(title=None)),
+        alt.Chart(marked).mark_point(filled=False, size=120, color=INK, strokeWidth=1.5).encode(
+            x, y_probe, alt.Shape("mark:N").scale(domain=list(MARKS), range=list(MARKS.values())).legend(title=None)))
+    loss_layer = alt.Chart(g.with_columns(pl.lit("training loss").alias("series"))).mark_line(strokeWidth=1.2).encode(
+        x, y_loss, alt.Color("series:N").scale(series).legend(title=None))
     sub = f"vs selected: last {s['last_auroc'] - s['selected_auroc']:+.3f}, lowest loss {s['low_auroc'] - s['selected_auroc']:+.3f} AUROC"
     panels.append(alt.layer(loss_layer, probe_layer).resolve_scale(y="independent").properties(width=W, height=H, title=title(arch, sub)))
 
 chart = (
     alt.hconcat(*panels, spacing=14)
-    .properties(title=alt.TitleParams(
-        "val1 probe AUROC (colour, left axis) and training loss at the milestone (grey, right axis) along ssl_58 pretraining; "
-        "diamond = selected checkpoint (probe top-1 argmax), open circle = last milestone, triangle = lowest loss",
-        anchor="start", fontWeight="normal", fontSize=11, color=INK))
     .configure_axis(labelFontSize=10, titleFontSize=11, gridColor="#ececec", domainColor="#52514e")
+    .configure_legend(labelFontSize=10, symbolStrokeWidth=1.5, symbolSize=90)
     .configure_view(strokeWidth=0)
 )
 chart.save(str(OUT / "s11_checkpoint_rule.svg"))
