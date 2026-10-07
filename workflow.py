@@ -1137,6 +1137,46 @@ gwf.target_from_template(
     ),
 )
 
+# Budgeted checkpoint selection, pilot (analysis/5mc_budgeted_selection_pilot): at d768 and
+# 1,000 labels, what does a val2 chunk the size of the train chunk select, and what does it
+# cost on val3? run.py trains one (series, replicate) on one L40S along the main arm's own
+# trajectory (same config, chunk, seed, batch stream), evaluates every eval point on the
+# million val2 rows and on the 1,000-row mirror chunk, and scores the checkpoint of each
+# rule on val3 in-script; plot.py reads the 15 json files and writes stats.json and the
+# figure. Nothing reaches a collector. Plan: ~/.claude/plans/ameliorate-pretraining-budget.md.
+_PILOT = 'analysis/5mc_budgeted_selection_pilot'
+_PILOT_SERIES = ('stable_random', 'stable_ssl', 'frozen_ssl')
+_PILOT_REPS = range(5)
+_PILOT_CKPT = 'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long/checkpoints/step_3520000.pt'
+_PILOT_SHARDS = [f'data/01_processed/val_sets/cpg_{c}_v3.memmap/{s}/shard_00000.npy'
+                 for c in ('pos', 'neg') for s in ('train', 'val2', 'val3')]
+for _series in _PILOT_SERIES:
+    for _rep in _PILOT_REPS:
+        gwf.target_from_template(
+            name=f'analysis_5mc_budgeted_selection_pilot_{_series}_r{_rep}',
+            template=templates.report_script(
+                script=templates.abs_path(f'{_PILOT}/run.py'),
+                arg=f'{_series}_r{_rep}',
+                inputs=[templates.abs_path(p) for p in _PILOT_SHARDS + ([_PILOT_CKPT] if 'ssl' in _series else [])],
+                outputs=[templates.abs_path(f'{_PILOT}/runs/{_series}_r{_rep}.json')],
+                group='analysis',
+                options=templates.gpu_options({'cores': 4, 'memory': '32gb', 'walltime': '01:00:00', 'partition': 'gpu-short'}),
+            ),
+        )
+gwf.target_from_template(
+    name='analysis_5mc_budgeted_selection_pilot_plot',
+    template=templates.report_script(
+        script=templates.abs_path(f'{_PILOT}/plot.py'),
+        inputs=[templates.abs_path(f'{_PILOT}/runs/{s}_r{r}.json') for s in _PILOT_SERIES for r in _PILOT_REPS]
+               + [templates.abs_path(p) for p in ('data/02_analysis/ft_metrics.parquet',
+                                                  'data/02_analysis/finetune_stable_joint_cpgv3_curves.parquet',
+                                                  'data/02_analysis/finetune_frozen_full_cpgv3_curves.parquet')],
+        outputs=[templates.abs_path(f'{_PILOT}/{f}')
+                 for f in ('stats.json', '5mc_budgeted_selection_pilot.png', '5mc_budgeted_selection_pilot.svg')],
+        group='analysis',
+    ),
+)
+
 # The analysis interface's own terminal target: every collector's parquet is
 # an input, INDEX.md beside them is the output. `gwf run report collect_all`
 # is the standing pair: the manuscript, and everything by-hand analysis reads.
