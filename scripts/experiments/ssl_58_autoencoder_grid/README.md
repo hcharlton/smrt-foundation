@@ -132,5 +132,5 @@ ssl_57 1m.
 
 Submit a size with:
 ```
-bash run.sh scripts/experiments/ssl_58_autoencoder_grid/size_<d>_L<L>
+bash archive/scripts/run.sh scripts/experiments/ssl_58_autoencoder_grid/size_<d>_L<L>   # Gefion-era launcher; on GenomeDK the runs are gwf targets (workflow.py SSL_EXPERIMENTS)
 ```

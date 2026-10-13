@@ -125,3 +125,17 @@ ctx512 short runs feed supplement item S12 through those logs (report/supplement
 | size_d768_L8_h200 | 2026-05-08 | 1 (0.3 GB) | single-node 4xH200 rerun, GenomeDK bring-up (job 37890295) |
 | size_d768_L8_h200_2node | 2026-05-08 | 0 (submit.sh only) | two-node H200 infrastructure test for the sysadmins; the only multi-node sbatch example (templates.py docstring) |
 | size_d768_L8_h200_gefion | 2026-05-08 | 3 (1.1 GB) | Gefion reproduction of the h200 workload to isolate the apply_input_mask IndexError |
+
+## Top-level strays, module H of the 2026-10 cleanup (moved 2026-10-13)
+
+| Path | Archived from | Why / replaced by |
+|------|---------------|-------------------|
+| scripts/run.sh, scripts/test.sh, scripts/plot.sh | repo root | the Gefion and early-GenomeDK sbatch launchers for experiments, tests and the eda plots; replaced by gwf targets (workflow.py), `.venv` pytest and the analysis / report targets. run.sh still launches an archived experiment (`bash archive/scripts/run.sh archive/experiments/<dir>`) and calls scripts/stage_ssl_to_tmpdir.sh, which stays live for templates.py |
+| notebooks/ (13 notebooks, November 2025 to August 2026) | notebooks/ | prototyping: smrt2vec v0.5 to v0.9, bam_to_zarr, da1 exploration, labelled dataset testing, memmap integrity, transformers, 6ma; everything they prototyped lives in scripts/ and smrt_foundation/ |
+| scratch/gwf_gate/ (9 files, 39 MB) | scratch/ | target-state dumps of the 2026-09-10 gwf gate (83f8edd): the DAG before and after the stable_joint, report and collect_all targets were registered |
+| scripts/reprobe_d768_tail.sh | scratch/ | one-off sbatch tail reprobe of the d768 encoder (August to September 2026); its four .out logs are untracked and stay in scratch/ |
+| models/smrt2vec_8epoch.pt (untracked, 10 MB) | models/ | the February 2026 smrt2vec checkpoint; nothing loads it. models/ and output/ held only .gitkeep files and are gone |
+
+Removed, not archived (history keeps them): scratch/plot_smoke/out/auroc_vs_model_size.png and
+logits_n2000.png, two force-added smoke renders. scratch/ remains the smoke area:
+ft_smoke/ (tests/test_predict_eval.py reads its checkpoint) and m6a_ft_smoke/smoke_config.yaml.

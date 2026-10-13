@@ -551,7 +551,7 @@ python -m scripts.audit_m6a_memmap \
 ############################# TRAINING #########################################
 
 def stage_cmd(stage, ssl_dataset):
-    """run.sh's staging step: copy the memmap shards to $TMPDIR local NVMe and
+    """Staging step of archive/scripts/run.sh (the Gefion launcher): copy the memmap shards to $TMPDIR local NVMe and
     point SMRT_SSL_MEMMAP_DIR at them. Returns None when staging is disabled
     (the harness then reads from shared storage -- risky under GenomeDK's
     utilization policy). `$TMPDIR` stays a runtime literal, resolved inside the
