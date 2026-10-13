@@ -106,3 +106,22 @@ counted. Outputs on disk (png, svg, parquet, html) moved with the folder.
 
 The three loose notes that sat in analysis/ (report_v1.md, rep_arch.md, finetuning.jpg; June
 and July 2026, untracked) moved to tracking/notes_2026-06/.
+
+## Experiments, module D6 of the 2026-10 cleanup: ssl_58 runs the report does not use (moved 2026-10-13)
+
+From scripts/experiments/ssl_58_autoencoder_grid/ to archive/experiments/ssl_58_autoencoder_grid/.
+Kept in place: the four `size_*_long` runs (the report's encoders), size_d1024_L8 and
+size_d1024_L8_long (table ST2), size_d768_L8_long_gdk (SSL_EXPERIMENTS), README.md and
+_shared_train.py. No config, workflow constant or report script names the twelve below; their
+train.py wrappers import the sibling _shared_train.py and cannot run from here unchanged.
+Their TensorBoard event directories stay in archive/training_logs/ssl (never moved); the four
+ctx512 short runs feed supplement item S12 through those logs (report/supplement/ssl_families).
+
+| Path | Content | Checkpoints on disk | Why / replaced by |
+|------|---------|---------------------|-------------------|
+| size_d128_L4, size_d256_L8, size_d512_L8, size_d768_L8 | 2026-05-05 | 103 each (0.2 to 18 GB) | first pass of the ctx=512 masked-autoencoder grid (total_steps = schedule_steps = 1M); superseded by the `_long` siblings with the same schedule and a longer loop. Event logs `58_autoencoder_grid_<arch>` are S12 inputs |
+| size_d128_L4_ctx4096, size_d256_L8_ctx4096, size_d512_L8_ctx4096, size_d768_L8_ctx4096 | 2026-05-06 | 203 each (0.4 to 39 GB) | ctx=4096 variant (attention horizon at the native read length); left out of the report and of S12 |
+| size_d768_L8_finished_cosine | 2026-05-08 | 38 (7.5 GB) | d768 with a cosine that finishes inside a 48 h walltime; asked whether the d768 plateau was capacity or schedule; superseded by size_d768_L8_long on GenomeDK |
+| size_d768_L8_h200 | 2026-05-08 | 1 (0.3 GB) | single-node 4xH200 rerun, GenomeDK bring-up (job 37890295) |
+| size_d768_L8_h200_2node | 2026-05-08 | 0 (submit.sh only) | two-node H200 infrastructure test for the sysadmins; the only multi-node sbatch example (templates.py docstring) |
+| size_d768_L8_h200_gefion | 2026-05-08 | 3 (1.1 GB) | Gefion reproduction of the h200 workload to isolate the apply_input_mask IndexError |

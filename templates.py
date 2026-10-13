@@ -600,7 +600,7 @@ def ssl_pretrain(exp_dir, config, *, group):
 
     Single-node only: `num_processes` GPUs on one node. Multi-node accelerate
     needs an srun rendezvous the gwf single-sbatch model can't emit (see
-    size_d768_L8_h200_2node/submit.sh).
+    archive/experiments/ssl_58_autoencoder_grid/size_d768_L8_h200_2node/submit.sh).
     """
     res = config.get('resources', {})
     num_procs = int(res.get('num_processes', 4))
