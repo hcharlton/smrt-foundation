@@ -1,13 +1,20 @@
-"""Supplement Fig S6: the two kinetics channels as stored and as the encoder receives them.
+"""Supplement Fig S6: the two kinetics channels as stored and after the loader's normalisation.
 
 The pretraining store holds the inter-pulse duration (IPD) and the pulse width (PW) of every base as the 0 to 255
-PacBio codec value. The loader applies log1p and a per-channel z-score with one mean and one SD per run, so the
-encoder's input takes 256 values per channel. Both rows are histograms on the codec values themselves: a bar
-holds two neighbouring codec values, an even one and the odd one after it, and nothing is smoothed.
+PacBio codec value. The loader applies log1p and a per-channel z-score with one mean and one SD per run, so a
+normalised value is one of 256 per channel. Both rows are histograms on the codec values themselves: a bar holds
+two neighbouring codec values, an even one and the odd one after it. Every height is a count; no kernel, no fit.
 
 (a) As stored: the share of positions per codec value.
-(b) As the encoder receives them: the same bars with their edges carried through z = (log1p(v) - mean) / SD and
+(b) After normalisation: the same bars with their edges carried through z = (log1p(v) - mean) / SD and
     height = share / width, so the area of a bar is still its share of positions.
+
+What row b is and is not. It is the value the loader hands over at every unpadded position: the reconstruction
+target of pretraining, and the encoder's input wherever nothing is masked (every position downstream, where a
+run fits its own mean and SD). It is not the encoder's input during pretraining as a whole: the model then sets
+the kinetics of the masked positions to 0 (centres at rate 0.15, span 10: 1 - 0.85^10 = 0.80 of the unpadded
+positions), and the padded positions, left out here (12 percent of these shards), enter as the normalised value
+of code 0 (-4.6 for IPD, -5.7 for PW). The pairs also hide a property of the single values, described next.
 
 Why two codes per bar. Below 64 the single codes alternate, even values holding more positions than their odd
 neighbours (the two shares are printed; the cause is not established here), and a bar per code draws that comb
@@ -18,9 +25,10 @@ One feature of the stored values stays visible in both rows: the mass per code d
 There the codec's step goes from 1 to 2 to 4 frames, and log1p acts on the code, so the encoder's input carries
 the same steps.
 
-Rows: 8 shards at a fixed stride over the part of the store that existed when the encoders were trained, unpadded
-positions only. Normaliser: the mean and SD saved in the selected d768 checkpoint (every ssl_58 checkpoint carries
-the same values). Everything is computed here; the script writes the figure and nothing else.
+Rows: a sample of 8 shards at a fixed stride inside the first 6,605 on disk, the number of shards the store
+counted when the encoders were trained; unpadded positions only. Normaliser: the mean and SD saved in the
+selected d768 checkpoint, the ones that run applied (every ssl_58 checkpoint carries the same values).
+Everything is computed here; the script writes the figure and nothing else.
 
   python report/supplement/kinetics_distributions/plot.py
 """
@@ -98,7 +106,7 @@ def row(left, right, height, x_domain, ticks, x_title, y_title):
 
 
 row_a = row("x0", "x1", "per_code", CODE_DOMAIN, CODE_TICKS, "stored value (codec)", "share of positions per codec value").properties(title=letter("a"))
-row_b = row("z0", "z1", "density", Z_DOMAIN, Z_TICKS, "model input (log1p, z-score)", "density").properties(title=letter("b"))
+row_b = row("z0", "z1", "density", Z_DOMAIN, Z_TICKS, "normalised value (log1p, z-score)", "density").properties(title=letter("b"))
 chart = (
     alt.vconcat(row_a, row_b, spacing=28)
     .configure_axis(labelFontSize=10, titleFontSize=11, gridColor="#ececec", domainColor="#52514e")

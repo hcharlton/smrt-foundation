@@ -20,6 +20,7 @@ figure or table, add its entry to scripts/utils/report_items.py.
 The full procedure, including the required docs/ record, is in docs/adding_experiments.md.
 """
 import glob
+import importlib.util
 import os
 import re
 
@@ -1186,6 +1187,35 @@ gwf.target_from_template(
         parquets=COLLECTED_PARQUETS,
         out_md=templates.abs_path('data/02_analysis/INDEX.md'),
         group='analysis',
+    ),
+)
+
+def _bare_module(path):
+    """The constants of a bare script whose body sits under a __main__ guard: a run list that exists once."""
+    spec = importlib.util.spec_from_file_location(path.replace('/', '_').removesuffix('.py'), templates.abs_path(path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# S12 collector: the in-training probe of every archived pretraining run behind the
+# SSL family comparison (report/supplement/ssl_families), from the TensorBoard event
+# files into a parquet BESIDE the figure, not under data/02_analysis: a figure's
+# intermediate lives in its own folder (decided 2026-10-08). The run list is the
+# collector's own RUNS constant, imported here so it exists once (its tensorboard
+# import sits inside the reader, so the import is cheap in the gwf env). Inputs are
+# each run's hparams.yaml and event files; about 20 GB read at faststorage speed.
+_S12 = _bare_module('report/supplement/ssl_families/collect.py')
+gwf.target_from_template(
+    name='s12_ssl_families_collect',
+    template=templates.report_script(
+        script=templates.abs_path('report/supplement/ssl_families/collect.py'),
+        inputs=[f for _, run in _S12.RUNS for f in
+                [os.path.join(_S12.LOGS, run, 'hparams.yaml')]
+                + sorted(glob.glob(os.path.join(_S12.LOGS, run, 'events.out.tfevents.*')))],
+        outputs=[templates.abs_path('report/supplement/ssl_families/probe.parquet')],
+        group='report',
+        options={'cores': 2, 'memory': '16gb', 'walltime': '03:00:00'},
     ),
 )
 

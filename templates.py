@@ -773,8 +773,8 @@ touch {sentinel}
 # gpu-short L40S queue for the same reason as partition_reprobe_test_1: they
 # underuse a GPU and should not occupy an H200; gpu-short schedules immediately
 # but caps walltime at its 2h partition limit.
-# analysis/finetune_analysis/analyze.py stays a by-hand CPU step: it consumes the
-# CSVs these targets produce, not the checkpoints.
+# Downstream consumers (ft_collect, pred_collect, fteval) read the CSVs and dumps
+# these targets produce, never the checkpoints.
 
 # gpu-short partition walltime cap (sinfo TIMELIMIT 2:00:00, checked 2026-08-24).
 ANALYSIS_WALLTIME = '02:00:00'

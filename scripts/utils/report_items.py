@@ -14,9 +14,12 @@ experiment configs and memmap schema files. Since 2026-10-06 a figure may also
 read memmap shards and a pretraining checkpoint and compute in memory, writing
 only its svg and png (S6 to S8): every shard and the checkpoint is a declared
 input, listed by a comprehension with pinned counts, never a glob. Such an item
-may carry `options` (cores, memory, walltime) for its gwf target. Adding a
-figure or table = one entry here plus its bare script; the registry test tells
-you what you forgot.
+may carry `options` (cores, memory, walltime) for its gwf target. Since
+2026-10-08 a figure whose data needs a slow collection step keeps that step in
+its own folder: a collect.py beside plot.py, its own gwf target (workflow.py,
+not an item here), writing one parquet beside the scripts, the one renderer
+input allowed outside data/02_analysis (S12). Adding a figure or table = one
+entry here plus its bare script; the registry test tells you what you forgot.
 """
 
 A = 'data/02_analysis'
@@ -116,6 +119,12 @@ REPORT_ITEMS = {
         'inputs': [f'{A}/ssl_loss_milestones.parquet', f'{A}/ssl_probe_curves.parquet', f'{A}/ssl_runs.parquet'],
         'outputs': ['report/supplement/checkpoint_rule/s11_checkpoint_rule.svg',
                     'report/supplement/checkpoint_rule/s11_checkpoint_rule.png'],
+    },
+    's12_ssl_families': {  # the pretext objective against the transfer probe, budget-invariant; probe.parquet is written by collect.py in the same folder (gwf target s12_ssl_families_collect)
+        'script': 'report/supplement/ssl_families/plot.py',
+        'inputs': ['report/supplement/ssl_families/probe.parquet'],
+        'outputs': ['report/supplement/ssl_families/s12_ssl_families.svg',
+                    'report/supplement/ssl_families/s12_ssl_families.png'],
     },
     'st1_endpoints': {
         'script': 'report/endpoints/make_tables.py',

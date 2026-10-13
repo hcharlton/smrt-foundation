@@ -1,0 +1,108 @@
+# archive/
+
+Retired code, configs and diagnostics. Nothing here is run by the live workflow; nothing here
+is deleted, because every entry once was or produced a result that tracking/experiment_log.md
+cites by its original path.
+
+## Layout and rules (since 2026-10-13)
+
+- An entry lives at `archive/<top-level dir>/<same relative path>`: `archive/scripts/`,
+  `archive/tests/`, `archive/analysis/`, `archive/report/`, `archive/notebooks/`,
+  `archive/experiments/`, `archive/configs/`, `archive/smrt_foundation/`.
+- Every entry has a row in the tables below: path, when it was archived, where it came from,
+  why, and what replaced it. Add the row in the same commit as the move. The commit hash of a
+  move is `git log --diff-filter=A -1 -- archive/<path>`.
+- Paths quoted in tracking/ keep their original spelling; this file maps old to new.
+- Archived scripts are not maintained: they import modules and read stores as they were on the
+  day of the move (the `_shared_train.py` sibling of an SSL run, `archive/configs/supervised.yaml`,
+  the v2 stores). Run them from a checkout of the retiring commit if ever needed.
+
+Still live inside this directory, never moved:
+
+- `archive/training_logs/ssl` (untracked, 32 GB): the ssl_58 TensorBoard event files, read by
+  workflow.py `SSL_LOGS`, scripts/ssl_collect.py, scripts/ssl_curves_collect.py and the S12
+  collector report/supplement/ssl_families/collect.py.
+- `archive/scaling_archived` (untracked, 1.4 GB): checkpoints of the February 2026 scaling runs.
+
+The record of the pre-2026-10 passes is tracking/adding_experiments.md (section "Where results
+go / legacy"); the rows below were reconstructed from the git history on 2026-10-13.
+
+## Scripts, tests and configs at the archive root (moved under archive/scripts and archive/tests in module B of the 2026-10 cleanup)
+
+| Path | Archived | From | Why / replaced by |
+|------|----------|------|-------------------|
+| workflow_old.py, zarr_to_memmap_old.py | 2025-12-22 70fe593 | repo root, scripts/ | first workflow and memmap writer; replaced by workflow.py and the v3 writers |
+| train.py, evaluate.py | 2026-02-03 475ab22 | smrt_foundation/ | single-script trainer and evaluator from before per-experiment configs |
+| validate_memmap.py, zarr_to_memmap.py | 2026-02-17 1d94759 | scripts/ | pre-instanceNorm memmap writer and its check |
+| memmap_epoch.py, train_run_0.py, train_run_1.py | 2026-02-24 a3f976f | scripts/ | epoch benchmark and the two run wrappers of the Gefion move |
+| direct_cpg_train.py, direct_cpg_2.py | 2026-03-02 ac788c7 | scripts/direct_cpg_train.py | direct CpG classifier prototypes (both copies descend from the same file) |
+| make_legacy_labeled_dataset.py, legacy_dataset_script_unmodified.py | 2026-03-17 3f49e57, 2026-03-20 7bccc22 | added here | the parquet-based LegacyMethylDataset builder and the untouched original it was checked against |
+| train_supervised_legacy.py, zarr_to_methyl_memmap.py | 2026-03-24 65b4455 | scripts/ | first supervised trainer and the first CpG window writer (replaced by _v2, then _v3) |
+| configs/ssl.yaml | 2026-04-07 bfa0ca2 | configs/ | shared SSL config; per-experiment config.yaml since |
+| ntxent_max_negatives.py | 2026-04-18 a8524da | smrt_foundation/loss.py | NT-Xent variant cut from loss.py (SimCLR line, tracking/ssl_lineage.md) |
+| probe_ssl58_batch_shape.py, profile_ssl51_compute_bound.py, profile_ssl51_compute_grid.py, profile_ssl51_dataloader_grid.py | 2026-08-14 ad9380a | scripts/ | ssl_51 / ssl_58 throughput profiling on Gefion |
+| ds_grid_v2.py, train_ssl.py, train_supervised.py, ft_grid.sh, reprobe_grid.sh, configs/supervised.yaml | 2026-08-25 5333c06 | scripts/, configs/ | Gefion sbatch flow (tracking/ft_pipeline_cookbook.md); replaced by gwf targets and scripts/finetune.py. supervised.yaml is still read by the archived analysis/eda scripts |
+| test_legacy_vs_new_pipeline.py, test_ssl_21_train.py | 2026-08-25 369d471 | tests/ | tests of the parquet pipeline and of ssl_21 |
+
+## Experiments (archive/experiments/<name>)
+
+Configs, train.py wrappers and READMEs are tracked; checkpoints, logs and csv files are
+untracked and stay on disk beside them. The SSL lineage is narrated in tracking/ssl_lineage.md.
+
+| Names | Archived | Why |
+|-------|----------|-----|
+| supervised_16_log1p, supervised_17_fwd_kin_only, supervised_18_clean_shards, supervised_19_activation_cmp | 2026-03-23 169bc51 | early supervised ablations on the first stores |
+| supervised_19_clean_long | 2026-03-24 2d7a0e9 | showed the new labelled memmap writer reproduced the legacy results |
+| profile_io, profile_io_multigpu, supervised_13, supervised_14, supervised_single_gpu_fp16 | 2026-03-24 65b4455 | I/O profiling and the first supervised runs |
+| ssl_21_pretrain, ssl_23_pretrain_smoke, ssl_23_shortctx, ssl_24_autoencoder, ssl_25_cpg_autoencoder, ssl_26_cpg_contrastive, ssl_29_large_pretrain, ssl_30_smallrf_autoencoder | 2026-08-14 ad9380a | wav2vec-style, contrastive and first autoencoder pretraining; the family comparison in tracking/ssl_lineage.md |
+| ssl_50_simclr_pilot, ssl_51_simclr_grid_r1, ssl_52_simclr_grid_r1.1_gradclip, ssl_53_simclr_grid_r2_step, ssl_54_simclr_grid_yoran, ssl_55_simclr_grid_lnhead, ssl_56_simclr_neighbor_invariance, ssl_57_inputmask_grid_lnhead | 2026-08-14 ad9380a | the SimCLR line (collapse, projection-head runaway; negative_results 2026-04-27) and the input-mask grid |
+| ssl_59_mae, ssl_60_ctx1024_grid, ssl_61_dual_sample, ssl_62_da1 | 2026-08-14 ad9380a | MAE variant, context grid, dual-sample batches, da1 corpus; none beat ssl_58 on the probe |
+| profile_ssl51_compute_bound, profile_ssl51_dataloader_grid | 2026-08-14 ad9380a | throughput profiling of ssl_51 |
+| supervised_15_legacy, supervised_20_full_v2, supervised_22_finetune, supervised_27_finetune_ae, supervised_28_baseline_control, supervised_31_baseline_clean, supervised_32_no_transformer, supervised_33_data_scaling, supervised_34_data_scaling_pretrained, supervised_35_data_scaling_ob007, supervised_36_pretrained_matched_schedule, supervised_37_ob007_matched_schedule, supervised_38_ob007_gradual_unfreeze, supervised_39_baseline_40eval, supervised_40_baseline_v2, supervised_41_baseline_epoch_cap, supervised_42_ob007_matched_epoch_cap, supervised_43_ob007_gradual_epoch_cap, supervised_44_ob007_gradual_scaled_bs, supervised_45_ob007_gradual_small_bs, supervised_46_ob007_matched_scaled_bs, supervised_47_baseline_ds_grid, supervised_48_simclr_r2_d256_L8, supervised_49_simclr_r2_d256_L8_persize, supervised_50_finetune_grid_v2, supervised_51_baseline_size_grid, supervised_51_finetune_ssl58_grid, supervised_52_tissue, supervised_55_d768_ft | 2026-08-14 ad9380a | Gefion-era supervised baselines, data-scaling and fine-tune grids on the old stores (sbatch via run.sh); replaced by the gwf fine-tune arms in workflow.py FINETUNE_EXPERIMENTS and scripts/finetune.py |
+
+## analysis/ (archive/analysis/<name>), module F of the 2026-10 cleanup, moved 2026-10-13
+
+Every folder below reads the defective v2 store or an arm the manuscript does not use, and no
+gwf target, report item or live script names it (checked 2026-10-13). "Content" is the last
+commit that changed the folder's files; the 2026-09-07 rename of report/ to analysis/ is not
+counted. Outputs on disk (png, svg, parquet, html) moved with the folder.
+
+| Path | Content | Why / replaced by |
+|------|---------|-------------------|
+| 5mc_auroc_scaling | 2026-08-31 | AUROC against train size on the v2 store (supervised_53 runs); replaced by report/5mc_ladder (fig 1c) |
+| 5mc_finetune_feature_drift | 2026-08-31 | drift of fine-tuned encoder features on the v2 store; nearest live counterpart analysis/5mc_readout_ladder |
+| 5mc_grid_gap | 2026-09-07 | paired lift on the old-store grid; replaced by report/5mc_lift (fig 2) |
+| 5mc_latent_pca | 2026-09-19 | readout PCA on the v2 store; replaced by analysis/5mc_latent_pca_v3 and report/supplement/readout_pca (S7) |
+| 5mc_lown_frozen_probe | 2026-08-31 | low-n frozen anchor on the v2 store (finetune_lown_frozen arm); replaced by finetune_frozen_full_cpgv3 and analysis/5mc_readout_ladder |
+| 5mc_lown_recipe_trajectories | 2026-09-07 | low-n training trajectories of the recipe grid on the v2 store; replaced by report/supplement/readout_stability (S3) |
+| 5mc_lown_trajectories | 2026-08-31 | low-n trajectories, early-stopping lottery (log 2026-09-01); replaced by S3 on the cpgv3 curves |
+| 5mc_model_size_scaling | 2026-09-10 | width scaling on the v2 store; replaced by fig 1c and fig 2d |
+| 5mc_stable_joint_eval | 2026-09-10 | stable-arm evaluation on the v2 store; replaced by fig 1c and fig 2 |
+| d768_reprobe_curve | 2026-08-27 | d768 probe curve on the v2 windows; replaced by data/02_analysis/ssl_probe_curves.parquet, S4 and S11 |
+| ssl_input_example | 2026-09-19 | input example for the talk slides; its only consumer was report/slides (archived in module G) |
+| m6a_grid_gap | 2026-09-08 | m6A lift on the m6a_grid_2_2 arm; replaced by report/m6a_label_efficiency (fig 3) |
+| m6a_model_size_scaling | 2026-09-10 | m6A width scaling on the grid arm; replaced by fig 3 |
+| m6a_pilot_gap | 2026-09-07 | m6A pilot lift; replaced by fig 3 |
+| m6a_stable_joint_eval | 2026-09-10 | m6A stable-arm evaluation; replaced by fig 3 |
+| 5mc_aggregation_assumptions | 2026-09-11 | site-level aggregation assumptions; aggregation dropped from the manuscript 2026-09-11 (methodology) |
+| 5mc_aggregation_theory | 2026-09-11 | site-level aggregation theory, same decision |
+| 5mc_confidence_histogram | 2026-08-31 | logit histograms on the v2 store; 853 MB of html dumps on disk, no consumer |
+| 5mc_pca_raw_vs_readout_ssl64 | 2026-09-28 | PCA of ssl_64 readouts; ssl_64 is out of the report (decided 2026-10-07) |
+| eda | 2026-03-02 to 2026-08-25 | 23 EDA folders of the plot.sh era on the legacy stores; read archive/configs/supervised.yaml |
+| eval | 2026-04-09 to 2026-08-11 | 15 evaluation folders of the ob007 era |
+| finetune_analysis | 2026-08-11 to 2026-09-04 | supervised_53 / 54 result tables (csv, html) |
+| ft_ablations | 2026-05-22 | supervised_54 ablation notes |
+| linear | 2026-03-26 | linear baselines on the v2 store; replaced by analysis/5mc_raw_logistic (v2) and 5mc_readout_ladder (v3) |
+| m6a_center_class_density | 2026-08-31 | m6A dataset characterisation; results in the experiment log, no consumer |
+| m6a_ipd_floor_crosscell | 2026-08-26 | IPD floor across m6A cells; the manuscript floor is analysis/m6a_ipd_floor |
+| m6a_kinetics_context_gap | 2026-08-26 | m6A kinetics context gap; experiment log only |
+| m6a_reference_line | 2026-08-27 | fibertools reference line; replaced by analysis/m6a_pilot_vs_floor |
+| m6a_reference_scores_dist | 2026-08-27 | distribution of fibertools reference scores; experiment log only |
+| m6a_reference_trainsets | 2026-08-31 | reference trainset comparison; experiment log only |
+| m6a_sequence_shortcut | 2026-08-26 | sequence shortcut check on m6A; experiment log only |
+| muenster | never committed | atlas.zarr pilot; its dist/plot.py was hidden by the template `dist/` rule of .gitignore (module J) |
+| probe_tissue_yoran | 2026-05-07 | tissue probe, negative result 2026-05-07; docstring cites the stale module path report.probe_tissue_yoran |
+| training_dynamics | 2026-05-01 | ssl_57 zstd attractor plots, plot.sh era |
+
+The three loose notes that sat in analysis/ (report_v1.md, rep_arch.md, finetuning.jpg; June
+and July 2026, untracked) moved to tracking/notes_2026-06/.

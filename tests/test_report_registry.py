@@ -36,7 +36,8 @@ RAW_CALL = re.compile(r'\.glob\(|rglob\(|os\.walk\(|iterdir\(|read_csv\(|^import
 ALLOWED_INPUT = re.compile(r'^(data/02_analysis/[A-Za-z0-9_]+\.parquet|analysis/[A-Za-z0-9_]+/stats\.json|'
                            r'scripts/experiments/[A-Za-z0-9_]+/config\.yaml|data/01_processed/.+/schema\.json|'
                            r'data/01_processed/.+/shard_\d+\.npy|'
-                           r'scripts/experiments/[A-Za-z0-9_]+/[A-Za-z0-9_]+/checkpoints/step_\d+\.pt)$')
+                           r'scripts/experiments/[A-Za-z0-9_]+/[A-Za-z0-9_]+/checkpoints/step_\d+\.pt|'
+                           r'report/supplement/[A-Za-z0-9_]+/[A-Za-z0-9_]+\.parquet)$')  # the last: a collect.py's parquet in the figure's own folder (2026-10-08)
 
 
 def _source(item):
@@ -80,6 +81,8 @@ class TestReportRegistry:
             src = _source(item)
             for p in item['inputs']:
                 assert ALLOWED_INPUT.match(p), f'{name}: {p} is not a parquet, anchor stats, config, schema, shard or pretraining checkpoint'
+                if p.startswith('report/'):  # a figure's own collected parquet: beside its script, nowhere else
+                    assert Path(p).parent == Path(item['script']).parent, f'{name}: {p} is a parquet of another folder'
                 assert p in src or Path(p).parent.name in src, f'{name}: declared input {p} is never referenced'
 
     def test_outputs_written_and_unique(self):
