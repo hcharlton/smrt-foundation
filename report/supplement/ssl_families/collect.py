@@ -151,7 +151,8 @@ def main():
         frames.append(pl.DataFrame({
             "family": family, "run": run, **facts, "event_files": len(files),
             "event_bytes": sum(f.stat().st_size for f in files), "step": steps,
-            "probe_top1": top1, "probe_auroc": [probe[s]["probe_auroc"] for s in steps]}))
+            "probe_top1": top1, "probe_auroc": [probe[s]["probe_auroc"] for s in steps]},
+            schema_overrides={"event_bytes": pl.Int64}))  # a broadcast scalar int is Int32 below 2^31; one run exceeds 2.1 GB
         i = max(range(len(top1)), key=top1.__getitem__)
         print(f"{family} {facts['arch']} {run}: {len(files)} file(s), {len(steps)} probe rows, steps "
               f"{steps[0]:,}..{steps[-1]:,}{f' ({missing} missing)' if missing else ''}; top-1 first {top1[0]:.4f}, "
