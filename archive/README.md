@@ -139,3 +139,14 @@ ctx512 short runs feed supplement item S12 through those logs (report/supplement
 Removed, not archived (history keeps them): scratch/plot_smoke/out/auroc_vs_model_size.png and
 logits_n2000.png, two force-added smoke renders. scratch/ remains the smoke area:
 ft_smoke/ (tests/test_predict_eval.py reads its checkpoint) and m6a_ft_smoke/smoke_config.yaml.
+
+## report/, module G of the 2026-10 cleanup (moved 2026-10-13)
+
+| Path | Archived from | Why / replaced by |
+|------|---------------|-------------------|
+| report/slides/ (14 figure scripts with their renders) | report/slides/ | talk figures of 2026-09-17 to 09-19, drawn on the old-store arms (finetune_stable_joint, finetune_frozen_full, analysis/5mc_ipd_floor) and never registered as report items; byte-identical to archive/report_v2/slides. Kept for the defense slides of 2026-10-22: a corrected-store version needs SERIES pointed at the `_cpgv3` arms and the floor at analysis/5mc_ipd_floor_v3 |
+| report_v2/ (41 tracked files, 18 MB with renders) | report_v2/ | the old-store render of 2026-09-28 (2d7f812), kept as the record of the v2-store numbers that negative_results 2026-09-29 compares against. Holds items report/ no longer has (5mc_label_efficiency, capacity_scaling, evaluation_contract.md, methods_facts.md, results_numbers.md) and the tracked copy of the Fig 1A schematic smrt_autoencoder.drawio. Three docstrings in report/ (5mc_ladder/plot.py, endpoints/make_tables.py, supplement/readout_stability/plot.py) say "report_v2/" until module K1 rewrites them |
+
+Removed, not archived: report/smrt-foundation-manuscript.txt, the 2026-10-05 manuscript draft
+(tracked only in ceed1de); its copy is tracking/drafts/2026-10-05_manuscript.txt, beside the
+rest of the untracked manuscript record.
