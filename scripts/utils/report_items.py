@@ -126,6 +126,12 @@ REPORT_ITEMS = {
         'outputs': ['report/supplement/ssl_families/s12_ssl_families.svg',
                     'report/supplement/ssl_families/s12_ssl_families.png'],
     },
+    's12b_ssl_families_direction': {  # the one-panel slide version of S12: the change of the probe over each run, its sign per family; same parquet
+        'script': 'report/supplement/ssl_families/plot_direction.py',
+        'inputs': ['report/supplement/ssl_families/probe.parquet'],
+        'outputs': ['report/supplement/ssl_families/s12b_ssl_families_direction.svg',
+                    'report/supplement/ssl_families/s12b_ssl_families_direction.png'],
+    },
     'st1_endpoints': {
         'script': 'report/endpoints/make_tables.py',
         'inputs': [f'{A}/ft_metrics.parquet', f'{A}/pred_metrics.parquet'],
