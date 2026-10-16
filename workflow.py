@@ -895,8 +895,14 @@ DATASET_INVENTORY = {  # NAME = <dataset>[.<class>], as scripts/dataset_inventor
                 ('5mC.neg', 'data/01_processed/val_sets/cpg_neg_v3.memmap'),
                 ('m6A', 'data/01_processed/val_sets/m6a_2_2.memmap')],
     'uniform': ['pretraining'],
-    'zarrs': [('5mC.pos', 'data/01_processed/ssl_sets/cpg_pos.zarr'),
+    'zarrs': [('pretraining', 'data/01_processed/ssl_sets/yoran.zarr'),  # the store yoran_raw.memmap was tiled from
+              ('5mC.pos', 'data/01_processed/ssl_sets/cpg_pos.zarr'),
               ('5mC.neg', 'data/01_processed/ssl_sets/cpg_neg.zarr')],
+    # The pretraining zarr tiled as its memmap (2026-10-13): the memmap is a
+    # prefix (its conversion job hit the 18 h walltime, .gwf/logs/yoran_to_memmap_raw.stderr)
+    # and ssl_58 started on an earlier prefix still, so ST3 maps the logged
+    # segment count to the reads it covered.
+    'tilings': ['pretraining'],
     'partitions': [('m6A', 'data/01_processed/val_sets/m6a_2_2.memmap/partition.csv')],
 }
 
@@ -981,6 +987,7 @@ gwf.target_from_template(
         uniform=DATASET_INVENTORY['uniform'],
         zarrs=[(n, templates.abs_path(p)) for n, p in DATASET_INVENTORY['zarrs']],
         partitions=[(n, templates.abs_path(p)) for n, p in DATASET_INVENTORY['partitions']],
+        tilings=DATASET_INVENTORY['tilings'],
         inputs=_inventory_inputs(DATASET_INVENTORY),
         out_parquet=templates.abs_path('data/02_analysis/datasets.parquet'),
         group='analysis',

@@ -100,7 +100,7 @@ counted. Outputs on disk (png, svg, parquet, html) moved with the folder.
 | m6a_reference_scores_dist | 2026-08-27 | distribution of fibertools reference scores; experiment log only |
 | m6a_reference_trainsets | 2026-08-31 | reference trainset comparison; experiment log only |
 | m6a_sequence_shortcut | 2026-08-26 | sequence shortcut check on m6A; experiment log only |
-| muenster | never committed | atlas.zarr pilot; its dist/plot.py was hidden by the template `dist/` rule of .gitignore (module J) |
+| muenster | never committed before 2026-10-13 | atlas.zarr pilot; its dist/plot.py was hidden by the template `dist/` rule of .gitignore until module J rewrote the file; first committed from archive/ |
 | probe_tissue_yoran | 2026-05-07 | tissue probe, negative result 2026-05-07; docstring cites the stale module path report.probe_tissue_yoran |
 | training_dynamics | 2026-05-01 | ssl_57 zstd attractor plots, plot.sh era |
 

@@ -537,16 +537,19 @@ Last run: 2026-09-29, 4 passed / 4 xfailed in 1 s (`.venv`, cn-1042). As stored:
 
 ### `test_dataset_inventory.py`
 
-`scripts/dataset_inventory.py`: BAM header, memmap schema and shard-header, zarr and partition facts in long format (dataset, item, JSON value, dtype, source). Fixtures: header-only BAMs written with pysam (one without LB / SM), memmap dirs in all three layouts (shards at the root, `<split>/`, `<class>/<split>/`) with small `shard_*.npy` files, a zarr v3 group, a partition.csv. 6 tests, no cluster data.
+`scripts/dataset_inventory.py`: BAM header (first read group and the whole header), memmap schema and shard-header, zarr, zarr-to-memmap tiling and partition facts in long format (dataset, item, JSON value, dtype, source). Fixtures: header-only BAMs written with pysam (one without LB / SM), memmap dirs in all three layouts (shards at the root, `<split>/`, `<class>/<split>/`) with small `shard_*.npy` files, a zarr v3 group, a partition.csv. 6 tests, no cluster data.
 
 | Test | Verifies |
 |------|----------|
 | `test_encode_round_trip_and_flatten` | None, bools, numpy scalars, floats (repr round trip) and lists encode with the right dtype; nested dicts flatten to dotted keys |
-| `test_bam_facts` | PM / PU / LB / SM and the DS kit fields per BAM, nulls decode to None, the class from `NAME` lands in the item, sources are the BAM paths |
+| `test_bam_facts` | PM / PU / LB / SM and the DS kit fields of the first read group per BAM, nulls decode to None, the class from `NAME` lands in the item, sources are the BAM paths; over the whole header the read-group count, the sorted distinct instruments / movies / libraries / samples (a three-group multiplexed BAM) and @HD SO |
 | `test_memmap_layouts_rows_and_schema` | Rows and shard counts per directory in each layout, the uniform fast path, every schema.json flattened under its directory path with list values intact |
 | `test_uniform_fast_path_assertion` | Ragged shards fail the uniform check; a single shard cannot use it; the exact count without it |
 | `test_zarr_and_partition` | reads = len(indptr) - 1, bases = data rows, fibers per split |
+| `test_tiling` | The zarr tiled as its memmap: context from schema output_shape, views from reverse_complement, shard size from the first shard header; segments = views x ceil(length / context) summed; `reads_by_shard[s]` = reads completely written after s full shards (one straddling read stays out); the one-view case; `--tiling` without its zarr or memmap exits |
 | `test_nothing_given_exits` | No inputs, or a memmap root without schema or shards, exits |
+
+Last run: 2026-10-13, 7 passed (with test_report_registry, 13 in 1.3 s; conda env smrt-foundation, GenomeDK CPU), after the whole-header read-group facts and the `--tiling` section were added for ST3's read counts.
 
 ### `test_report_registry.py`
 
@@ -566,6 +569,7 @@ Last run: 2026-09-29, 4 passed / 4 xfailed in 1 s (`.venv`, cn-1042). As stored:
 - 2026-09-29: `tests/test_report_registry.py` after the chain rendered and with the new item `results_numbers` registered: 6 passed. The 09-28 failure is gone because the anchor and the cpgv3 curves now exist. The layer rule holds for the new script (inputs are the two collected parquets and three anchor stats files; it writes eight csv files beside itself).
 - 2026-09-29: with the supplement item `s5_strand_views` registered: 5 passed, 1 failed. The failure is `test_scripts_inputs_and_outputs_exist` on its declared input analysis/5mc_strand_view_alignment/stats.json, absent until the gwf target analysis_5mc_strand_view_alignment has run; the code-path checks pass (the script reads two anchor stats files and writes svg and png beside itself, no stats.json of its own).
 - 2026-09-29, after the 5mC anchor had run: 6 passed.
+- 2026-10-14: with the supplement item `s2_frozen_random` registered (report/supplement/frozen_random/plot.py, one input ft_metrics.parquet, svg and png beside the script): 6 passed in 0.6 s (conda env smrt-foundation, GenomeDK CPU). `gwf run -d s2_frozen_random` would submit the item only.
 
 ### `test_pred_collect.py`
 

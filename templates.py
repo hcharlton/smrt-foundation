@@ -1005,16 +1005,17 @@ python -m scripts.ssl_curves_collect \\
                            options={**REPORT_OPTIONS, 'walltime': '01:00:00'}, spec=spec, group=group)
 
 
-def dataset_inventory(bams, memmaps, uniform, zarrs, partitions, inputs, out_parquet, *, group):
+def dataset_inventory(bams, memmaps, uniform, zarrs, partitions, inputs, out_parquet, *, group, tilings=()):
     """scripts/dataset_inventory.py: BAM headers, memmap schema and shard
-    headers, zarr shapes and the m6A partition into one long-format parquet.
-    Each list is [(NAME, path)]; `uniform` names the memmaps with equal shards;
-    `inputs` are the BAMs, schema.json files, zarr metadata files, partition
-    csv and the per-split shard directories (a shard added or removed bumps
-    that directory)."""
+    headers, zarr shapes, the zarr-to-memmap tiling and the m6A partition into
+    one long-format parquet. Each list is [(NAME, path)]; `uniform` names the
+    memmaps with equal shards; `tilings` the NAMEs whose zarr is tiled into
+    their memmap; `inputs` are the BAMs, schema.json files, zarr metadata
+    files, partition csv and the per-split shard directories (a shard added or
+    removed bumps that directory)."""
     flags = [f'--bam {n}={p}' for n, p in bams] + [f'--memmap {n}={p}' for n, p in memmaps] \
         + [f'--uniform {n}' for n in uniform] + [f'--zarr {n}={p}' for n, p in zarrs] \
-        + [f'--partition {n}={p}' for n, p in partitions]
+        + [f'--tiling {n}' for n in tilings] + [f'--partition {n}={p}' for n, p in partitions]
     spec = f"""
 {venv_prelude()}
 python -m scripts.dataset_inventory \\

@@ -56,6 +56,12 @@ REPORT_ITEMS = {
         'outputs': ['report/supplement/ipd_floors/s1_ipd_floors.svg',
                     'report/supplement/ipd_floors/s1_ipd_floors.png'],
     },
+    's2_frozen_random': {  # frozen SSL minus frozen random per replicate against width, 5mC at 1k (todo: m6A and the other rungs)
+        'script': 'report/supplement/frozen_random/plot.py',
+        'inputs': [f'{A}/ft_metrics.parquet'],
+        'outputs': ['report/supplement/frozen_random/s2_frozen_random.svg',
+                    'report/supplement/frozen_random/s2_frozen_random.png'],
+    },
     's3_readout_stability': {  # supplement: report/supplement/<folder>/, same rules as report/
         'script': 'report/supplement/readout_stability/plot.py',
         'inputs': [f'{A}/finetune_frozen_full_cpgv3_curves.parquet', f'{A}/finetune_stable_joint_cpgv3_curves.parquet',

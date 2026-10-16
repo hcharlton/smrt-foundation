@@ -11,6 +11,7 @@ partition.
         --memmap 5mC.pos=data/01_processed/val_sets/cpg_pos_v2.memmap \
         --memmap 5mC.neg=data/01_processed/val_sets/cpg_neg_v2.memmap \
         --memmap m6A=data/01_processed/val_sets/m6a_2_2.memmap \
+        --zarr pretraining=data/01_processed/ssl_sets/yoran.zarr --tiling pretraining \
         --zarr 5mC.pos=data/01_processed/ssl_sets/cpg_pos.zarr \
         --zarr 5mC.neg=data/01_processed/ssl_sets/cpg_neg.zarr \
         --partition m6A=data/01_processed/val_sets/m6a_2_2.memmap/partition.csv \
@@ -24,7 +25,18 @@ the key, so the three memmap layouts (pretraining store: shards at the root;
 5mC: `<split>/`; m6A: `<class>/<split>/`) need no per-dataset code:
 
   bam[.<class>].{file,instrument,movie,library,sample,binding_kit,sequencing_kit,read_type}
-      @RG PM / PU / LB / SM and the DS key=value list (pysam, check_sq=False)
+      the first @RG line: PM / PU / LB / SM and the DS key=value list (pysam, check_sq=False)
+  bam[.<class>].{n_read_groups,instruments,movies,libraries,samples,sort_order}
+      the whole header: the count of @RG lines, the sorted distinct PM / PU /
+      LB / SM over all of them, and @HD SO (a multiplexed BAM has many)
+  tiling[.<class>].{context,views,shard_size,segments,reads_by_shard}
+      `--tiling NAME`: the zarr NAME tiled as the SSL memmap writer tiles it into
+      the memmap NAME (context from its schema.json output_shape, views 2 when
+      reverse_complement, shard_size from the first shard header): every read
+      gives views * ceil(length / context) segments; `segments` is the total
+      and `reads_by_shard[s]` the reads completely written after s full
+      shards, so a training log's segment count (a whole number of shards)
+      maps to the reads it covered
   schema[.<class>][.<subdir>].<key>[.<subkey>]
       every schema.json under a memmap root, nested dicts flattened
   rows[.<class>][.<subdir>], n_shards[.<class>][.<subdir>]
@@ -127,10 +139,18 @@ def rows_in(files, uniform=False):
 
 def bam_facts(name, path):
     ds, cls = split_name(name)
-    rg = pysam.AlignmentFile(str(path), 'rb', check_sq=False).header.to_dict()['RG'][0]
+    header = pysam.AlignmentFile(str(path), 'rb', check_sq=False).header.to_dict()
+    rgs = header['RG']
+    rg = rgs[0]
     kits = dict(kv.split('=', 1) for kv in rg.get('DS', '').split(';') if '=' in kv)
+
+    def distinct(tag):
+        return sorted({r[tag] for r in rgs if r.get(tag) is not None})
+
     values = {'file': Path(path).name, **{v: rg.get(k) for k, v in BAM_TAGS.items()},
-              **{v: kits.get(k) for k, v in DS_KEYS.items()}}
+              **{v: kits.get(k) for k, v in DS_KEYS.items()},
+              'n_read_groups': len(rgs), 'instruments': distinct('PM'), 'movies': distinct('PU'),
+              'libraries': distinct('LB'), 'samples': distinct('SM'), 'sort_order': header.get('HD', {}).get('SO')}
     return [fact(ds, item('bam', cls, k), v, path) for k, v in values.items()]
 
 
@@ -160,14 +180,38 @@ def zarr_facts(name, path):
             fact(ds, item('zarr', cls, 'bases'), int(z['data'].shape[0]), path)]
 
 
+def tiling_facts(name, zarr_path, memmap_root):
+    """The zarr's reads tiled as scripts/zarr_to_memmap_instanceNorm.py tiles them
+    into the memmap: views * ceil(length / context) segments per read, in read
+    order. `reads_by_shard[s]` = reads whose every segment lies in the first s
+    shards; the total `segments` is what a complete conversion holds."""
+    ds, cls = split_name(name)
+    root = Path(memmap_root)
+    schema = json.loads((root / 'schema.json').read_text())
+    context = int(schema['output_shape'][1])
+    views = 2 if schema.get('reverse_complement') else 1
+    first = sorted(root.glob('shard_*.npy'))[0]
+    shard_size = int(np.load(first, mmap_mode='r').shape[0])
+    indptr = np.asarray(zarr.open(str(zarr_path), mode='r')['indptr'][:], dtype=np.int64)
+    per_read = views * np.ceil(np.diff(indptr) / context).astype(np.int64)
+    ends = np.cumsum(per_read)
+    total = int(ends[-1]) if ends.size else 0
+    boundaries = shard_size * np.arange(total // shard_size + 1, dtype=np.int64)
+    reads_by_shard = np.searchsorted(ends, boundaries, side='right').tolist()
+    values = {'context': context, 'views': views, 'shard_size': shard_size, 'segments': total,
+              'reads_by_shard': reads_by_shard}
+    return [fact(ds, item('tiling', cls, k), v, zarr_path) for k, v in values.items()]
+
+
 def partition_facts(name, path):
     ds, cls = split_name(name)
     counts = pl.read_csv(path).group_by('split').len().sort('split')
     return [fact(ds, item('fibers', cls, s), int(n), path) for s, n in counts.rows()]
 
 
-def collect(bams=(), memmaps=(), uniform=(), zarrs=(), partitions=()):
-    """Each argument is [(NAME, path)]; uniform lists the memmap NAMEs with equal shards."""
+def collect(bams=(), memmaps=(), uniform=(), zarrs=(), partitions=(), tilings=()):
+    """Each argument is [(NAME, path)]; uniform lists the memmap NAMEs with equal
+    shards; tilings lists the NAMEs whose zarr is tiled into their memmap."""
     rows = []
     for name, p in bams:
         rows += bam_facts(name, p)
@@ -175,6 +219,11 @@ def collect(bams=(), memmaps=(), uniform=(), zarrs=(), partitions=()):
         rows += memmap_facts(name, p, uniform=name in uniform)
     for name, p in zarrs:
         rows += zarr_facts(name, p)
+    for name in tilings:
+        pair = dict(zarrs).get(name), dict(memmaps).get(name)
+        if None in pair:
+            sys.exit(f'--tiling {name} needs both --zarr {name}=... and --memmap {name}=...')
+        rows += tiling_facts(name, *pair)
     for name, p in partitions:
         rows += partition_facts(name, p)
     if not rows:
@@ -199,11 +248,13 @@ def main():
     ap.add_argument('--memmap', action='append', metavar='NAME=ROOT', help='memmap root walked for schema.json and shard_*.npy')
     ap.add_argument('--uniform', action='append', default=[], metavar='NAME', help='memmap NAME whose shards are equal (fast count)')
     ap.add_argument('--zarr', action='append', metavar='NAME=PATH', help='zarr store with indptr and data arrays')
+    ap.add_argument('--tiling', action='append', default=[], metavar='NAME',
+                    help='tile the zarr NAME as the memmap NAME (needs --zarr NAME and --memmap NAME)')
     ap.add_argument('--partition', action='append', metavar='NAME=CSV', help='partition.csv with a split column')
     ap.add_argument('--out', required=True)
     args = ap.parse_args()
     df = collect(bams=_pairs(args.bam, '--bam'), memmaps=_pairs(args.memmap, '--memmap'), uniform=set(args.uniform),
-                 zarrs=_pairs(args.zarr, '--zarr'), partitions=_pairs(args.partition, '--partition'))
+                 zarrs=_pairs(args.zarr, '--zarr'), partitions=_pairs(args.partition, '--partition'), tilings=args.tiling)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     df.write_parquet(args.out)
     print(f'{df.height} facts -> {args.out}')
