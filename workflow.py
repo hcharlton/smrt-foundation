@@ -37,12 +37,6 @@ from scripts.utils.report_items import MANIFEST, REPORT_ITEMS, all_outputs
 # Add more dataset entries here and they'll get processed automatically.
 CONFIG = {
     'data_config': 'configs/data.yaml',
-    'stats': {
-        'path': 'data/02_analysis/norm_stats.yaml',
-        'num_threads': 12,
-        'chunk_stride': 5,
-        'idx_stride': 20,
-    },
     # Build parameters for `scripts/build_ssl_pair_val.py`. Datasets with
     # an `ssl_pair_val` path entry (below) get a corresponding target
     # that consumes their raw memmap and produces a frozen pair set with
@@ -56,43 +50,18 @@ CONFIG = {
         'shard_size': 100_000,
         'seed': 42,
     },
+    # Stores the DAG still builds. Everything the manuscript trains and evaluates on:
+    # the two CpG libraries (zarr by the original writer, which is correct for unaligned
+    # BAMs; windows by the v3 writer, docs/indexing_bug_v3.md defect A) and the native-
+    # oriented rebuild of the pretraining corpus (defects B and C). The superseded stores
+    # (da1, ob007, the old yoran zarr and memmaps, cpg_*_v2, the fwdrev and filter_qual
+    # variants, the subset fixtures) are frozen artifacts on disk with no producer here
+    # (retired 2026-10-16, archive/README.md); the completed targets that read them keep
+    # them as plain file inputs.
     'datasets': {
-        'da1': {
-            'bam': 'data/00_raw/unlabeled/da1_kinetics_diploid.bam',
-            'zarr': 'data/01_processed/ssl_sets/da1.zarr',
-            'memmap_raw': 'data/01_processed/ssl_sets/da1_raw.memmap',
-            'optional_tags': [],
-            'n_reads': 0,
-        },
-        'ob007': {
-            'bam': 'data/00_raw/unlabeled/ob007_kinetics_diploid.bam',
-            'zarr': 'data/01_processed/ssl_sets/ob007.zarr',
-            'memmap': 'data/01_processed/ssl_sets/ob007.memmap',
-            'memmap_raw':  'data/01_processed/ssl_sets/ob007_raw.memmap',
-            'memmap_filter_qual':  'data/01_processed/ssl_sets/ob007_filter_qual.memmap',
-            'memmap_fwdrev': 'data/01_processed/ssl_sets/ob007_fwdrev.memmap',
-            'ssl_pair_val': 'data/01_processed/val_sets/ssl_pair_val_ob007_v1.memmap',
-            'ssl_pair_val_fwdrev': 'data/01_processed/val_sets/ssl_pair_val_ob007_fwdrev.memmap',
-            'optional_tags': ['sm', 'sx'],
-            'n_reads': 0,
-        },
-        'yoran': {
-            'bam': 'data/00_raw/unlabeled/yoran_kinetics_diploid.bam',
-            'zarr': 'data/01_processed/ssl_sets/yoran.zarr',
-            'memmap': 'data/01_processed/ssl_sets/yoran.memmap',
-            'memmap_raw':  'data/01_processed/ssl_sets/yoran_raw.memmap',
-            'memmap_filter_qual':  'data/01_processed/ssl_sets/yoran_filter_qual.memmap',
-            'memmap_fwdrev': 'data/01_processed/ssl_sets/yoran_fwdrev.memmap',
-            'ssl_pair_val': 'data/01_processed/val_sets/ssl_pair_val_yoran_v1.memmap',
-            'ssl_pair_val_fwdrev': 'data/01_processed/val_sets/ssl_pair_val_yoran_fwdrev.memmap',
-            'optional_tags': ['sm', 'sx'],
-            'n_reads': 0,
-        },
         'cpg_pos': {
             'bam': 'data/00_raw/labeled/methylated_hifi_reads.bam',
             'zarr': 'data/01_processed/ssl_sets/cpg_pos.zarr',
-            'memmap': 'data/01_processed/val_sets/cpg_pos_v2.memmap',
-            'memmap_fwdrev': 'data/01_processed/val_sets/cpg_pos_fwdrev.memmap',
             'memmap_v3': 'data/01_processed/val_sets/cpg_pos_v3.memmap',
             'optional_tags': [],
             'n_reads': 0,
@@ -100,37 +69,17 @@ CONFIG = {
         'cpg_neg': {
             'bam': 'data/00_raw/labeled/unmethylated_hifi_reads.bam',
             'zarr': 'data/01_processed/ssl_sets/cpg_neg.zarr',
-            'memmap': 'data/01_processed/val_sets/cpg_neg_v2.memmap',
-            'memmap_fwdrev': 'data/01_processed/val_sets/cpg_neg_fwdrev.memmap',
             'memmap_v3': 'data/01_processed/val_sets/cpg_neg_v3.memmap',
             'optional_tags': [],
             'n_reads': 0,
         },
-        'cpg_pos_subset': {
-            'bam': 'data/00_raw/labeled/methylated_subset.bam',
-            'zarr': 'data/01_processed/ssl_sets/cpg_pos_subset.zarr',
-            'memmap': 'data/01_processed/val_sets/cpg_pos_subset.memmap',
-            'optional_tags': [],
-            'n_reads': 0,
-        },
-        'cpg_neg_subset': {
-            'bam': 'data/00_raw/labeled/unmethylated_subset.bam',
-            'zarr': 'data/01_processed/ssl_sets/cpg_neg_subset.zarr',
-            'memmap': 'data/01_processed/val_sets/cpg_neg_subset.memmap',
-            'optional_tags': [],
-            'n_reads': 0,
-        },
-    },
-    # Native-oriented rebuilds of the aligned BAMs (docs/indexing_bug_v3.md,
-    # defect B): the same BAM through `scripts.bam_to_zarr_v3` into a new zarr
-    # root, then the v3 SSL memmap (defect C) and its pair-val set. Registered
-    # through register_dataset with the v3 zarr template; the old `yoran`
-    # entry and its stores are untouched. Folded into `datasets` once the
-    # fix is accepted (fix plan, fold-in list).
-    'datasets_v3': {
+        # Native-oriented rebuild of the aligned pretraining BAM through
+        # `scripts.bam_to_zarr_v3` (the zarr_template key selects the writer), then the
+        # v3 SSL memmap and its pair-val set. ssl_64 trained on it.
         'yoran_v3': {
             'bam': 'data/00_raw/unlabeled/yoran_kinetics_diploid.bam',
             'zarr': 'data/01_processed/ssl_sets/yoran_v3.zarr',
+            'zarr_template': templates.zarr_conversion_v3,
             'memmap_raw_v3': 'data/01_processed/ssl_sets/yoran_raw_v3.memmap',
             'ssl_pair_val_v3': 'data/01_processed/val_sets/ssl_pair_val_yoran_v3.memmap',
             'optional_tags': ['sm', 'sx'],
@@ -192,47 +141,49 @@ CONFIG = {
                                           'Workspaces/chcharlton/train-m6A-calling/'
                                           'paper_v1/results/semi_2_2_score_precision.tsv'),
         },
-        # Different SMRT cell of the same 2.2 run: external test set.
-        'm6a_2_2_cell2': {
-            'source': 'data/00_raw/labeled/m6a/PS00109_3_val_npy',
-            'output': 'data/01_processed/val_sets/m6a_2_2_cell2.memmap',
-            'split_spec': 'test:1.0',
-            'chemistry': 'sequel_ii_2.2',
-            'label_provenance': ('ipdSummary GMM MM/ML tags, min_ml 200 presumed '
-                                 '(m6adata defaults); not semi-supervised-refined '
-                                 '(verified 2026-08-26)'),
-            'reference_model': ('/faststorage/project/mutationalscanning/Workspaces/'
-                                'chcharlton/train-m6A-calling/paper_v1/models/'
-                                'm6A_2_2_semi_supervised_cnn.best.torch.pickle.pt'),
-            'reference_precision_table': ('/faststorage/project/mutationalscanning/'
-                                          'Workspaces/chcharlton/train-m6A-calling/'
-                                          'paper_v1/results/semi_2_2_score_precision.tsv'),
-        },
-        'm6a_revio': {
-            'source': 'data/00_raw/labeled/m6a/Revio.GM12878.244.ec.6_train_npy',
-            'output': 'data/01_processed/val_sets/m6a_revio.memmap',
-            'split_spec': 'train:0.70,val1:0.10,val2:0.10,val3:0.10',
-            'chemistry': 'revio',
-            'label_provenance': ('ipdSummary GMM MM/ML tags, min_ml 244 / ec 6 '
-                                 '(encoded in source filename); not '
-                                 'semi-supervised-refined (verified 2026-08-26)'),
-        },
     },
 }
 
+# SSL checkpoint selection. `auto_best:<ssl_dir>` picks the milestone with the best val1
+# linear-probe top-1 from <ssl_dir>/probe_history_val1.csv at fine-tune run time.
+#
+# The ssl_58 probe curves are FROZEN ARTIFACTS, not targets: they were written on the v2
+# CpG windows (2026-05-20 to 08-26, before the v3 store existed), they selected every
+# manuscript checkpoint, and ST2 and S4 draw them. No target produces them, so gwf can
+# never rewrite them; a rewrite would mark every ssl_58_best fine-tune target stale and
+# re-selecting on v3 is a deliberate experiment, not a side effect (decided 2026-10-16).
+FROZEN_PROBES = [templates.abs_path(f'scripts/experiments/ssl_58_autoencoder_grid/{d}/probe_history_val1.csv')
+                 for d in ('size_d128_L4_long', 'size_d256_L8_long', 'size_d512_L8_long',
+                           'size_d768_L8_long', 'size_d1024_L8', 'size_d1024_L8_long')]
+for _p in FROZEN_PROBES:
+    if not os.path.exists(_p):
+        raise FileNotFoundError(f'frozen probe artifact missing: {_p}')
+
+# Any other encoder (ssl_64 and later) gets one shared reprobe target on the corrected
+# windows, the same store its fine-tune arms train on. Pinned here, never taken from an
+# experiment config (before 2026-10-16 the first experiment in FINETUNE_EXPERIMENTS set
+# the paths, so dropping finetune_example would have redefined the targets on m6A data).
+REPROBE_DATA = {
+    'pos_train': 'data/01_processed/val_sets/cpg_pos_v3.memmap/train',
+    'neg_train': 'data/01_processed/val_sets/cpg_neg_v3.memmap/train',
+    'pos_val1': 'data/01_processed/val_sets/cpg_pos_v3.memmap/val1',
+    'neg_val1': 'data/01_processed/val_sets/cpg_neg_v3.memmap/val1',
+}
+REPROBE_RESOURCES = {'cores': 8, 'memory': '64gb', 'walltime': '12:00:00', 'gpus': 1, 'partition': 'gpu-h200'}
+
 # Fine-tune sweeps. Each entry expands to one single-GPU target per
-# arch x init x train_size combo, plus a shared reprobe target per SSL encoder.
+# arch x init x train_size combo, plus the shared reprobe target per SSL encoder.
 FINETUNE_EXPERIMENTS = [
     'scripts/experiments/finetune_example/config.yaml',
     # m6A grid (docs/fiberseq_m6a_dataset.md): 4 archs x {random, ssl_58_best}
     # x {1k, 5k, 10k, 100k, 8M}. Renamed from m6a_pilot_2_2 2026-09-01 when
     # the d768-only pilot was expanded to the full grid; both benchmarks share
     # the five-size ladder. Submit BY NAME - group sweeps pull stale targets.
-    # Its reprobe dirs dedup against finetune_example's.
+    # Shares the reprobe targets (REPROBE_DATA).
     'scripts/experiments/m6a_grid_2_2/config.yaml',
     # Frozen-encoder anchor for the low-n 5mC grid (d128 negative-transfer
     # mechanism check, 2026-08-31): d128+d768, ssl init only, n {1k, 5k}.
-    # Its reprobe dirs dedup against finetune_example's.
+    # Shares the reprobe targets (REPROBE_DATA).
     'scripts/experiments/finetune_lown_frozen/config.yaml',
     # Uniform-3e-4 low-n arm (LR-instability fix candidate, 2026-08-31):
     # 4 archs x 2 inits x n {1k, 5k}, one factor changed vs finetune_example.
@@ -244,7 +195,7 @@ FINETUNE_EXPERIMENTS = [
     # is an early-stopping lottery (patience 8 eval points is ~18 steps on
     # the geomspace schedule; killed reps score 0.07-0.10 below same-cell
     # survivors), and the truncated frozen anchor does not escape it.
-    # Reprobe dirs dedup against finetune_example's. Submit BY NAME:
+    # Shares the reprobe targets (REPROBE_DATA). Submit BY NAME:
     # ft_collect chains every ft + fteval; the pred leaves by pattern.
     'scripts/experiments/finetune_frozen_full/config.yaml',
     'scripts/experiments/m6a_frozen_full/config.yaml',
@@ -264,7 +215,7 @@ FINETUNE_EXPERIMENTS = [
     # 8M capped at 312,500 steps) on the full ladder with the replicate
     # block, both inits, BOTH benchmarks. Same data/archs/inits/ladder as
     # finetune_example and m6a_grid_2_2; own gwf group (`stable_joint`).
-    # Reprobe dirs dedup against finetune_example's. Submit BY NAME.
+    # Shares the reprobe targets (REPROBE_DATA). Submit BY NAME.
     'scripts/experiments/finetune_stable_joint/config.yaml',
     'scripts/experiments/m6a_stable_joint/config.yaml',
     # 2026-09-19: the frozen arm on the fixed CpG store (cpg_*_v3, docs/indexing_bug_v3.md defect A)
@@ -303,35 +254,24 @@ gwf = Workflow(defaults={'account': 'mutationalscanning'})
 # key names both the CONFIG entry and the target suffix (`<name>_to_<key>`).
 # Adding a variant is one row here plus the key in a dataset entry.
 SSL_VARIANTS = {
-    'memmap':             (templates.memmap_conversion,        {'profile': True,
-                                                                'normalize': True}),
-    'memmap_raw':         (templates.memmap_conversion,        {'profile': True,
-                                                                'normalize': False,
-                                                                'shards': 0}),
-    'memmap_filter_qual': (templates.memmap_conversion,        {'profile': True,
-                                                                'normalize': False,
-                                                                'filter_qual': True,
-                                                                'shards': 500}),
-    'memmap_fwdrev':      (templates.memmap_fwdrev_conversion, {'profile': True}),
     # both strand views from their own kinetics, on a native-oriented zarr (docs/indexing_bug_v3.md, defect C)
-    'memmap_raw_v3':      (templates.memmap_conversion_v3,     {'shards': 0}),
+    'memmap_raw_v3': (templates.memmap_conversion_v3, {'shards': 0}),
 }
 
 CPG_VARIANTS = {
-    'memmap':        (templates.memmap_cpg_conversion,        {}),
-    'memmap_fwdrev': (templates.memmap_cpg_fwdrev_conversion, {}),
-    # reverse view unflipped, same rows / order / split as `memmap` (docs/indexing_bug_v3.md, defect A)
-    'memmap_v3':     (templates.memmap_cpg_conversion_v3,     {}),
+    # reverse view unflipped, same rows / order / split as the retired v2 windows (docs/indexing_bug_v3.md, defect A)
+    'memmap_v3': (templates.memmap_cpg_conversion_v3, {}),
 }
 
 
 ############################# DATA TARGETS #####################################
 
-def register_dataset(name, data, zarr_template=templates.zarr_conversion):
-    """BAM -> zarr -> the memmap variants this dataset declares, plus the
-    downstream steps that consume them (validation, SSL pair-val sets).
-    `zarr_template` selects the BAM -> zarr writer at registration time
-    (`templates.zarr_conversion_v3` for the native-oriented rebuilds)."""
+def register_dataset(name, data):
+    """BAM -> zarr -> the memmap variants this dataset declares, plus the SSL
+    pair-val set that consumes the raw memmap. The entry's `zarr_template` key
+    selects the BAM -> zarr writer (`templates.zarr_conversion_v3` for the
+    native-oriented rebuild; the default writer for the unaligned CpG BAMs)."""
+    zarr_template = data.get('zarr_template', templates.zarr_conversion)
     zarr_target = gwf.target_from_template(
         name=f'{name}_to_zarr',
         template=zarr_template(
@@ -366,21 +306,9 @@ def register_dataset(name, data, zarr_template=templates.zarr_conversion):
     if name.startswith('cpg'):
         return
 
-    if 'memmap' in built:
-        gwf.target_from_template(
-            name=f'{name}_validation',
-            template=templates.validate_memmap(
-                memmap_path=built['memmap'].outputs['out_file'],
-                config_path=CONFIG['data_config'],
-                group='data',
-            ),
-        )
-
-    # The pair-val sets consume a memmap built above, so they are wired
+    # The pair-val set consumes the memmap built above, so it is wired
     # explicitly rather than driven off the variant table.
-    for pair_key, source_key in (('ssl_pair_val', 'memmap_raw'),
-                                 ('ssl_pair_val_fwdrev', 'memmap_fwdrev'),
-                                 ('ssl_pair_val_v3', 'memmap_raw_v3')):
+    for pair_key, source_key in (('ssl_pair_val_v3', 'memmap_raw_v3'),):
         if pair_key not in data:
             continue
         if source_key not in built:
@@ -545,12 +473,12 @@ def register_finetune(config_path):
     # level. Absent -> the single unnamed recipe and nothing changes.
     recipes = expand_recipe_axes(config.get('recipe_axes'))
 
-    needs_reprobe = {}
+    needs_reprobe = []  # SSL run dirs whose val1 probe this experiment's auto_best reads
     for arch_name in config['architectures']:
         for init_name, init_spec in config['inits'].items():
             ckpt_arg, ckpt_input, ssl_dir = resolve_init(init_spec, arch_name)
-            if ssl_dir:
-                needs_reprobe[ssl_dir] = config
+            if ssl_dir and ssl_dir not in needs_reprobe:
+                needs_reprobe.append(ssl_dir)
 
             for recipe_name, overrides in recipes.items():
                 recipe_part = f'_{recipe_name}' if recipe_name else ''
@@ -581,22 +509,27 @@ def register_finetune(config_path):
     return needs_reprobe
 
 
-def register_reprobe(ssl_dir, config):
+def register_reprobe(ssl_dir):
     """Refresh one SSL encoder's val1 probe curve -- the input to the SSL ArgMax.
 
-    Registered after the fine-tune targets that consume its output, which is fine:
-    gwf resolves dependencies from declared input/output paths, not registration
-    order. Basename keeps the name readable in `gwf status`.
+    Skipped for the frozen ssl_58 artifacts (FROZEN_PROBES): their csv is read as a
+    plain file. Probe data and resources come from REPROBE_DATA / REPROBE_RESOURCES,
+    never from an experiment config. Registered after the fine-tune targets that
+    consume its output, which is fine: gwf resolves dependencies from declared
+    input/output paths, not registration order. Basename keeps the name readable in
+    `gwf status`.
     """
+    if os.path.join(ssl_dir, 'probe_history_val1.csv') in FROZEN_PROBES:
+        return
     gwf.target_from_template(
         name='reprobe_' + templates.sanitize(os.path.basename(ssl_dir)),
         template=templates.reprobe(
             ssl_dir_abs=ssl_dir,
-            pos_train=config['pos_data_train'],
-            neg_train=config['neg_data_train'],
-            pos_val1=config['pos_data_val1'],
-            neg_val1=config['neg_data_val1'],
-            resources=config.get('resources', {}),
+            pos_train=REPROBE_DATA['pos_train'],
+            neg_train=REPROBE_DATA['neg_train'],
+            pos_val1=REPROBE_DATA['pos_val1'],
+            neg_val1=REPROBE_DATA['neg_val1'],
+            resources=dict(REPROBE_RESOURCES),
             group='finetune',
         ),
     )
@@ -790,9 +723,6 @@ def register_ssl(config_path):
 for _name, _data in CONFIG['datasets'].items():
     register_dataset(_name, _data)
 
-for _name, _data in CONFIG.get('datasets_v3', {}).items():
-    register_dataset(_name, _data, zarr_template=templates.zarr_conversion_v3)
-
 for _name, _data in CONFIG.get('tissue_datasets', {}).items():
     register_tissue_dataset(_name, _data)
 
@@ -800,14 +730,15 @@ for _name, _data in CONFIG.get('m6a_datasets', {}).items():
     register_m6a_dataset(_name, _data)
 
 # Fine-tune combos first; each experiment reports the encoders it needs reprobed.
-# setdefault dedups across experiments, first one wins.
-_needs_reprobe = {}
+# One reprobe target per encoder that is not a frozen artifact, in first-seen order.
+_needs_reprobe = []
 for _cfg in FINETUNE_EXPERIMENTS:
-    for _ssl_dir, _ssl_cfg in register_finetune(templates.abs_path(_cfg)).items():
-        _needs_reprobe.setdefault(_ssl_dir, _ssl_cfg)
+    for _ssl_dir in register_finetune(templates.abs_path(_cfg)):
+        if _ssl_dir not in _needs_reprobe:
+            _needs_reprobe.append(_ssl_dir)
 
-for _ssl_dir, _ssl_cfg in _needs_reprobe.items():
-    register_reprobe(_ssl_dir, _ssl_cfg)
+for _ssl_dir in _needs_reprobe:
+    register_reprobe(_ssl_dir)
 
 # Analysis half: prediction dumps + the held-out val3 eval, per experiment.
 # Each experiment that keeps its fteval contributes its CSV to ft_collect;
@@ -1244,82 +1175,5 @@ gwf.target_from_template(
         item_outputs=[templates.abs_path(p) for p in all_outputs()],
         out_json=templates.abs_path(MANIFEST),
         group='report',
-    ),
-)
-
-
-############################# SMOKE TARGETS ####################################
-# One-off scaffolding from the original ob007 bring-up: a norm-stats injection
-# and a 30-shard memmap + its validation. Not part of any dataset's pipeline --
-# kept because they are the cheapest way to exercise the chain end to end.
-
-_ob007_zarr = CONFIG['datasets']['ob007']['zarr']
-
-gwf.target_from_template(
-    name='stats_test',
-    template=templates.inject_norm_stats(
-        zarr_path=_ob007_zarr,
-        chunk_stride=CONFIG['stats']['chunk_stride'],
-        idx_stride=CONFIG['stats']['idx_stride'],
-        num_threads=CONFIG['stats']['num_threads'],
-        group='data',
-    ),
-)
-
-_test_memmap = gwf.target_from_template(
-    name='zarr_to_memmap_test',
-    template=templates.memmap_conversion(
-        zarr_path=_ob007_zarr,
-        output_path='data/01_processed/ssl_sets/ob007_test.memmap',
-        config_path=CONFIG['data_config'],
-        shards=30,
-        context=4096,
-        shard_size=16384,
-        fwd_features=['seq', 'fi', 'fp'],
-        rev_features=['seq', 'ri', 'rp'],
-        reverse_complement=True,
-        profile=True,
-        normalize=True,
-        group='data',
-    ),
-)
-
-gwf.target_from_template(
-    name='validate_memmap_test',
-    template=templates.validate_memmap(
-        memmap_path=_test_memmap.outputs['out_file'],
-        config_path=CONFIG['data_config'],
-        group='data',
-    ),
-)
-
-
-############################# PARTITION RE-CHECK ###############################
-# Diagnostic for the 2026-08-14 four-way CpG memmap rebuild: re-probe a single
-# frozen ssl_58 milestone (the d768 auto_best winner, step_3520000, symlinked
-# into the experiment dir) against the regenerated train/val1 partition and
-# compare with its probe_history_val1.csv row (top1 0.713256 / auroc 0.790928;
-# the probe fit is unseeded, so within ~0.01 passes). Unlike the sweep reprobe
-# targets, whose curves predate the rebuild by design, this one declares the
-# rebuilt memmap roots as inputs. See the experiment dir's README.md.
-
-_pos_root = CONFIG['datasets']['cpg_pos']['memmap']
-_neg_root = CONFIG['datasets']['cpg_neg']['memmap']
-
-gwf.target_from_template(
-    name='partition_reprobe_test_1',
-    template=templates.reprobe(
-        ssl_dir_abs=templates.abs_path('scripts/experiments/partition_reprobe_test_1'),
-        pos_train=os.path.join(_pos_root, 'train'),
-        neg_train=os.path.join(_neg_root, 'train'),
-        pos_val1=os.path.join(_pos_root, 'val1'),
-        neg_val1=os.path.join(_neg_root, 'val1'),
-        # gpu-short: L40S node gn-1001, 2h partition cap. The probe underuses a
-        # GPU, so it should not occupy an H200; gpu-l40s (gn-1002) is typically
-        # deep-queued, gpu-short schedules immediately.
-        resources={'walltime': '01:00:00', 'partition': 'gpu-short'},
-        out_csv='probe_recheck.csv',
-        extra_inputs=[_pos_root, _neg_root],
-        group='data',
     ),
 )

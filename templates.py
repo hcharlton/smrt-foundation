@@ -41,7 +41,6 @@ _slurm.OPTION_FLAGS.setdefault('gpus', '--gpus ')
 BAM_SCAN = {'cores': 12, 'memory': '128gb', 'walltime': '18:00:00'}   # BAM -> zarr
 MEMMAP   = {'cores': 8,  'memory': '64gb',  'walltime': '18:00:00'}   # zarr -> memmap
 PAIR_VAL = {'cores': 4,  'memory': '32gb',  'walltime': '04:00:00'}   # pair-val build
-VALIDATE = {'cores': 4,  'memory': '32gb',  'walltime': '00:30:00'}   # fidelity check
 
 # Fine-tune / reprobe fallbacks, overridable from an experiment config's
 # `resources:` block.
@@ -154,53 +153,6 @@ python -m scripts.bam_to_zarr_v3 \
                            spec=spec, group=group)
 
 
-def memmap_conversion(
-    zarr_path,
-    output_path,
-    config_path,
-    shard_size=16384,
-    shards=0,
-    context=4096,
-    fwd_features=('seq', 'fi', 'fp'),
-    rev_features=('seq', 'ri', 'rp'),
-    reverse_complement=True,
-    normalize=False,
-    filter_qual=False,
-    profile=False,
-    *,
-    group,
-):
-    """zarr -> 4-channel SSL memmap shards (full-read segments)."""
-    inputs = {'in_file': zarr_path}
-    outputs = {'out_file': output_path}
-
-    profiler_env = "TimeLINE_PROFILE=1" if profile else ""
-    rc_flag = "--reverse_complement" if reverse_complement else ""
-    norm_flag = "--normalize" if normalize else ""
-    filter_qual_flag = "--filter_qual" if filter_qual else ""
-    fwd_str = " ".join(fwd_features)
-    rev_str = " ".join(rev_features)
-
-    spec = f"""
-{conda_prelude()}
-
-{profiler_env} python -m scripts.zarr_to_memmap_instanceNorm \
-    --input_path {zarr_path} \
-    --output_path {output_path} \
-    --config_path {config_path} \
-    --shard_size {shard_size} \
-    --max_shards {shards} \
-    --context {context} \
-    --fwd_features {fwd_str} \
-    --rev_features {rev_str} \
-    {rc_flag} \
-    {norm_flag} \
-    {filter_qual_flag}
-"""
-    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
-                           spec=spec, group=group)
-
-
 def memmap_conversion_v3(zarr_path, output_path, config_path,
                          shard_size=16384, shards=0, context=4096,
                          fwd_features=('seq', 'fi', 'fp'),
@@ -237,65 +189,6 @@ python -m scripts.zarr_to_memmap_v3 \
                            spec=spec, group=group)
 
 
-def memmap_fwdrev_conversion(zarr_path, output_path, config_path,
-                             shard_size=16384, shards=0, context=4096,
-                             profile=False, *, group):
-    """6-channel paired-kinetics SSL memmap target.
-
-    Mirrors `memmap_conversion` but invokes `scripts.zarr_to_memmap_fwdrev`,
-    which writes one row per read segment with the channel layout
-    [seq, fi, fp, ri, rp, mask] and aligns reverse kinetics via
-    `ri[L-end:L-start][::-1]` (the v2 fix from the methyl pipeline). No
-    normalization, no filter_qual, no RC duplication on disk. Normalization 
-    is intended to happen in the dataset/dataloader.
-    """
-    inputs = {'in_file': zarr_path}
-    outputs = {'out_file': output_path}
-
-    profiler_env = "TimeLINE_PROFILE=1" if profile else ""
-    spec = f"""
-{conda_prelude()}
-
-{profiler_env} python -m scripts.zarr_to_memmap_fwdrev \
-    --input_path {zarr_path} \
-    --output_path {output_path} \
-    --config_path {config_path} \
-    --shard_size {shard_size} \
-    --max_shards {shards} \
-    --context {context}
-"""
-    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
-                           spec=spec, group=group)
-
-
-def memmap_cpg_conversion(zarr_path, output_path, config_path,
-                          shard_size=4 * 2**20, shards=0, context=32,
-                          val1_pct=0.10, val2_pct=0.10, val3_pct=0.10,
-                          seed=42, profile=False, *, group):
-    """zarr -> CpG-centred labelled windows, four-way split (train/val1/val2/val3)."""
-    inputs = {'in_file': zarr_path}
-    outputs = {'out_file': f'{output_path}'}
-
-    profiler_env = "TimeLINE_PROFILE=1" if profile else ""
-    spec = f"""
-{conda_prelude()}
-
-{profiler_env} python -m scripts.zarr_to_methyl_memmap_v2 \
-    --input_path {zarr_path} \
-    --output_path {output_path} \
-    --config_path {config_path} \
-    --shard_size {shard_size} \
-    --max_shards {shards} \
-    --context {context} \
-    --val1_pct {val1_pct} \
-    --val2_pct {val2_pct} \
-    --val3_pct {val3_pct} \
-    --seed {seed}
-"""
-    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
-                           spec=spec, group=group)
-
-
 def memmap_cpg_conversion_v3(zarr_path, output_path, config_path,
                              shard_size=4 * 2**20, shards=0, context=32,
                              val1_pct=0.10, val2_pct=0.10, val3_pct=0.10,
@@ -313,42 +206,6 @@ def memmap_cpg_conversion_v3(zarr_path, output_path, config_path,
 {conda_prelude()}
 
 python -m scripts.zarr_to_methyl_memmap_v3 \
-    --input_path {zarr_path} \
-    --output_path {output_path} \
-    --config_path {config_path} \
-    --shard_size {shard_size} \
-    --max_shards {shards} \
-    --context {context} \
-    --val1_pct {val1_pct} \
-    --val2_pct {val2_pct} \
-    --val3_pct {val3_pct} \
-    --seed {seed}
-"""
-    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**MEMMAP},
-                           spec=spec, group=group)
-
-
-def memmap_cpg_fwdrev_conversion(zarr_path, output_path, config_path,
-                                 shard_size=4 * 2**20, shards=0, context=32,
-                                 val1_pct=0.10, val2_pct=0.10, val3_pct=0.10,
-                                 seed=42, profile=False, *, group):
-    """6-channel paired-kinetics CpG val memmap target.
-
-    Mirrors `memmap_cpg_conversion` but invokes
-    `scripts.zarr_to_methyl_memmap_fwdrev`, which writes one
-    forward-strand-anchored 6-channel window per CpG site (vs. v2's two
-    4-channel windows). Reverse kinetics use the v2 alignment fix.
-    Same four-way read-level split (permutation_v1, seed 42) as v2, so
-    read-to-split assignment matches the cpg_*_v2 memmaps.
-    """
-    inputs = {'in_file': zarr_path}
-    outputs = {'out_file': f'{output_path}'}
-
-    profiler_env = "TimeLINE_PROFILE=1" if profile else ""
-    spec = f"""
-{conda_prelude()}
-
-{profiler_env} python -m scripts.zarr_to_methyl_memmap_fwdrev \
     --input_path {zarr_path} \
     --output_path {output_path} \
     --config_path {config_path} \
@@ -648,35 +505,26 @@ def ssl_pretrain(exp_dir, config, *, group):
                            spec=spec, group=group)
 
 
-def reprobe(ssl_dir_abs, pos_train, neg_train, pos_val1, neg_val1, resources,
-            *, group, out_csv='probe_history_val1.csv', extra_inputs=()):
+def reprobe(ssl_dir_abs, pos_train, neg_train, pos_val1, neg_val1, resources, *, group):
     """Re-run the linear probe on every SSL milestone against val1.
 
-    Regenerates the "Top1 Accuracies" curve (analysis/finetuning.jpg) under the
-    current partition: the in-training probe history used the old two-way split
-    and would leak val2/val3 into SSL selection. Incremental (skips steps
-    already in the CSV).
+    The val1 probe curve is the input of the SSL checkpoint selection (`auto_best`).
+    Incremental (skips steps already in the CSV).
 
-    No declared inputs by default: gwf runs this only when the CSV is missing,
-    so the already-reprobed *_long dirs are skipped even after a data rebuild
-    (their curves predate it by design). Delete the CSV to force a refresh
-    after retraining the encoder; reprobe then appends only the new milestones.
-
-    `out_csv`/`extra_inputs` exist for diagnostic targets (partition_reprobe_test_1)
-    that write a scratch CSV and DO declare their data as inputs. The --out_csv
-    flag is emitted only when non-default so the sweep targets' specs are
-    byte-identical to before these parameters existed.
+    No declared inputs: gwf runs this only when the CSV is missing. The ssl_58 curves
+    are frozen artifacts (workflow.py FROZEN_PROBES) and get no target at all; a new
+    encoder's target runs once and appends only new milestones after a resume. Delete
+    the CSV to force a refresh after retraining an encoder.
     """
-    out_path = os.path.join(ssl_dir_abs, out_csv)
-    out_csv_flag = f" \\\n    --out_csv {out_csv}" if out_csv != 'probe_history_val1.csv' else ''
+    out_path = os.path.join(ssl_dir_abs, 'probe_history_val1.csv')
     spec = f"""
 {venv_prelude()}
 python -m scripts.ft_eval reprobe \\
     --exp_dir {ssl_dir_abs} \\
     --probe_pos_train {pos_train} --probe_neg_train {neg_train} \\
-    --probe_pos_val {pos_val1} --probe_neg_val {neg_val1}{out_csv_flag}
+    --probe_pos_val {pos_val1} --probe_neg_val {neg_val1}
 """
-    return AnonymousTarget(inputs=list(extra_inputs), outputs=[out_path],
+    return AnonymousTarget(inputs=[], outputs=[out_path],
                            options=gpu_options(resources), spec=spec, group=group)
 
 
@@ -730,42 +578,6 @@ python -m scripts.finetune \\
 
 
 ############################# VALIDATION #######################################
-
-def validate_memmap(memmap_path, config_path, *, group):
-    """Fidelity check on a written SSL memmap; writes validation.log beside it."""
-    inputs = {'in_file': memmap_path}
-    outputs = {'out_file': os.path.join(memmap_path, 'validation.log')}
-
-    spec = f"""
-{conda_prelude()}
-
-python -m scripts.validate_memmap_instanceNorm \
-    --input_path {memmap_path}\
-    --config_path {config_path}
-"""
-    return AnonymousTarget(inputs=inputs, outputs=outputs, options={**VALIDATE},
-                           spec=spec, group=group)
-
-
-def inject_norm_stats(zarr_path, chunk_stride, idx_stride, num_threads, group=None):
-    """Compute per-feature normalization statistics and write them into the zarr."""
-    sentinel = f"{zarr_path}.stats_added"
-    inputs = {'infile': zarr_path}
-    outputs = {'sentinel': sentinel}
-    options = {'cores': num_threads, 'memory': '256gb', 'walltime': '02:00:00'}
-
-    spec = f"""
-{conda_prelude()}
-python -m scripts.inject_norm_stats \
-    --input_path {zarr_path} \
-    --chunk_stride {chunk_stride} \
-    --idx_stride {idx_stride} \
-    --num_threads {num_threads}
-touch {sentinel}
-"""
-    return AnonymousTarget(inputs=inputs, outputs=outputs, options=options,
-                           spec=spec, group=group)
-
 
 ############################# ANALYSIS #########################################
 # The report-generation half of the DAG: per-combo prediction dumps and the

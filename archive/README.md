@@ -150,3 +150,18 @@ ft_smoke/ (tests/test_predict_eval.py reads its checkpoint) and m6a_ft_smoke/smo
 Removed, not archived: report/smrt-foundation-manuscript.txt, the 2026-10-05 manuscript draft
 (tracked only in ceed1de); its copy is tracking/drafts/2026-10-05_manuscript.txt, beside the
 rest of the untracked manuscript record.
+
+## workflow.py, modules C3 / C4 and the D1 amendment of the 2026-10 cleanup (2026-10-16)
+
+The DAG no longer builds or reruns anything on the v1 or v2 stores. Thirty-five targets were
+retired; their exact gwf specs are in archive/retired_targets_2026-10-16.md (copied from the
+target dump taken before the edit). The stores themselves stay on disk as frozen artifacts:
+completed targets read them as plain file inputs, nothing can rebuild them.
+
+| What | Retired | Still on disk, read by |
+|------|---------|------------------------|
+| CONFIG entries da1, ob007, yoran (old zarr and memmaps, filter_qual, fwdrev, pair-val v1), cpg_pos / cpg_neg `memmap` (v2) and `memmap_fwdrev`, cpg_*_subset, m6a_2_2_cell2, m6a_revio, CONFIG['stats'] | 2026-10-16 | yoran_raw.memmap: S6, the strand-view anchor, dataset_inventory, the ssl_58 configs. cpg_*_v2: the completed old-store arms, the strand-view anchor. ssl_pair_val_ob007_v1 / yoran_v1: the ssl_58 configs. The rest: nothing (deletion candidates, cleanup plan module M) |
+| Variant tables: SSL `memmap`, `memmap_raw`, `memmap_filter_qual`, `memmap_fwdrev`; CpG `memmap`, `memmap_fwdrev`; the `_validation` branch; the v1 and fwdrev pair-val rows | 2026-10-16 | |
+| templates: memmap_conversion, memmap_fwdrev_conversion, memmap_cpg_conversion, memmap_cpg_fwdrev_conversion, validate_memmap, inject_norm_stats, VALIDATE; reprobe lost its diagnostic out_csv / extra_inputs parameters | 2026-10-16 | |
+| SMOKE block (stats_test, zarr_to_memmap_test, validate_memmap_test) and PARTITION RE-CHECK (partition_reprobe_test_1; its directory moves to archive/experiments/ in the next step) | 2026-10-16 | |
+| The four reprobe_size_*_long targets: the ssl_58 probe curves are frozen artifacts (workflow.py FROZEN_PROBES, six csv files checked at import); any new encoder gets a reprobe on the v3 windows (REPROBE_DATA) | 2026-10-16 | probe_history_val1.csv of the four _long runs: 1,296 completed ssl_58_best fine-tune targets, ST2, S4 |
