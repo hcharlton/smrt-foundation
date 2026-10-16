@@ -1,8 +1,11 @@
 """Supplementary Table 3: the three datasets, read from the data itself.
 
-Pretraining corpus: BAM header (instrument, movie, library, kits), memmap
-schema and shard shapes (segments on disk now), and the segment count logged at
-job start (the ssl_58 d768 run). 5mC benchmark: BAM headers, zarr stores
+Pretraining corpus: BAM header (instrument, SMRT cells, library pools,
+biosamples, read groups, kits), zarr shapes (reads, bases), memmap schema and
+shard shapes (segments on disk now), the tiling of the zarr into the memmap
+(segments of the full tiling, reads covered per shard) and the segment count
+logged at job start (the ssl_58 d768 run), which the tiling maps to the reads
+the pretraining actually saw. 5mC benchmark: BAM headers, zarr stores
 (reads, bases), memmap schema (split scheme) and shard shapes (rows per split
 and class). m6A benchmark: memmap schema (chemistry, window geometry, label
 provenance, split scheme), shard shapes, partition.csv (fibers per split) and
@@ -63,14 +66,30 @@ def bam_header(dataset, cls=None):
 # ---------------------------------------------------------------- pretraining corpus
 ssl_schema = nested("pretraining", "schema")
 ssl_bam = bam_header("pretraining")
+header = {k: fact("pretraining", f"bam.{k}") for k in ("n_read_groups", "instruments", "movies", "libraries", "samples", "sort_order")}
+tiling = nested("pretraining", "tiling")
+reads_all, bases_all = fact("pretraining", "zarr.reads"), fact("pretraining", "zarr.bases")
+on_disk, n_shards = fact("pretraining", "rows"), fact("pretraining", "n_shards")
 logged = int(pl.read_parquet(SSL_RUNS).filter(pl.col("arch") == "d768_L8").sort("segment").row(-1, named=True)["rows_logged"])
+assert logged % tiling["shard_size"] == 0, f"logged segments {logged} are not whole shards of {tiling['shard_size']}"
+shards_logged = logged // tiling["shard_size"]
+reads_logged = tiling["reads_by_shard"][shards_logged]
 corpus = {
-    "source BAM": fact("pretraining", "bam.file"), **ssl_bam,
+    "source BAM": fact("pretraining", "bam.file"),
+    "instrument": ", ".join(header["instruments"]),
+    "SMRT cells (movies)": f"{len(header['movies'])}: " + ", ".join(header["movies"]),
+    "library pools": f"{len(header['libraries'])}: " + ", ".join(header["libraries"]),
+    "biosamples / read groups": f"{len(header['samples'])} / {header['n_read_groups']}",
+    "binding kit": ssl_bam["binding kit"], "sequencing kit": ssl_bam["sequencing kit"], "read type": ssl_bam["read type"],
+    "reads in the store": f"{reads_all:,} ({bases_all:,} bases; mean read length {bases_all / reads_all:,.0f})",
+    "read order": f"the BAM's order (@HD SO:{header['sort_order']})",
     "segment length (bases)": ssl_schema["output_shape"][1],
     "views per tile": "forward and reverse-complement" if ssl_schema["reverse_complement"] else "forward",
     "channels": ", ".join(ssl_schema["features"]),
-    "segments used in pretraining (logged at job start)": f"{logged:,}",
-    "segments on disk now": f"{fact('pretraining', 'rows'):,}",
+    "segments of the full tiling": f"{tiling['segments']:,} ({tiling['views']} x ceil(length / {tiling['context']}) per read)",
+    "segments on disk now": f"{on_disk:,} in {n_shards:,} shards of {tiling['shard_size']:,} ({on_disk / tiling['segments']:.1%} of the full tiling, in read order)",
+    "segments used in pretraining (logged at job start)": f"{logged:,} (the first {shards_logged:,} shards)",
+    "reads covered by the pretraining segments": f"{reads_logged:,} ({reads_logged / reads_all:.1%} of the reads in the store, the first in read order)",
     "labels": "none",
 }
 
@@ -133,8 +152,8 @@ def md_table(title, d):
 
 
 md = ["# Datasets", "", *md_table("Pretraining corpus", corpus), *md_table("5mC benchmark", cpg_table), *md_table("m6A benchmark", m6a_table),
-      "Sources (collected by scripts/dataset_inventory.py into data/02_analysis/datasets.parquet): BAM headers (@RG PM / PU / LB / SM / DS) via pysam; "
-      "memmap schema.json files; .npy shard headers for row counts; zarr indptr and data shapes for reads and bases; m6a_2_2.memmap/partition.csv; "
+      "Sources (collected by scripts/dataset_inventory.py into data/02_analysis/datasets.parquet): BAM headers (@HD SO; every @RG PM / PU / LB / SM, DS of the first) via pysam; "
+      "memmap schema.json files; .npy shard headers for row counts; zarr indptr and data shapes for reads and bases, and the indptr tiled as the SSL writer tiles it (segments per read, reads per shard); m6a_2_2.memmap/partition.csv; "
       "analysis/m6a_label_noise/stats.json; data/02_analysis/ssl_runs.parquet for the logged segment count. Species and library preparation are not recorded in these artifacts."]
 (OUT / "st3_datasets.md").write_text("\n".join(md) + "\n")
 pl.DataFrame([{"dataset": n, "item": k, "value": str(v)} for n, d in (("pretraining", corpus), ("5mC", cpg_table), ("m6A", m6a_table)) for k, v in d.items()]).write_csv(OUT / "st3_datasets.csv")
