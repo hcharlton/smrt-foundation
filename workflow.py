@@ -29,7 +29,7 @@ from gwf import Workflow
 
 import templates
 from scripts.utils.recipe_grid import expand_recipe_axes
-from scripts.utils.report_items import MANIFEST, REPORT_ITEMS, all_outputs
+from scripts.utils.report_items import MANIFEST, POLISHED_ITEMS, REPORT_ITEMS, all_outputs
 
 
 ############################# CONFIG ###########################################
@@ -225,6 +225,12 @@ FINETUNE_EXPERIMENTS = [
     # 2026-09-22: the stable arm on the fixed CpG store with the existing encoders (from scratch and SSL
     # fine-tuned series); with the frozen arm above, the full manuscript grid on correct data. Group cpgv3.
     'scripts/experiments/finetune_stable_joint_cpgv3/config.yaml',
+    # 2026-10-16: the from-scratch baseline's own recipe search at 1k / 5k / 10k on the corrected store
+    # (uniform LR x weight decay x batch size, 40 recipes, 40,000 steps per cell, random init, rep 0,
+    # val2 selection on 200k rows; no fteval, no preds). The winner per (width, size), chosen by
+    # report/supplement/scratch_search/winners.py, is confirmed with replicates and val3 in
+    # finetune_scratch_tuned_cpgv3 (supplement S13). Group scratch_search. Submit BY NAME.
+    'scripts/experiments/finetune_scratch_search_cpgv3/config.yaml',
 ]
 
 # SSL pretraining runs. One multi-GPU accelerate target each.
@@ -1157,6 +1163,22 @@ gwf.target_from_template(
     ),
 )
 
+# S13 selection: the winner per (width, size) of the from-scratch recipe search, from the
+# search's collected runs parquet and the stable arm's (the manuscript recipe's own cell), into
+# winners.parquet BESIDE the figure (plan ~/.claude/plans/i-want-to-generate-tidy-candle.md,
+# 2026-10-16). The confirmation experiment finetune_scratch_tuned_cpgv3 copies the winners
+# by hand into its recipes_by_cell block; the S13 figure reads the parquet.
+gwf.target_from_template(
+    name='s13_scratch_search_select',
+    template=templates.report_script(
+        script=templates.abs_path('report/supplement/scratch_search/winners.py'),
+        inputs=[templates.abs_path('data/02_analysis/finetune_scratch_search_cpgv3_runs.parquet'),
+                templates.abs_path('data/02_analysis/finetune_stable_joint_cpgv3_runs.parquet')],
+        outputs=[templates.abs_path('report/supplement/scratch_search/winners.parquet')],
+        group='report',
+    ),
+)
+
 for _name, _item in REPORT_ITEMS.items():
     gwf.target_from_template(
         name=_name,
@@ -1166,6 +1188,21 @@ for _name, _item in REPORT_ITEMS.items():
             outputs=[templates.abs_path(p) for p in _item['outputs']],
             group='report',
             options=_item.get('options'),  # only the figures that compute from shards ask for more than REPORT_OPTIONS
+        ),
+    )
+
+# The flat rewrite of the figure scripts (plan report-flat-style, 2026-10-16) renders beside report/
+# until each figure has been compared by eye: same inputs and options, script and outputs under
+# report_polished/, no manifest. The swap over report/ is a later step.
+for _name, _item in POLISHED_ITEMS.items():
+    gwf.target_from_template(
+        name=f'{_name}_polished',
+        template=templates.report_script(
+            script=templates.abs_path(_item['script']),
+            inputs=[templates.abs_path(p) for p in _item['inputs']],
+            outputs=[templates.abs_path(p) for p in _item['outputs']],
+            group='report_polished',
+            options=_item.get('options'),
         ),
     )
 

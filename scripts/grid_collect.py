@@ -34,8 +34,9 @@ from val3:
     vloss_min / vloss_final_over_min (memorisation: how far val loss climbs
     back above its minimum by the last eval).
 Provenance: recipe, init_name, arch, size, rep, seed, subset_offset,
-head_lr, encoder_lr, max_lr, pct_start, train_top_blocks (from the CSV's
-own columns where present; legacy CSVs leave the newer ones null).
+head_lr, encoder_lr, max_lr, pct_start, train_top_blocks, train_bs (from the
+CSV's own columns where present; legacy CSVs leave the newer ones null;
+train_bs added 2026-10-16 for the batch-size axis of the from-scratch search).
 """
 import argparse
 import math
@@ -146,7 +147,7 @@ def collect(exp_dir, config, arch=None):
         last = df.row(-1, named=True)
         prov = {k: last.get(k) for k in ('seed', 'subset_offset', 'head_lr',
                                           'encoder_lr', 'max_lr', 'pct_start',
-                                          'train_top_blocks')}
+                                          'train_top_blocks', 'train_bs')}
         total_steps = compute_total_steps(size, batch_size, scaling)
         run_rows.append({**ident, **prov, **trajectory_metrics(df, total_steps),
                          'results_csv': str(csv_path)})

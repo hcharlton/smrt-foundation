@@ -14,13 +14,14 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.utils.recipe_grid import (  # noqa: E402
-    _GWF_NAME, expand_recipe_axes, format_axis_value, format_override, parse_override,
+    _GWF_NAME, expand_recipe_axes, format_axis_value, format_override, parse_override, recipe_name,
 )
 from smrt_foundation.model import DirectClassifierSmallRF  # noqa: E402
 from tests.test_finetune_revamp import _run_finetune  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 GRID_CONFIG = ROOT / 'scripts' / 'experiments' / 'finetune_recipe_grid' / 'config.yaml'
+SEARCH_CONFIG = ROOT / 'scripts' / 'experiments' / 'finetune_scratch_search_cpgv3' / 'config.yaml'
 
 
 class TestExpandRecipeAxes:
@@ -55,6 +56,30 @@ class TestExpandRecipeAxes:
         assert format_axis_value('pct_start', 0.1) == 'w0.1'
         assert format_axis_value('train_top_blocks', None) == 'topall'
         assert format_axis_value('train_top_blocks', 3) == 'top3'
+        # the from-scratch search axes (2026-10-16): weight decay 0 as the integer 0 -> wd0
+        assert format_axis_value('max_lr', 3e-4) == 'lr3em4'
+        assert format_axis_value('weight_decay', 0) == 'wd0'
+        assert format_axis_value('weight_decay', 0.02) == 'wd0.02'
+        assert format_axis_value('batch_size', 512) == 'bs512'
+
+    def test_recipe_name_is_the_grid_name(self):
+        overrides = {'max_lr': 3e-4, 'weight_decay': 0.02, 'batch_size': 512}
+        assert recipe_name(overrides) == 'lr3em4_wd0.02_bs512'
+        grid = expand_recipe_axes({'max_lr': ['3e-4'], 'weight_decay': [0.02], 'batch_size': [512]})
+        assert grid == {'lr3em4_wd0.02_bs512': overrides}
+        with pytest.raises(ValueError, match='not a valid gwf name'):
+            recipe_name({'max_lr': 'a-b'})
+
+    def test_committed_search_config(self):
+        cfg = yaml.safe_load(open(SEARCH_CONFIG))
+        recipes = expand_recipe_axes(cfg['recipe_axes'])
+        assert len(recipes) == 40
+        assert all(_GWF_NAME.match(name) for name in recipes)
+        assert list(recipes)[0] == 'lr3em5_wd0_bs64' and list(recipes)[-1] == 'lr3em3_wd0.3_bs512'
+        assert cfg['classifier']['head_lr'] is None and cfg['classifier']['encoder_lr'] is None
+        assert cfg['scaling']['min_steps'] == cfg['scaling']['max_steps'] == 40000
+        assert cfg['analysis'] == {'preds': False, 'fteval': False, 'collect': True}
+        assert list(cfg['inits']) == ['random'] and cfg['train_sizes'] == [1000, 5000, 10000]
 
     def test_committed_grid_config(self):
         cfg = yaml.safe_load(open(GRID_CONFIG))

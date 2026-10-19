@@ -31,9 +31,12 @@ import re
 # name components, so they must satisfy it: no dashes, so 3e-3 -> 3em3.
 _GWF_NAME = re.compile(r'^[a-zA-Z_][a-zA-Z0-9._]*$')
 
-# Name prefixes per axis key; unknown keys use the key itself.
+# Name prefixes per axis key; unknown keys use the key itself. The last three
+# were added 2026-10-16 for the from-scratch recipe search (lr3em4_wd0.02_bs512);
+# no earlier recipe used those keys, so every existing name is unchanged.
 _PREFIX = {'head_lr': 'h', 'encoder_lr': 'e', 'pct_start': 'w',
-           'train_top_blocks': 'top'}
+           'train_top_blocks': 'top',
+           'max_lr': 'lr', 'weight_decay': 'wd', 'batch_size': 'bs'}
 
 
 def parse_override(text):
@@ -77,6 +80,16 @@ def format_axis_value(key, value):
     return f'{prefix}{value}'
 
 
+def recipe_name(overrides):
+    """The name of one recipe from its {classifier_key: value} overrides, in
+    the dict's key order: `lr3em4_wd0.02_bs512`. The single definition behind
+    a grid's names and a `recipes_by_cell` config's per-cell names."""
+    name = '_'.join(format_axis_value(k, v) for k, v in overrides.items())
+    if not _GWF_NAME.match(name):
+        raise ValueError(f'recipe name {name!r} is not a valid gwf name component')
+    return name
+
+
 def expand_recipe_axes(axes):
     """{recipe_name: {classifier_key: value}} over the cartesian product of
     `axes`, in itertools.product order (first key slowest). No axes -> the
@@ -91,10 +104,9 @@ def expand_recipe_axes(axes):
             raise ValueError(f'recipe axis {key!r} has duplicate values: {vals}')
     recipes = {}
     for combo in itertools.product(*values):
-        name = '_'.join(format_axis_value(k, v) for k, v in zip(keys, combo))
-        if not _GWF_NAME.match(name):
-            raise ValueError(f'recipe name {name!r} is not a valid gwf name component')
+        overrides = dict(zip(keys, combo))
+        name = recipe_name(overrides)
         if name in recipes:
             raise ValueError(f'duplicate recipe name {name!r}')
-        recipes[name] = dict(zip(keys, combo))
+        recipes[name] = overrides
     return recipes
