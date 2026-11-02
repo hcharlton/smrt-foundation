@@ -1,17 +1,21 @@
 dataset,item,value
 pretraining,source BAM,yoran_kinetics_diploid.bam
 pretraining,instrument,REVIO
-pretraining,movie,m84108_260128_170854_s1
-pretraining,library,2025_63_sperm_pool2
-pretraining,sample,BioSample6
+pretraining,SMRT cells (movies),"10: m84108_250708_182754_s4, m84108_250930_153107_s2, m84108_251007_115244_s1, m84108_260120_175010_s3, m84108_260120_195315_s2, m84108_260120_215618_s4, m84108_260120_235923_s1, m84108_260128_150543_s3, m84108_260128_170854_s1, m84108_260128_191201_s2"
+pretraining,library pools,"5: 2025_32_162pool, 2025_32_162pool2, 2025_63_sperm_pool, 2025_63_sperm_pool2, 32_blood_pool"
+pretraining,biosamples / read groups,10 / 24
 pretraining,binding kit,103-496-900
 pretraining,sequencing kit,103-496-700
 pretraining,read type,CCS
+pretraining,reads in the store,"23,412,948 (348,090,581,425 bases; mean read length 14,867)"
+pretraining,read order,the BAM's order (@HD SO:coordinate)
 pretraining,segment length (bases),4096
 pretraining,views per tile,forward and reverse-complement
 pretraining,channels,"seq, fi, fp, mask"
-pretraining,segments used in pretraining (logged at job start),"108,216,320"
-pretraining,segments on disk now,"134,299,648"
+pretraining,segments of the full tiling,"192,970,492 (2 x ceil(length / 4096) per read)"
+pretraining,segments on disk now,"134,299,648 in 8,197 shards of 16,384 (69.6% of the full tiling, in read order)"
+pretraining,segments used in pretraining (logged at job start),"108,216,320 (the first 6,605 shards)"
+pretraining,reads covered by the pretraining segments,"13,135,127 (56.1% of the reads in the store, the first in read order)"
 pretraining,labels,none
 5mC,source BAMs,"methylated_hifi_reads.bam (positive class), unmethylated_hifi_reads.bam (negative class)"
 5mC,instrument / movies,"SEQUELII; m64168_200823_191315 (pos), m64168_200820_000733 (neg); one SMRT cell each"

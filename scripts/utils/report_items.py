@@ -189,9 +189,38 @@ REPORT_ITEMS = {
         'outputs': [f'report/supplement/selection_cost/{f}.csv' for f in
                     ('runs', 'cells', 'lifts', 'sign_totals', 'label_efficiency')],
     },
+    's13_scratch_search': {  # the from-scratch baseline at the search winner of each cell (finetune_scratch_tuned_cpgv3) against the manuscript recipe, val3, one point per replicate, identity line
+        'script': 'report/supplement/scratch_search/plot.py',
+        'inputs': [f'{A}/ft_metrics.parquet'],
+        'outputs': ['report/supplement/scratch_search/s13_scratch_search.svg',
+                    'report/supplement/scratch_search/s13_scratch_search.png'],
+    },
+    's14_scratch_search_landscape': {  # the whole from-scratch recipe search on val2 and where its winner stands; winners.parquet is written by winners.py in the same folder (gwf target s13_scratch_search_select)
+        'script': 'report/supplement/scratch_search/plot_landscape.py',
+        'inputs': [f'{A}/finetune_scratch_search_cpgv3_runs.parquet', f'{A}/finetune_stable_joint_cpgv3_runs.parquet',
+                   f'{A}/finetune_frozen_full_cpgv3_runs.parquet', 'report/supplement/scratch_search/winners.parquet'],
+        'outputs': ['report/supplement/scratch_search/s14_scratch_search_landscape.svg',
+                    'report/supplement/scratch_search/s14_scratch_search_landscape.png'],
+    },
+    's15_raw_logistic': {  # logistic regression on the raw normalised window beside the three deep series, corrected store; raw_logistic.parquet is written by collect.py in the same folder (gwf target s15_raw_logistic_collect)
+        'script': 'report/supplement/raw_logistic/plot.py',
+        'inputs': ['report/supplement/raw_logistic/raw_logistic.parquet', f'{A}/ft_metrics.parquet', 'analysis/5mc_ipd_floor_v3/stats.json'],
+        'outputs': ['report/supplement/raw_logistic/s15_raw_logistic.svg',
+                    'report/supplement/raw_logistic/s15_raw_logistic.png'],
+    },
 }
 
 MANIFEST = 'report/MANIFEST.json'
+
+POLISHED = ['s1_ipd_floors', 's5_strand_views', 's9_selection_cost', 's10_loss_vs_probe', 's11_checkpoint_rule',
+            's12_ssl_families', 's12b_ssl_families_direction',  # the flat rewrite, phase 1 (2026-10-16)
+            's3_readout_stability', 's4_pretraining_probe',  # phase 2: the same without their stats.json
+            's6_kinetics_distributions', 's7_readout_pca', 's8_mean_windows']  # phase 3: compute from the stores, exposition only
+POLISHED_ITEMS = {  # the same figure from its rewritten script under report_polished/, svg and png only, rendered beside report/ until checked by eye
+    name: {**item, 'script': item['script'].replace('report/', 'report_polished/', 1),
+           'outputs': [o.replace('report/', 'report_polished/', 1) for o in item['outputs'] if not o.endswith('stats.json')]}
+    for name, item in REPORT_ITEMS.items() if name in POLISHED
+}
 
 
 def all_outputs():

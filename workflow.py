@@ -28,7 +28,7 @@ import yaml
 from gwf import Workflow
 
 import templates
-from scripts.utils.recipe_grid import expand_recipe_axes
+from scripts.utils.recipe_grid import cell_recipes
 from scripts.utils.report_items import MANIFEST, POLISHED_ITEMS, REPORT_ITEMS, all_outputs
 
 
@@ -231,6 +231,10 @@ FINETUNE_EXPERIMENTS = [
     # report/supplement/scratch_search/winners.py, is confirmed with replicates and val3 in
     # finetune_scratch_tuned_cpgv3 (supplement S13). Group scratch_search. Submit BY NAME.
     'scripts/experiments/finetune_scratch_search_cpgv3/config.yaml',
+    # 2026-10-21: the confirmation stage of that search: the winner of each (width, size) cell (recipes_by_cell,
+    # from report/supplement/scratch_search/winners.parquet) rerun with the arms' replicates (5 / 5 / 3), val2
+    # selection on 1M rows and the val3 evaluation; 52 runs + fteval, joins ft_metrics. Group scratch_tuned.
+    'scripts/experiments/finetune_scratch_tuned_cpgv3/config.yaml',
 ]
 
 # SSL pretraining runs. One multi-GPU accelerate target each.
@@ -474,10 +478,13 @@ def register_finetune(config_path):
     # reps get `_r<rep>` names and leaf suffixes. Sizes without an entry run
     # once; finetune.py owns the rep -> (seed, chunk) mapping.
     reps_by_size = config.get('replicates_by_train_size') or {}
-    # Recipe grids: `recipe_axes` expands to {name: classifier overrides}, one
-    # more target dimension (`ft_<exp>_<recipe>_...`) and one more out-dir
-    # level. Absent -> the single unnamed recipe and nothing changes.
-    recipes = expand_recipe_axes(config.get('recipe_axes'))
+    # Recipes per cell (scripts/utils/recipe_grid.py cell_recipes): `recipe_axes`
+    # expands to {name: classifier overrides} in every cell, one more target
+    # dimension (`ft_<exp>_<recipe>_...`) and one more out-dir level;
+    # `recipes_by_cell` names one recipe per (arch, train_size) and nothing for
+    # the other cells (2026-10-16). Absent -> the single unnamed recipe and
+    # nothing changes. register_analysis walks the same map.
+    recipes = cell_recipes(config)
 
     needs_reprobe = []  # SSL run dirs whose val1 probe this experiment's auto_best reads
     for arch_name in config['architectures']:
@@ -486,9 +493,9 @@ def register_finetune(config_path):
             if ssl_dir and ssl_dir not in needs_reprobe:
                 needs_reprobe.append(ssl_dir)
 
-            for recipe_name, overrides in recipes.items():
-                recipe_part = f'_{recipe_name}' if recipe_name else ''
-                for train_size in config['train_sizes']:
+            for train_size in config['train_sizes']:
+                for recipe_name, overrides in recipes[(arch_name, train_size)].items():
+                    recipe_part = f'_{recipe_name}' if recipe_name else ''
                     for rep in range(reps_by_size.get(train_size, 1)):
                         out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size,
                                                 rep, recipe=recipe_name)
@@ -592,14 +599,18 @@ def register_analysis(config_path):
     # inputs span every run. Rep-0 pred names and paths are byte-identical
     # whether or not replicate_preds is set; only rep > 0 is gated on it.
     reps_by_size = config.get('replicates_by_train_size') or {}
-    recipes = expand_recipe_axes(config.get('recipe_axes'))
+    recipes = cell_recipes(config)
+    # The named recipes, for ft_eval's walker (it keeps a recipe-layout run only
+    # when told its recipe); empty for recipe-less experiments, so their fteval
+    # spec is unchanged.
+    named_recipes = sorted({name for cell in recipes.values() for name in cell if name})
 
     combo_files, pred_val3 = [], []
     for arch_name in config['architectures']:
         for init_name in config['inits']:
-            for recipe_name in recipes:
-                recipe_part = f'_{recipe_name}' if recipe_name else ''
-                for train_size in config['train_sizes']:
+            for train_size in config['train_sizes']:
+                for recipe_name in recipes[(arch_name, train_size)]:
+                    recipe_part = f'_{recipe_name}' if recipe_name else ''
                     for rep in range(reps_by_size.get(train_size, 1)):
                         out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size,
                                                 rep, recipe=recipe_name)
@@ -637,6 +648,8 @@ def register_analysis(config_path):
             neg_root=neg_root,
             group='analysis',
             data_inputs=[pos_root, neg_root],
+            recipes=named_recipes,
+            resources=analysis_cfg.get('fteval_resources'),  # optional partition / walltime override (None = gpu-h200, 8 h)
         ),
     )
     return {'fteval_csv': target.outputs[0], 'pred_val3': pred_val3}
@@ -1176,6 +1189,23 @@ gwf.target_from_template(
                 templates.abs_path('data/02_analysis/finetune_stable_joint_cpgv3_runs.parquet')],
         outputs=[templates.abs_path('report/supplement/scratch_search/winners.parquet')],
         group='report',
+    ),
+)
+
+# S15 collector: logistic regression on the raw normalised 32-base window over the label
+# ladder on the corrected CpG store (the arms' chunks and replicates, the networks'
+# normalisation, C on val2, the 1M val3 rows ft_eval scores), into raw_logistic.parquet
+# BESIDE the figure (2026-10-22). Inputs are the six shard_00000 files the fits read.
+_S15_SHARDS = [f'data/01_processed/val_sets/cpg_{_c}_v3.memmap/{_s}/shard_00000.npy'
+               for _s in ('train', 'val2', 'val3') for _c in ('pos', 'neg')]
+gwf.target_from_template(
+    name='s15_raw_logistic_collect',
+    template=templates.report_script(
+        script=templates.abs_path('report/supplement/raw_logistic/collect.py'),
+        inputs=[templates.abs_path(p) for p in _S15_SHARDS],
+        outputs=[templates.abs_path('report/supplement/raw_logistic/raw_logistic.parquet')],
+        group='report',
+        options={'cores': 8, 'memory': '48gb', 'walltime': '04:00:00'},
     ),
 )
 

@@ -110,3 +110,34 @@ def expand_recipe_axes(axes):
             raise ValueError(f'duplicate recipe name {name!r}')
         recipes[name] = overrides
     return recipes
+
+
+def cell_recipes(config):
+    """{(arch, train_size): {recipe_name: overrides}} for every cell a fine-tune
+    config runs. `recipe_axes` puts the same grid in every cell (and no key at
+    all the single unnamed recipe {None: {}}); `recipes_by_cell`, a mapping
+    arch -> train_size -> {classifier key: value}, puts one named recipe in each
+    listed cell and nothing in the others (2026-10-16, the confirmation stage of
+    the from-scratch recipe search: the winner of each cell). The two keys are
+    exclusive; a cell outside architectures x train_sizes is an error."""
+    axes, by_cell = config.get('recipe_axes'), config.get('recipes_by_cell')
+    if axes and by_cell:
+        raise ValueError('recipe_axes and recipes_by_cell are exclusive')
+    archs, sizes = list(config['architectures']), list(config['train_sizes'])
+    if by_cell is None:
+        grid = expand_recipe_axes(axes)
+        return {(a, s): grid for a in archs for s in sizes}
+    unknown = [(a, s) for a, m in by_cell.items() for s in (m or {})
+               if a not in archs or s not in sizes]
+    if unknown:
+        raise ValueError(f'recipes_by_cell names cells outside architectures x train_sizes: {unknown}')
+    cells = {}
+    for a in archs:
+        for s in sizes:
+            overrides = (by_cell.get(a) or {}).get(s)
+            if not overrides:
+                cells[(a, s)] = {}
+                continue
+            overrides = {k: parse_override(v) if isinstance(v, str) else v for k, v in overrides.items()}
+            cells[(a, s)] = {recipe_name(overrides): overrides}
+    return cells

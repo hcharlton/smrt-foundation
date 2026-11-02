@@ -116,8 +116,8 @@ def panel(name):
     title = alt.TitleParams(name, subtitle=f"best of {N_PC} components: PC{best + 1}, AUROC {s['auroc'][best]:.3f}",
                             fontWeight="normal", subtitleFontSize=10, subtitleColor="#52514e")
     return alt.Chart(s["points"]).mark_circle(size=9, opacity=0.45).encode(
-        alt.X("pc1:Q").scale(domain=padded(s["points"]["pc1"]), nice=False).title(f"PC1 ({s['variance'][0]:.1%} of variance)"),
-        alt.Y("pc2:Q").scale(domain=padded(s["points"]["pc2"]), nice=False).title(f"PC2 ({s['variance'][1]:.1%} of variance)"),
+        alt.X("pc1:Q").scale(domain=padded(s["points"]["pc1"]), nice=False).title(f"PC1"),
+        alt.Y("pc2:Q").scale(domain=padded(s["points"]["pc2"]), nice=False).title(f"PC2"),
         alt.Color("class:N").scale(domain=list(CLASSES), range=list(CLASSES.values())).title(None)).properties(width=SIDE, height=SIDE, title=title)
 
 

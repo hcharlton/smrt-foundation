@@ -35,6 +35,7 @@
     "data/00_raw/unlabeled/yoran_kinetics_diploid.bam",
     "data/01_processed/ssl_sets/cpg_neg.zarr",
     "data/01_processed/ssl_sets/cpg_pos.zarr",
+    "data/01_processed/ssl_sets/yoran.zarr",
     "data/01_processed/ssl_sets/yoran_raw.memmap",
     "data/01_processed/ssl_sets/yoran_raw.memmap/schema.json",
     "data/01_processed/val_sets/cpg_neg_v3.memmap/train",

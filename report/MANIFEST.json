@@ -1,7 +1,7 @@
 {
   "generated_by": "scripts/report_manifest.py",
   "git": {
-    "commit": "85d24ed38ffcaaa1e975143ee306dcc0ae985cd0",
+    "commit": "68c7d96c7cdf6ec40df7d7de34f98d6ae3ebc093",
     "dirty": true
   },
   "items": {
@@ -127,19 +127,19 @@
     },
     "s10_loss_vs_probe": {
       "inputs": {
-        "data/02_analysis/ssl64_probe_curves.parquet": "240c3e40dae76b59051786e87fdd819467587a597eae8c2ce449cc7e44cee968",
-        "data/02_analysis/ssl_loss_milestones.parquet": "0b91621bab7a23d86662821270f1e3f36450fdb17e53976333a9d6d5919d5b04",
+        "data/02_analysis/ssl64_probe_curves.parquet": "552b9e859f97f054c99d190e4133d84889405f98e2d8b18e2ba40dd6b7fce593",
+        "data/02_analysis/ssl_loss_milestones.parquet": "8b2d727e38b411ea1d03a6c942a89ff3196b1adc28d0d9d726b199e1218a1377",
         "data/02_analysis/ssl_probe_curves.parquet": "2181b84a750f9ae0009492cf4b1a552672c8ac5820b26e8f0990f07826ed4e92",
         "data/02_analysis/ssl_runs.parquet": "be4b143d20fc5c584ae8d46c036e360d0230cd90a84d0e47a4a3e1e525fccf60"
       },
       "outputs": {
         "report/supplement/loss_vs_probe/s10_loss_vs_probe.png": {
-          "sha256": "8ce4259b43e599f0d54d5a84506847f8cea50d72e8264633583a727c0a127493",
-          "size": 4064020
+          "sha256": "f0f8eba5a4c0d6a345e51cad843d128f79bf671b21ffa6f7d770d34d161c698f",
+          "size": 4135145
         },
         "report/supplement/loss_vs_probe/s10_loss_vs_probe.svg": {
-          "sha256": "d1bc3aab2b17794bc08dd278d0c5e6d911c3631936accc7b6652edf440ad0ffc",
-          "size": 2148229
+          "sha256": "17210ebc5035bb74828f48bb458751bd6c5d8a213419364c0812f5f16a19979a",
+          "size": 2314594
         }
       },
       "script": {
@@ -149,7 +149,7 @@
     },
     "s11_checkpoint_rule": {
       "inputs": {
-        "data/02_analysis/ssl_loss_milestones.parquet": "0b91621bab7a23d86662821270f1e3f36450fdb17e53976333a9d6d5919d5b04",
+        "data/02_analysis/ssl_loss_milestones.parquet": "8b2d727e38b411ea1d03a6c942a89ff3196b1adc28d0d9d726b199e1218a1377",
         "data/02_analysis/ssl_probe_curves.parquet": "2181b84a750f9ae0009492cf4b1a552672c8ac5820b26e8f0990f07826ed4e92",
         "data/02_analysis/ssl_runs.parquet": "be4b143d20fc5c584ae8d46c036e360d0230cd90a84d0e47a4a3e1e525fccf60"
       },
@@ -166,6 +166,44 @@
       "script": {
         "path": "report/supplement/checkpoint_rule/plot.py",
         "sha256": "4db5274cc80c41f6b6cecbd5fcd1c4378782d10942187cb1fc45ba7541d59c1e"
+      }
+    },
+    "s12_ssl_families": {
+      "inputs": {
+        "report/supplement/ssl_families/probe.parquet": "9071e7a1e1cf1c05d9d2ec375818c0eace20498b53f3550222e5ee0733e69e01"
+      },
+      "outputs": {
+        "report/supplement/ssl_families/s12_ssl_families.png": {
+          "sha256": "1691afdbebfcc8d302b225d2e28a077ecc21fa7fe85af13d000c68769229a41c",
+          "size": 4114219
+        },
+        "report/supplement/ssl_families/s12_ssl_families.svg": {
+          "sha256": "d3a4379af73bf48c59f39b401ef899c5144cfb817891541bda3b1744e1fa69d5",
+          "size": 463077
+        }
+      },
+      "script": {
+        "path": "report/supplement/ssl_families/plot.py",
+        "sha256": "0b622ce6942a46697092cbf259bcb5a6981c027e8214449e8fcde3076a81f8b2"
+      }
+    },
+    "s12b_ssl_families_direction": {
+      "inputs": {
+        "report/supplement/ssl_families/probe.parquet": "9071e7a1e1cf1c05d9d2ec375818c0eace20498b53f3550222e5ee0733e69e01"
+      },
+      "outputs": {
+        "report/supplement/ssl_families/s12b_ssl_families_direction.png": {
+          "sha256": "682e61ec3738bfdb15240c217980285180f4beb28913a6c3c952ad1b1ed3e451",
+          "size": 351146
+        },
+        "report/supplement/ssl_families/s12b_ssl_families_direction.svg": {
+          "sha256": "a25d5948da7c63331048a71143b6c55e1e639e7c162d6909e803d13bbeddfabd",
+          "size": 26758
+        }
+      },
+      "script": {
+        "path": "report/supplement/ssl_families/plot_direction.py",
+        "sha256": "e2d826a0b6e1e612c82afbf33298e1f49fe2cb20b98342b66d9569cfa26afdb4"
       }
     },
     "s1_ipd_floors": {
@@ -186,6 +224,25 @@
       "script": {
         "path": "report/supplement/ipd_floors/plot.py",
         "sha256": "aef93df3d41b8491ef5cb9b4d1a68f619aed9fcf003b2e06f73bf31471a234de"
+      }
+    },
+    "s2_frozen_random": {
+      "inputs": {
+        "data/02_analysis/ft_metrics.parquet": "f95b9575de301982282024e2ad46e4fa22f8103c8accdde2df1cec96cf8b5a34"
+      },
+      "outputs": {
+        "report/supplement/frozen_random/s2_frozen_random.png": {
+          "sha256": "bd28e74ab674a7b034167a6c66477bec681cb067c62f23794dbe50d7f7cd4ae1",
+          "size": 190811
+        },
+        "report/supplement/frozen_random/s2_frozen_random.svg": {
+          "sha256": "ad34ddf967899b002eff5500b0a449fe3dec4682e1bed9a77f23be28cb687014",
+          "size": 14017
+        }
+      },
+      "script": {
+        "path": "report/supplement/frozen_random/plot.py",
+        "sha256": "95b2d27e6584274f024c655f1c6e901f09c4278795ffe1ec88c2463ffc713879"
       }
     },
     "s3_readout_stability": {
@@ -293,17 +350,17 @@
       },
       "outputs": {
         "report/supplement/readout_pca/s7_readout_pca.png": {
-          "sha256": "88ac41def48e8323a0d3aedfe883dc5ee9c33a7643764ba7471e0b12bf026717",
-          "size": 2076822
+          "sha256": "2bf26d0f7589c00ebeea13ca53565b8fa7e2ebd96caff2944152a3c5d0dc7691",
+          "size": 1994236
         },
         "report/supplement/readout_pca/s7_readout_pca.svg": {
-          "sha256": "1e04eb918b7c4667fe91e3f96e7d7914b24a6ee35f87642d65216e73edea24e0",
-          "size": 3027980
+          "sha256": "cabbc8e74b11bf79afcc9928867aa89903058f6bbd040fb9cebc3018b6d3aadc",
+          "size": 2676746
         }
       },
       "script": {
         "path": "report/supplement/readout_pca/plot.py",
-        "sha256": "954166a378bfea762efa56ddc9ef6e9912fd78194293f2cce3f04cd36969e679"
+        "sha256": "219a768302233451e08a7978ffb1ed20d489ea87eb09a7c16ba484952633942e"
       }
     },
     "s8_mean_windows": {
@@ -998,26 +1055,26 @@
     "st3_datasets": {
       "inputs": {
         "analysis/m6a_label_noise/stats.json": "d8ac40f142553dbf86572ea125438dd5db142f397df91c19cb8e40f7954688d4",
-        "data/02_analysis/datasets.parquet": "43f4cc741e677d9170060bc71360da8fc1cb3fcb3c81d6297ee6de08bde932ff",
+        "data/02_analysis/datasets.parquet": "1645b78b54daa2a81c1028bc49d3a047e7dc19acf133a2ac67ab1423669768ff",
         "data/02_analysis/ssl_runs.parquet": "be4b143d20fc5c584ae8d46c036e360d0230cd90a84d0e47a4a3e1e525fccf60"
       },
       "outputs": {
         "report/datasets/provenance.json": {
-          "sha256": "9717a99100472acd0bf522d23783892cddfa11924ef41e1a6159cfe9b6fad29b",
-          "size": 3490
+          "sha256": "a72263ae5b56be42dccc02732e87b94280bca20eb81fdff8ae76dd9d689a1a18",
+          "size": 3535
         },
         "report/datasets/st3_datasets.csv": {
-          "sha256": "70550750bb73c62d4bb001cd6a1e27ab1a9a4df6096eefc6de1fae597b00e0d1",
-          "size": 3098
+          "sha256": "cb462ea7828321c632ddb009ca5e0f40ba57d336cd531b4001dd86a59e2dc277",
+          "size": 3899
         },
         "report/datasets/st3_datasets.md": {
-          "sha256": "93106d03b3e5f8eea6502711c6568b55a3f0ede4343474735794eeb76b54d134",
-          "size": 3612
+          "sha256": "3400eacdd656e739c306b3ea5e07b8966f94a8960995228eb45fc9dd1ca04b9d",
+          "size": 4491
         }
       },
       "script": {
         "path": "report/datasets/make_table.py",
-        "sha256": "9753b09c9855db1fbfbd3a97c97ba4e2e2b2b5d054a8f7a547d27fde0d8774ba"
+        "sha256": "d29fce95aa3fd5ad8d37e906712486601cd7aa5d366996acc834fabafd065c28"
       }
     },
     "st4_evaluation_contract": {

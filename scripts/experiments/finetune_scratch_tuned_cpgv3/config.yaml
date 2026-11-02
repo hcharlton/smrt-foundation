@@ -1,0 +1,117 @@
+# The from-scratch baseline at the recipe its own search chose, confirmed with replicates and the
+# val3 evaluation (2026-10-16; plan ~/.claude/plans/i-want-to-generate-tidy-candle.md, Phase 3;
+# methodology 10-16; supplement figure S13 panel b). Copy of finetune_scratch_search_cpgv3/config.yaml
+# with: `recipes_by_cell` (one winner per width and size, from winners.parquet) instead of
+# `recipe_axes`; the arms' replicate block (5 / 5 / 3); val2 selection on 1M rows; fteval on. Every
+# run pairs rep-for-rep with finetune_stable_joint_cpgv3's random init (same chunk, same seed), so
+# the paired lifts of the main figures can be recomputed against this baseline.
+# Submit BY NAME: gwf run ft_collect (chains the 52 runs, the fteval, the collect).
+experiment_type: 'supervised'
+experiment_name: 'finetune_scratch_tuned'
+run_message: >-
+  Tuned from-scratch baseline: each (width, size) cell at the winner of the from-scratch
+  recipe search (finetune_scratch_search_cpgv3, winners.parquet), replicates 5 / 5 / 3 on the
+  arms' chunks and seeds, val2 selection on 1M rows, fteval on val3. Submit BY NAME.
+
+# Own gwf group so `gwf status -g finetune` stays readable; the collect target stays in `analysis`.
+group: scratch_tuned
+
+# Every cell on gpu-short (L40S, 2 h cap): d768 at batch 512 about 0.12 s per step plus 40
+# evaluations of 1M rows at about 15 s each, about 91 min; the evaluation batch follows the
+# recipe's batch, so a batch-64 winner evaluates in eight times the passes.
+resources:
+  cores: 8
+  memory: 64gb
+  walltime: "02:00:00"
+  gpus: 1
+  partition: gpu-short
+
+# Corrected CpG store (cpg_*_v3), the same leaves as the manuscript arms. val2 selects the
+# checkpoint inside a run (1M rows, the arms' rule); fteval scores it on val3.
+pos_data_train: 'data/01_processed/val_sets/cpg_pos_v3.memmap/train'
+neg_data_train: 'data/01_processed/val_sets/cpg_neg_v3.memmap/train'
+pos_data_val1: 'data/01_processed/val_sets/cpg_pos_v3.memmap/val1'
+neg_data_val1: 'data/01_processed/val_sets/cpg_neg_v3.memmap/val1'
+pos_data_val: 'data/01_processed/val_sets/cpg_pos_v3.memmap/val2'
+neg_data_val: 'data/01_processed/val_sets/cpg_neg_v3.memmap/val2'
+
+# The manuscript's four widths, verbatim (n_head as pretrained; irrelevant for a random init
+# but kept so the cell is the same architecture as the arms' from-scratch run).
+architectures:
+  d128_L4: { d_model: 128, n_layers: 4, n_head: 2 }
+  d256_L8: { d_model: 256, n_layers: 8, n_head: 4 }
+  d512_L8: { d_model: 512, n_layers: 8, n_head: 8 }
+  d768_L8: { d_model: 768, n_layers: 8, n_head: 12 }
+
+inits:
+  random:
+    checkpoint: null
+
+# The rungs of the strongest claims, with the arms' replicate block: rep r trains on the per-class
+# chunk at offset r * n with seed 42 + r, so every run pairs with the manuscript arms' run of the
+# same (width, size, rep).
+train_sizes: [1000, 5000, 10000]
+replicates_by_train_size:
+  1000: 5
+  5000: 5
+  10000: 3
+
+# Fixed fields; the three searched keys are overridden per cell (recipes_by_cell below) and travel as
+# explicit --override flags in every target spec. head_lr / encoder_lr null = one AdamW group at max_lr.
+classifier:
+  context: 32
+  weight_decay: 0.02     # overridden per cell
+  pct_start: 0.3         # the arm's warmup fraction; over 40,000 steps a 12,000-step ramp
+  batch_size: 512        # overridden per cell
+  max_lr: 3e-4           # overridden per cell; the single rate for head and encoder
+  head_lr: null
+  encoder_lr: null
+  label_smoothing: 0.0
+  freeze_encoder: false
+  select_metric: accuracy  # the arms' rule
+
+# One recipe per (width, size): the winner of finetune_scratch_search_cpgv3 in that cell, copied BY
+# HAND from report/supplement/scratch_search/winners.parquet (target s13_scratch_search_select).
+# Write max_lr as in the search axes (3e-4, not 0.0003) and weight decay 0 as the integer 0, so the
+# recipe name equals the search's (lr<rate>_wd<decay>_bs<batch>, scripts/utils/recipe_grid.py
+# cell_recipes). The twelve winners below were copied from winners.parquet of 2026-10-20 21:17 (the
+# search landed 10-20; s13_scratch_search_select, log row 10-16).
+recipes_by_cell:
+  d128_L4:
+    1000: { max_lr: 1e-4, weight_decay: 0, batch_size: 64 }   # lr1em4_wd0_bs64, val2 0.7069, +0.0207 over the manuscript recipe
+    5000: { max_lr: 1e-3, weight_decay: 0.1, batch_size: 512 }   # lr1em3_wd0.1_bs512, val2 0.7584, +0.0161 over the manuscript recipe
+    10000: { max_lr: 3e-3, weight_decay: 0, batch_size: 512 }   # lr3em3_wd0_bs512, val2 0.7712, +0.0153 over the manuscript recipe
+  d256_L8:
+    1000: { max_lr: 1e-3, weight_decay: 0.02, batch_size: 64 }   # lr1em3_wd0.02_bs64, val2 0.7059, +0.0023 over the manuscript recipe
+    5000: { max_lr: 1e-4, weight_decay: 0.1, batch_size: 512 }   # lr1em4_wd0.1_bs512, val2 0.7546, +0.0126 over the manuscript recipe
+    10000: { max_lr: 3e-4, weight_decay: 0.3, batch_size: 64 }   # lr3em4_wd0.3_bs64, val2 0.7746, +0.0133 over the manuscript recipe
+  d512_L8:
+    1000: { max_lr: 1e-3, weight_decay: 0.1, batch_size: 64 }   # lr1em3_wd0.1_bs64, val2 0.7133, +0.0080 over the manuscript recipe
+    5000: { max_lr: 3e-5, weight_decay: 0, batch_size: 512 }   # lr3em5_wd0_bs512, val2 0.7657, +0.0207 over the manuscript recipe
+    10000: { max_lr: 3e-4, weight_decay: 0, batch_size: 512 }   # lr3em4_wd0_bs512, val2 0.7819, +0.0084 over the manuscript recipe
+  d768_L8:
+    1000: { max_lr: 1e-3, weight_decay: 0, batch_size: 512 }   # lr1em3_wd0_bs512, val2 0.7137, +0.0091 over the manuscript recipe
+    5000: { max_lr: 1e-3, weight_decay: 0.3, batch_size: 512 }   # lr1em3_wd0.3_bs512, val2 0.7581, +0.0099 over the manuscript recipe
+    10000: { max_lr: 3e-5, weight_decay: 0.3, batch_size: 512 }   # lr3em5_wd0.3_bs512, val2 0.7815, +0.0116 over the manuscript recipe
+
+# The search's budget verbatim (40,000 steps, 40 evaluations from step 20), selection on the arms'
+# 1M val2 rows instead of the search's 200k.
+scaling:
+  val_limit: 1000000
+  max_epochs: 100000
+  min_steps: 40000
+  max_steps: 40000
+  n_evals: 40
+  first_eval_step: 20
+  early_stop_patience: 0
+  early_stop_min_evals: 10
+
+# fteval on (default): val3 AUROC per run into inter_ssl_eval.csv -> ft_collect -> ft_metrics.parquet
+# under experiment finetune_scratch_tuned_cpgv3 with the recipe column filled (templates.ft_evaluate
+# passes --recipes). No prediction dumps. collect_<exp> for the val2 trajectories.
+# fteval_resources (2026-10-21): the evaluation of these 52 checkpoints runs on gpu-short (L40S, 2 h
+# cap) instead of the default gpu-h200 / 8 h, whose queue held a 400-job array ahead of it.
+analysis:
+  preds: false
+  collect: true
+  fteval_resources: { partition: gpu-short, walltime: "02:00:00" }

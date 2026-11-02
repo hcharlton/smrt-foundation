@@ -6,17 +6,21 @@
 |---|---|
 | source BAM | yoran_kinetics_diploid.bam |
 | instrument | REVIO |
-| movie | m84108_260128_170854_s1 |
-| library | 2025_63_sperm_pool2 |
-| sample | BioSample6 |
+| SMRT cells (movies) | 10: m84108_250708_182754_s4, m84108_250930_153107_s2, m84108_251007_115244_s1, m84108_260120_175010_s3, m84108_260120_195315_s2, m84108_260120_215618_s4, m84108_260120_235923_s1, m84108_260128_150543_s3, m84108_260128_170854_s1, m84108_260128_191201_s2 |
+| library pools | 5: 2025_32_162pool, 2025_32_162pool2, 2025_63_sperm_pool, 2025_63_sperm_pool2, 32_blood_pool |
+| biosamples / read groups | 10 / 24 |
 | binding kit | 103-496-900 |
 | sequencing kit | 103-496-700 |
 | read type | CCS |
+| reads in the store | 23,412,948 (348,090,581,425 bases; mean read length 14,867) |
+| read order | the BAM's order (@HD SO:coordinate) |
 | segment length (bases) | 4096 |
 | views per tile | forward and reverse-complement |
 | channels | seq, fi, fp, mask |
-| segments used in pretraining (logged at job start) | 108,216,320 |
-| segments on disk now | 134,299,648 |
+| segments of the full tiling | 192,970,492 (2 x ceil(length / 4096) per read) |
+| segments on disk now | 134,299,648 in 8,197 shards of 16,384 (69.6% of the full tiling, in read order) |
+| segments used in pretraining (logged at job start) | 108,216,320 (the first 6,605 shards) |
+| reads covered by the pretraining segments | 13,135,127 (56.1% of the reads in the store, the first in read order) |
 | labels | none |
 
 ## 5mC benchmark
@@ -56,4 +60,4 @@
 | fibers per split | train 165,308; val1 23,615; val2 23,615; val3 23,615 |
 | suspect positives at the reference CNN's t95 | t95 = 0.6274; train 21.0%; val1 21.1%; val2 21.0%; val3 21.0% (negatives below 0.6% in every split) |
 
-Sources (collected by scripts/dataset_inventory.py into data/02_analysis/datasets.parquet): BAM headers (@RG PM / PU / LB / SM / DS) via pysam; memmap schema.json files; .npy shard headers for row counts; zarr indptr and data shapes for reads and bases; m6a_2_2.memmap/partition.csv; analysis/m6a_label_noise/stats.json; data/02_analysis/ssl_runs.parquet for the logged segment count. Species and library preparation are not recorded in these artifacts.
+Sources (collected by scripts/dataset_inventory.py into data/02_analysis/datasets.parquet): BAM headers (@HD SO; every @RG PM / PU / LB / SM, DS of the first) via pysam; memmap schema.json files; .npy shard headers for row counts; zarr indptr and data shapes for reads and bases, and the indptr tiled as the SSL writer tiles it (segments per read, reads per shard); m6a_2_2.memmap/partition.csv; analysis/m6a_label_noise/stats.json; data/02_analysis/ssl_runs.parquet for the logged segment count. Species and library preparation are not recorded in these artifacts.

@@ -651,7 +651,7 @@ python -m scripts.predict \\
 
 
 def ft_evaluate(exp_dir, combo_files, pos_root, neg_root, *, group,
-                data_inputs=()):
+                data_inputs=(), recipes=(), resources=None):
     """Held-out val3 inter-SSL eval for one fine-tune experiment.
 
     `ft_eval evaluate` picks each (init, arch, size)'s best results.csv row,
@@ -659,18 +659,32 @@ def ft_evaluate(exp_dir, combo_files, pos_root, neg_root, *, group,
     <exp_dir>/inter_ssl_eval.csv. `combo_files` is every combo's declared
     results.csv + best_ckpt.pt, so this target runs after the whole sweep.
     `data_inputs` as in predict_combo.
+
+    `recipes`: the named recipes of a recipe-layout experiment
+    (`<exp>/<recipe>/<init>/<arch>/<leaf>`). ft_eval's walker keeps a 5-part
+    run only when its recipe is in `--recipes`, whose default is four legacy
+    names, so an experiment with named recipes must pass its own (2026-10-16,
+    the confirmation stage of the from-scratch search). Empty = no flag, so
+    every recipe-less spec is byte-identical to before the parameter existed.
+
+    `resources`: a config's `analysis.fteval_resources` (partition, walltime,
+    cores, memory), layered over the default gpu-h200 / 8 h request so one
+    experiment's evaluation can run on gpu-short when the H200 queue is long
+    (2026-10-21, the confirmation stage of the from-scratch search: 52
+    checkpoints, well inside the 2 h cap). None = today's options.
     """
     out_csv = os.path.join(exp_dir, 'inter_ssl_eval.csv')
     inputs = list(combo_files) + list(data_inputs)
     outputs = [out_csv]
-    options = gpu_options({'walltime': FTEVAL_WALLTIME, 'partition': 'gpu-h200'})
+    options = gpu_options({'walltime': FTEVAL_WALLTIME, 'partition': 'gpu-h200', **(resources or {})})
+    recipes_flag = f" \\\n    --recipes {','.join(recipes)}" if recipes else ''
     spec = f"""
 {venv_prelude()}
 python -m scripts.ft_eval evaluate \\
     --ft_exp_dir {exp_dir} \\
     --pos_data_test {os.path.join(pos_root, 'val3')} \\
     --neg_data_test {os.path.join(neg_root, 'val3')} \\
-    --out {out_csv}
+    --out {out_csv}{recipes_flag}
 """
     return AnonymousTarget(inputs=inputs, outputs=outputs, options=options,
                            spec=spec, group=group)

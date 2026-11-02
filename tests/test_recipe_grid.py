@@ -14,7 +14,8 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.utils.recipe_grid import (  # noqa: E402
-    _GWF_NAME, expand_recipe_axes, format_axis_value, format_override, parse_override, recipe_name,
+    _GWF_NAME, cell_recipes, expand_recipe_axes, format_axis_value, format_override, parse_override,
+    recipe_name,
 )
 from smrt_foundation.model import DirectClassifierSmallRF  # noqa: E402
 from tests.test_finetune_revamp import _run_finetune  # noqa: E402
@@ -22,6 +23,7 @@ from tests.test_finetune_revamp import _run_finetune  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 GRID_CONFIG = ROOT / 'scripts' / 'experiments' / 'finetune_recipe_grid' / 'config.yaml'
 SEARCH_CONFIG = ROOT / 'scripts' / 'experiments' / 'finetune_scratch_search_cpgv3' / 'config.yaml'
+TUNED_CONFIG = ROOT / 'scripts' / 'experiments' / 'finetune_scratch_tuned_cpgv3' / 'config.yaml'
 
 
 class TestExpandRecipeAxes:
@@ -81,6 +83,19 @@ class TestExpandRecipeAxes:
         assert cfg['analysis'] == {'preds': False, 'fteval': False, 'collect': True}
         assert list(cfg['inits']) == ['random'] and cfg['train_sizes'] == [1000, 5000, 10000]
 
+    def test_committed_tuned_config_names_one_search_recipe_per_cell(self):
+        search = expand_recipe_axes(yaml.safe_load(open(SEARCH_CONFIG))['recipe_axes'])
+        cfg = yaml.safe_load(open(TUNED_CONFIG))
+        assert 'recipe_axes' not in cfg
+        cells = cell_recipes(cfg)
+        assert len(cells) == 12 and all(len(v) == 1 for v in cells.values())
+        assert all(next(iter(v)) in search for v in cells.values())
+        assert cfg['replicates_by_train_size'] == {1000: 5, 5000: 5, 10000: 3}
+        assert cfg['scaling']['val_limit'] == 1000000
+        assert cfg['scaling']['min_steps'] == cfg['scaling']['max_steps'] == 40000
+        assert cfg['analysis'] == {'preds': False, 'collect': True,
+                                   'fteval_resources': {'partition': 'gpu-short', 'walltime': '02:00:00'}}
+
     def test_committed_grid_config(self):
         cfg = yaml.safe_load(open(GRID_CONFIG))
         recipes = expand_recipe_axes(cfg['recipe_axes'])
@@ -91,6 +106,40 @@ class TestExpandRecipeAxes:
         assert cfg['train_sizes'] == [5000]
         assert cfg['analysis'] == {'preds': False, 'fteval': False, 'collect': True}
         assert cfg['group'] == 'recipe_grid'
+
+
+class TestCellRecipes:
+    """cell_recipes (2026-10-16): the per-cell recipe map shared by register_finetune and
+    register_analysis; recipe_axes broadcasts, recipes_by_cell names one recipe per cell."""
+    BASE = {'architectures': {'d128_L4': {}, 'd768_L8': {}}, 'train_sizes': [1000, 5000]}
+
+    def test_axes_broadcast_to_every_cell(self):
+        cells = cell_recipes({**self.BASE, 'recipe_axes': {'max_lr': ['3e-4', 1e-3]}})
+        assert set(cells) == {('d128_L4', 1000), ('d128_L4', 5000), ('d768_L8', 1000), ('d768_L8', 5000)}
+        assert all(list(v) == ['lr3em4', 'lr1em3'] for v in cells.values())
+
+    def test_no_key_is_the_unnamed_recipe_everywhere(self):
+        cells = cell_recipes(dict(self.BASE))
+        assert all(v == {None: {}} for v in cells.values()) and len(cells) == 4
+
+    def test_by_cell_names_one_recipe_and_skips_absent_cells(self):
+        cells = cell_recipes({**self.BASE, 'recipes_by_cell': {
+            'd128_L4': {1000: {'max_lr': '3e-4', 'weight_decay': 0, 'batch_size': 64}},
+            'd768_L8': {5000: {'max_lr': 1e-3, 'weight_decay': 0.3, 'batch_size': 512}}}})
+        assert cells[('d128_L4', 1000)] == {'lr3em4_wd0_bs64': {'max_lr': 3e-4, 'weight_decay': 0, 'batch_size': 64}}
+        assert isinstance(cells[('d128_L4', 1000)]['lr3em4_wd0_bs64']['max_lr'], float)
+        assert cells[('d768_L8', 5000)] == {'lr1em3_wd0.3_bs512': {'max_lr': 1e-3, 'weight_decay': 0.3, 'batch_size': 512}}
+        assert cells[('d128_L4', 5000)] == {} and cells[('d768_L8', 1000)] == {}
+
+    def test_both_keys_raise(self):
+        with pytest.raises(ValueError, match='exclusive'):
+            cell_recipes({**self.BASE, 'recipe_axes': {'max_lr': [1e-3]}, 'recipes_by_cell': {'d128_L4': {}}})
+
+    def test_unknown_cell_raises(self):
+        with pytest.raises(ValueError, match='outside'):
+            cell_recipes({**self.BASE, 'recipes_by_cell': {'d128_L4': {10000: {'max_lr': 1e-3}}}})
+        with pytest.raises(ValueError, match='outside'):
+            cell_recipes({**self.BASE, 'recipes_by_cell': {'d256_L8': {1000: {'max_lr': 1e-3}}}})
 
 
 class TestOverrides:
