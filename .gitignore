@@ -47,3 +47,4 @@ __pycache__/
 .env
 *.DS_Store
 report/*.pdf
+report/*.pdf
