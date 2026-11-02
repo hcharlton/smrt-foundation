@@ -228,6 +228,8 @@ Unit tests for `SmrtAutoencoder`, `SmrtDecoder`, and `MaskedReconstructionLoss`.
 |---|---|
 | `test_encoder_weights_transfer` | Autoencoder encoder weights load into DirectClassifier via `load_state_dict()` (only positional encoding buffer size may differ) |
 
+Last run: 2026-11-02, 11 passed in 3s on GenomeDK (CPU, `.venv`), after the model.py split and clarity pass (fifteen retired classes moved to archive/smrt_foundation/model_retired.py; archive/README.md). `test_autoencoder_mae.py`, the tests of `SmrtAutoencoderMAE` (ssl_59), moved to archive/tests/ with its class the same day and imports it from there (11 passed).
+
 ---
 
 ### `test_large_pretrain.py`
@@ -404,7 +406,7 @@ The early-stopping tests drive `finetune.finetune()` directly on CPU with `evalu
 
 The earlier classes (`TestForwardToLayer`, `TestDirectClassifierMidLayer`, `TestDirectClassifierWithDecoder`, `TestDirectClassifierBigHead`, `TestLPFTOptimizer`, `TestSelectBestCheckpoint`) are documented in the module docstring.
 
-Last run: 2026-09-01, 32 passed in 26s on GenomeDK (CPU, `.venv`), after adding `TestReplicateKnobs` for the fine-tune replicate support (`--rep`: disjoint train chunk + derived seed).
+Last run: 2026-11-02, 32 passed in 21s on GenomeDK (CPU, `.venv`), after the model.py split and clarity pass (the F-series classes stayed live; shared head helper, same keys). Before that 2026-09-01, 32 passed in 26s, after adding `TestReplicateKnobs` for the fine-tune replicate support (`--rep`: disjoint train chunk + derived seed).
 
 ---
 

@@ -1,13 +1,15 @@
 """Tests for SmrtAutoencoderMAE (true MAE sparse encoder, ssl_59 lineage).
 
-Companion to tests/test_autoencoder.py — same fixture style, same shape
+Moved from tests/ on 2026-11-02 with the class (archive/smrt_foundation/model_retired.py).
+Companion to tests/test_autoencoder.py: same fixture style, same shape
 contracts, but exercises the asymmetric encoder/decoder structure.
 """
 
 import torch
 import pytest
 
-from smrt_foundation.model import SmrtAutoencoderMAE, SmrtEncoderSmallRF, SmrtDecoder
+from archive.smrt_foundation.model_retired import SmrtAutoencoderMAE
+from smrt_foundation.model import SmrtEncoderSmallRF, SmrtDecoder
 from smrt_foundation.loss import MaskedReconstructionLoss
 
 

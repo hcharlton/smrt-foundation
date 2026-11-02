@@ -165,3 +165,40 @@ completed targets read them as plain file inputs, nothing can rebuild them.
 | templates: memmap_conversion, memmap_fwdrev_conversion, memmap_cpg_conversion, memmap_cpg_fwdrev_conversion, validate_memmap, inject_norm_stats, VALIDATE; reprobe lost its diagnostic out_csv / extra_inputs parameters | 2026-10-16 | |
 | SMOKE block (stats_test, zarr_to_memmap_test, validate_memmap_test) and PARTITION RE-CHECK (partition_reprobe_test_1; its directory moves to archive/experiments/ in the next step) | 2026-10-16 | |
 | The four reprobe_size_*_long targets: the ssl_58 probe curves are frozen artifacts (workflow.py FROZEN_PROBES, six csv files checked at import); any new encoder gets a reprobe on the v3 windows (REPROBE_DATA) | 2026-10-16 | probe_history_val1.csv of the four _long runs: 1,296 completed ssl_58_best fine-tune targets, ST2, S4 |
+
+## smrt_foundation/model.py, retired classes (moved 2026-11-02)
+
+Fifteen definitions left smrt_foundation/model.py (1551 lines, 33 definitions at 68c7d96) for
+archive/smrt_foundation/model_retired.py, copied verbatim with their section comments; the live
+module kept 18 definitions in 657 lines as a pure deletion of 894 lines against 68c7d96; a clarity pass
+the same day (4-space indentation throughout, docstrings corrected, the shared head and centre-latent
+helpers, the unused max_len / pad_val parameters dropped, no key or seeded-initialisation change,
+gate: identical keys, weights and eval / train outputs against 68c7d96 for the ten live constructions)
+leaves it at 463 lines; the retired module's two TransformerBlock calls lost max_len with it. Gate
+run before the move was recorded: every kept and moved definition identical to its source text,
+seeded state dicts and forwards of the nine live model classes unchanged, every
+`from smrt_foundation.model import` name in live code resolves (33 names over 189 files), the six
+model-importing test files green (120 passed) plus the moved test (11 passed). Nothing live
+constructs a retired class: scripts/finetune.py builds DirectClassifierSmallRF or
+DirectClassifierMidLayer, scripts/ft_eval.py SmrtEncoder / SmrtEncoderSmallRF, the ssl_58 and
+ssl_64 trainers SmrtAutoencoderSmallRF, scripts/ds_grid_v3.py the F-series classifiers. The
+retired file imports its building blocks (SmrtEncoder, SmrtEncoderSmallRF, SmrtEmbedding,
+PositionalEncoding, TransformerBlock, ResBlock, CNN, SmrtDecoder) from the live module and is not
+maintained with it; the archived experiments' train.py files still name smrt_foundation.model and
+run only from a checkout of their retiring commit. Family numbers are those of tracking/ssl_lineage.md.
+
+| Class | Lineage (archived experiments) | Why retired |
+|-------|--------------------------------|-------------|
+| Smrt2Vec | the smrt2vec notebooks and the first trainer (archive/train_ssl.py, train_run_0.py, train_run_1.py); imported by ssl_56 | latent-level masking after the CNN leaks the masked values through the 107-base receptive field; replaced by input masking from ssl_21 |
+| Smrt2VecInputMask | family 1: ssl_21, ssl_23, ssl_26 | contrastive masked prediction (AgInfoNCE); probe 0.56 to 0.59, flat or declining, no transfer |
+| Smrt2VecInputMaskToken | none; written beside ssl_21, never run | mask-token variant of Smrt2VecInputMask |
+| Smrt2VecInputMaskLN, Smrt2VecInputMaskLNSmallRF | family 6: ssl_57 (v5 = the small-RF stem); imported by ssl_59, ssl_60, ssl_62 | the LN projection head on the input-masked predictor; probe flat after about 150k steps |
+| MLPProjectionHead, _masked_mean_pool, SimCLRSmrt | family 4: ssl_50 to ssl_54; archive/profile_ssl51_*.py | SimCLR over two augmented views (NTXent in loss.py); collapse and projection-head runaway (negative_results 2026-04-27) |
+| MLPProjectionHeadLN, SimCLRSmrtLN | ssl_55 (the LN fix of the head); family 5: ssl_56 neighbour invariance | no positive transfer; all four ssl_56 gaps decline |
+| SmrtAutoencoderMAE | family 8: ssl_59 d512 | sparse-encoder MAE (75 percent of latents dropped); below its own random encoder for the whole run |
+| DirectClassifierNoTransformer | supervised_32_no_transformer; archive/analysis/eval/supervised/exp31/infer.py | CNN-only capacity ablation of the supervised baseline; state dict not interchangeable with DirectClassifier |
+| CNNTissue, SmrtEncoderTissue, TissueClassifier | supervised_52_tissue | six-channel tissue classifier (ctx 2048, 32x stem, multiclass head); not encoder-compatible with the SSL or CpG models by design |
+
+| Path | Archived from | Why / replaced by |
+|------|---------------|-------------------|
+| tests/test_autoencoder_mae.py | tests/ | unit tests of SmrtAutoencoderMAE; moved with the class and now imports it from archive/smrt_foundation/model_retired.py (11 passed on the day of the move); the live counterpart stays tests/test_autoencoder.py |
