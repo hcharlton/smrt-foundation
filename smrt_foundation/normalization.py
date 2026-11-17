@@ -84,7 +84,7 @@ class KineticsNorm:
     1..n_continuous are kinetics, the last index is the padding mask
     (0.0 = real, 1.0 = pad). For n_continuous=2 (default) this matches
     the SSL/CpG 4-channel layout [seq, fi, fp, mask]; for n_continuous=4
-    it matches the tissue 6-channel layout [seq, fi, fp, ri, rp, mask].
+    it matches the 6-channel layout [seq, fi, fp, ri, rp, mask].
 
     Args:
         ds: Any Dataset. If __getitem__ returns a tuple, the first element

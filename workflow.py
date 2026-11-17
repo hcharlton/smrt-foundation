@@ -86,27 +86,6 @@ CONFIG = {
             'n_reads': 0,
         },
     },
-    # Tissue-classification datasets. These bypass the zarr intermediate:
-    # `scripts/bam_to_labeled_memmap.py` walks the BAM once, joins each
-    # accepted read against the labels file in the same loop iteration,
-    # and emits sharded uint8 windows with a manifest.parquet + labels
-    # sidecar. Output is raw BAM values; normalization is the dataloader's job.
-    'tissue_datasets': {
-        'yoran_ctx4096': {
-            'bam': 'data/00_raw/unlabeled/yoran_kinetics_diploid.bam',
-            'labels': 'data/01_processed/val_sets/yoran_read_labels.txt',
-            'output_dir': 'data/01_processed/tissue_sets/yoran_ctx4096',
-            # Blood is excluded: it comes from a single multiplexed cell
-            # (m84108_250708_182754_s4) shared across individuals, so the
-            # tissue:cell confound is unresolvable.
-            'tissues': ['colon', 'kidney', 'liver', 'lung', 'muscle', 'skin', 'spleen', 'testis'],
-            'context': 4096,
-            'max_reads_per_tissue': 200000,
-            'optional_tags': [],
-            'shard_size': 16384,
-            'seed': 42,
-        },
-    },
     # Fiberseq m6A datasets (train-m6A-calling / Zenodo 7809229), converted
     # from the unpacked npy dirs by `scripts/npy_to_m6a_memmap.py` under a
     # fiber-level split, then verified row-for-row by the reverse-translation
@@ -373,26 +352,6 @@ def register_m6a_dataset(name, data):
                 group='data',
             ),
         )
-
-
-def register_tissue_dataset(name, data):
-    """Single-pass BAM -> labeled memmap for the (paused) tissue task."""
-    gwf.target_from_template(
-        name=f'tissue_{name}',
-        template=templates.bam_to_labeled_memmap_conversion(
-            bam_path=data['bam'],
-            label_path=data['labels'],
-            output_dir=data['output_dir'],
-            config_path=CONFIG['data_config'],
-            tissues=data['tissues'],
-            context=data['context'],
-            max_reads_per_tissue=data['max_reads_per_tissue'],
-            optional_tags=data.get('optional_tags', []),
-            seed=data['seed'],
-            shard_size=data['shard_size'],
-            group='data',
-        ),
-    )
 
 
 ############################# EXPERIMENT TARGETS ###############################
@@ -741,9 +700,6 @@ def register_ssl(config_path):
 
 for _name, _data in CONFIG['datasets'].items():
     register_dataset(_name, _data)
-
-for _name, _data in CONFIG.get('tissue_datasets', {}).items():
-    register_tissue_dataset(_name, _data)
 
 for _name, _data in CONFIG.get('m6a_datasets', {}).items():
     register_m6a_dataset(_name, _data)

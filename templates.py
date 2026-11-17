@@ -5,7 +5,7 @@ Every function here returns an `AnonymousTarget` and nothing else.
 
 Layout mirrors the pipeline:
 
-    data pipeline   BAM -> zarr -> memmap (SSL / CpG / tissue variants etc)
+    data pipeline   BAM -> zarr -> memmap (SSL / CpG / m6A variants)
     training        SSL pretraining, fine-tuning, SSL reprobe
     validation      memmap fidelity checks, norm-stat injection
     analysis        prediction dumps, val3 eval, collectors (flat parquets)
@@ -255,54 +255,6 @@ python -m scripts.build_ssl_pair_val \
     --seed {seed}
 """
     return AnonymousTarget(inputs=inputs, outputs=outputs, options={**PAIR_VAL},
-                           spec=spec, group=group)
-
-
-def bam_to_labeled_memmap_conversion(bam_path, label_path, output_dir, config_path,
-                                     tissues, context=4096, max_reads_per_tissue=0,
-                                     optional_tags=(), seed=42, shard_size=16384,
-                                     *, group):
-    """Single-pass BAM -> labeled memmap for tissue classification.
-
-    Walks the BAM linearly, accepting reads whose query_name matches the
-    pre-sampled per-tissue accept_set and writing one random-cropped
-    `context`-length window per accepted read. Output channels are
-    `[seq, fi, fp, ri, rp, *optional_tags, mask]` as raw uint8 (no
-    normalization). See `scripts/bam_to_labeled_memmap.py` for details.
-
-    Sentinel: `<output_dir>/schema.json` is written last by the script's
-    finalize step, so its existence implies all shards + labels +
-    manifest are also on disk.
-
-    Resource sizing: yoran (1.4 TB BAM, 24M reads) walks in 1-3 hours of
-    sequential I/O on shared storage. Per-read processing is fast (~ms
-    per accepted read). Walltime is sized to the worst case.
-    """
-    sentinel = os.path.join(output_dir, 'schema.json')
-    inputs = {'bam': bam_path, 'labels': label_path}
-    outputs = {'out_file': sentinel}
-
-    options = {'cores': 12, 'memory': '64gb', 'walltime': '24:00:00'}
-    tissues_str = ' '.join(tissues)
-    optional_tags_str = ' '.join(optional_tags)
-    spec = f"""
-{conda_prelude()}
-
-mkdir -p {output_dir}
-
-python -m scripts.bam_to_labeled_memmap \
-    --bam_path {bam_path} \
-    --label_path {label_path} \
-    --output_dir {output_dir} \
-    --config {config_path} \
-    --tissues {tissues_str} \
-    --context {context} \
-    --max_reads_per_tissue {max_reads_per_tissue} \
-    --seed {seed} \
-    --shard_size {shard_size} \
-    --optional_tags {optional_tags_str}
-"""
-    return AnonymousTarget(inputs=inputs, outputs=outputs, options=options,
                            spec=spec, group=group)
 
 
