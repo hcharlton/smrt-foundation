@@ -1,0 +1,236 @@
+{
+ "anchor_5mc_ipd_floor_v3": {
+  "inputs": [
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/analysis/5mc_ipd_floor_v3/plot.py",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_neg_v3.memmap/val3/schema.json",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_neg_v3.memmap/val3/shard_00000.npy",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_neg_v3.memmap/val3/shard_00001.npy",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_neg_v3.memmap/val3/shard_00002.npy",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_neg_v3.memmap/val3/shard_00003.npy",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_neg_v3.memmap/val3/shard_00004.npy",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_neg_v3.memmap/val3/shard_00005.npy",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_neg_v3.memmap/val3/shard_00006.npy",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_neg_v3.memmap/val3/shard_00007.npy",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_pos_v3.memmap/val3/schema.json",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_pos_v3.memmap/val3/shard_00000.npy",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_pos_v3.memmap/val3/shard_00001.npy",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/data/01_processed/val_sets/cpg_pos_v3.memmap/val3/shard_00002.npy"
+  ],
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 2,
+   "memory": "16gb",
+   "walltime": "02:00:00"
+  },
+  "outputs": [
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/analysis/5mc_ipd_floor_v3/stats.json",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/analysis/5mc_ipd_floor_v3/5mc_ipd_floor_v3.svg",
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/analysis/5mc_ipd_floor_v3/5mc_ipd_floor_v3.png"
+  ]
+ },
+ "cpg_neg_to_memmap_v3": {
+  "inputs": {
+   "in_file": "data/01_processed/ssl_sets/cpg_neg.zarr"
+  },
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 8,
+   "memory": "64gb",
+   "walltime": "18:00:00"
+  },
+  "outputs": {
+   "out_file": "data/01_processed/val_sets/cpg_neg_v3.memmap"
+  }
+ },
+ "cpg_neg_to_zarr": {
+  "inputs": {
+   "in_file": "data/00_raw/labeled/unmethylated_hifi_reads.bam"
+  },
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 12,
+   "memory": "128gb",
+   "walltime": "18:00:00"
+  },
+  "outputs": {
+   "out_file": "data/01_processed/ssl_sets/cpg_neg.zarr"
+  }
+ },
+ "cpg_pos_to_memmap_v3": {
+  "inputs": {
+   "in_file": "data/01_processed/ssl_sets/cpg_pos.zarr"
+  },
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 8,
+   "memory": "64gb",
+   "walltime": "18:00:00"
+  },
+  "outputs": {
+   "out_file": "data/01_processed/val_sets/cpg_pos_v3.memmap"
+  }
+ },
+ "cpg_pos_to_zarr": {
+  "inputs": {
+   "in_file": "data/00_raw/labeled/methylated_hifi_reads.bam"
+  },
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 12,
+   "memory": "128gb",
+   "walltime": "18:00:00"
+  },
+  "outputs": {
+   "out_file": "data/01_processed/ssl_sets/cpg_pos.zarr"
+  }
+ },
+ "m6a_2_2": {
+  "inputs": {
+   "features": "data/00_raw/labeled/m6a/PS00109_2_npy/features.npy"
+  },
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 8,
+   "memory": "64gb",
+   "walltime": "18:00:00"
+  },
+  "outputs": {
+   "neg_root": "data/01_processed/val_sets/m6a_2_2.memmap/neg",
+   "partition": "data/01_processed/val_sets/m6a_2_2.memmap/partition.csv",
+   "pos_root": "data/01_processed/val_sets/m6a_2_2.memmap/pos"
+  }
+ },
+ "m6a_2_2_audit": {
+  "inputs": {
+   "features": "data/00_raw/labeled/m6a/PS00109_2_npy/features.npy",
+   "partition": "data/01_processed/val_sets/m6a_2_2.memmap/partition.csv"
+  },
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 8,
+   "memory": "64gb",
+   "walltime": "18:00:00"
+  },
+  "outputs": {
+   "report": "data/01_processed/val_sets/m6a_2_2.memmap/audit_report.json"
+  }
+ },
+ "m6a_2_2_refscores": {
+  "inputs": {
+   "features": "data/00_raw/labeled/m6a/PS00109_2_npy/features.npy",
+   "model": "/faststorage/project/mutationalscanning/Workspaces/chcharlton/train-m6A-calling/paper_v1/models/m6A_2_2_semi_supervised_cnn.best.torch.pickle.pt",
+   "partition": "data/01_processed/val_sets/m6a_2_2.memmap/partition.csv"
+  },
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 8,
+   "memory": "64gb",
+   "walltime": "18:00:00"
+  },
+  "outputs": {
+   "scores": "data/01_processed/val_sets/m6a_2_2.memmap/reference_scores.parquet"
+  }
+ },
+ "ssl_64_size_d128_L4": {
+  "inputs": [],
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 32,
+   "gpus": 4,
+   "memory": "256gb",
+   "nodes": 1,
+   "queue": "gpu-h200",
+   "walltime": "60:00:00"
+  },
+  "outputs": [
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/scripts/experiments/ssl_64_autoencoder_indexed/size_d128_L4/checkpoints/latest"
+  ]
+ },
+ "ssl_64_size_d256_L8": {
+  "inputs": [],
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 32,
+   "gpus": 4,
+   "memory": "256gb",
+   "nodes": 1,
+   "queue": "gpu-h200",
+   "walltime": "120:00:00"
+  },
+  "outputs": [
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/scripts/experiments/ssl_64_autoencoder_indexed/size_d256_L8/checkpoints/latest"
+  ]
+ },
+ "ssl_64_size_d512_L8": {
+  "inputs": [],
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 32,
+   "gpus": 4,
+   "memory": "256gb",
+   "nodes": 1,
+   "queue": "gpu-h200",
+   "walltime": "144:00:00"
+  },
+  "outputs": [
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/scripts/experiments/ssl_64_autoencoder_indexed/size_d512_L8/checkpoints/latest"
+  ]
+ },
+ "ssl_64_size_d768_L8": {
+  "inputs": [],
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 32,
+   "gpus": 4,
+   "memory": "256gb",
+   "nodes": 1,
+   "queue": "gpu-h200",
+   "walltime": "168:00:00"
+  },
+  "outputs": [
+   "/faststorage/project/mutationalscanning/Workspaces/chcharlton/smrt-foundation/scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8/checkpoints/latest"
+  ]
+ },
+ "yoran_v3_to_memmap_raw_v3": {
+  "inputs": {
+   "in_file": "data/01_processed/ssl_sets/yoran_v3.zarr"
+  },
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 8,
+   "memory": "64gb",
+   "walltime": "36:00:00"
+  },
+  "outputs": {
+   "out_file": "data/01_processed/ssl_sets/yoran_raw_v3.memmap"
+  }
+ },
+ "yoran_v3_to_ssl_pair_val_v3": {
+  "inputs": {
+   "in_file": "data/01_processed/ssl_sets/yoran_raw_v3.memmap"
+  },
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 4,
+   "memory": "32gb",
+   "walltime": "04:00:00"
+  },
+  "outputs": {
+   "out_file": "data/01_processed/val_sets/ssl_pair_val_yoran_v3.memmap"
+  }
+ },
+ "yoran_v3_to_zarr": {
+  "inputs": {
+   "in_file": "data/00_raw/unlabeled/yoran_kinetics_diploid.bam"
+  },
+  "options": {
+   "account": "mutationalscanning",
+   "cores": 12,
+   "memory": "128gb",
+   "walltime": "18:00:00"
+  },
+  "outputs": {
+   "out_file": "data/01_processed/ssl_sets/yoran_v3.zarr"
+  }
+ }
+}
