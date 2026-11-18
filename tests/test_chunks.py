@@ -57,16 +57,30 @@ def test_pool_rows_and_read_rows_across_shards(tmp_path):
     for block in (Block(0, 100), Block(25, 10), Block(29, 62), Block(60, 40), Block(95, 5), Block(30, 30)):
         read = chunks.read_rows(tmp_path, block)
         assert read.dtype == np.float16 and np.array_equal(read, rows[block.offset:block.offset + block.length])
-    with pytest.raises(ValueError, match='leaves the pool'):
-        chunks.read_rows(tmp_path, Block(95, 6))
+    # every stride-th row; with a stride of 31 no row of the block falls in the second shard
+    for block in (Block(0, 34, 3), Block(5, 10, 7), Block(29, 3, 31), Block(1, 4, 30), Block(99, 1, 9)):
+        wanted = [block.offset + i * block.stride for i in range(block.length)]
+        assert np.array_equal(chunks.read_rows(tmp_path, block), rows[wanted]), block
+    for block in (Block(95, 6), Block(0, 35, 3), Block(90, 2, 11)):
+        with pytest.raises(ValueError, match='leaves the pool'):
+            chunks.read_rows(tmp_path, block)
     with pytest.raises(FileNotFoundError):
         chunks.pool_rows(tmp_path / 'absent')
 
 
-def test_endpoint_blocks():
-    assert chunks.endpoint_blocks(config.CPG, 'balanced_1m', *VAL3['cpg'].values()) == (Block(0, 500_000), Block(0, 500_000))
-    # 1,000,000 x 1,176,515 / 9,110,848 = 129,133.42
-    assert chunks.endpoint_blocks(config.M6A, 'natural_1m', *VAL3['m6a'].values()) == (Block(0, 129_133), Block(0, 870_867))
+def test_endpoint_blocks_are_spread_over_the_pool():
+    # stride = pool rows // block rows, lowered by one where even: 10,700,024 // 500,000 = 21; 32,201,798 // 500,000 = 64 -> 63
+    cpg = chunks.endpoint_blocks(config.CPG, 'balanced_1m', *VAL3['cpg'].values())
+    assert cpg == (Block(0, 500_000, 21), Block(0, 500_000, 63))
+    # 1,000,000 x 1,176,515 / 9,110,848 = 129,133.42; 1,176,515 // 129,133 = 9; 7,934,333 // 870,867 = 9
+    m6a = chunks.endpoint_blocks(config.M6A, 'natural_1m', *VAL3['m6a'].values())
+    assert m6a == (Block(0, 129_133, 9), Block(0, 870_867, 9))
+    for blocks, pools in ((cpg, VAL3['cpg']), (m6a, VAL3['m6a'])):
+        for block, pool in zip(blocks, pools.values()):
+            last = block.offset + (block.length - 1) * block.stride
+            assert block.stride % 2 == 1                                       # odd: both strand views of the 5mC rows
+            assert 0.97 * pool <= last < pool                                  # inside the pool and reaching its end
+    assert [(b.length, b.stride) for b in chunks.endpoint_blocks(config.CPG, 'balanced_1m', 600_000, 2_000_000)] == [(500_000, 1), (500_000, 3)]
 
 
 def test_partition_table_on_the_real_pool_sizes():
@@ -78,7 +92,7 @@ def test_partition_table_on_the_real_pool_sizes():
     ladders = {'cpg': config.LADDER, 'm6a': config.LADDER_M6A}
     for row in rows:
         block = getattr(chunks.halves(ladders[row['benchmark']], row['rung'], row['rep']), row['half'])
-        assert (row['offset'], row['length']) == block
+        assert (row['offset'], row['length'], 1) == block                      # label blocks are consecutive rows
         assert row['partition'] == f"{row['benchmark']}/n{row['rung']}/r{row['rep']:02d}"
         assert row['pool_rows'] == TRAIN[row['benchmark']][row['label']] and row['root'].endswith('/train')
     example = next(row for row in rows if (row['partition'], row['half'], row['label']) == ('cpg/n1k/r07', 'select', 'pos'))
@@ -92,9 +106,10 @@ def test_partition_table_on_the_real_pool_sizes():
 def test_endpoint_table():
     rows = chunks.endpoint_table([config.CPG, config.M6A], VAL3)
     assert len(rows) == 4 and all(value is not None for row in rows for value in row.values())
-    assert [(r['benchmark'], r['subset'], r['label'], r['offset'], r['length']) for r in rows] == [
-        ('cpg', 'balanced_1m', 'pos', 0, 500_000), ('cpg', 'balanced_1m', 'neg', 0, 500_000),
-        ('m6a', 'natural_1m', 'pos', 0, 129_133), ('m6a', 'natural_1m', 'neg', 0, 870_867)]
+    assert [(r['benchmark'], r['subset'], r['label'], r['offset'], r['stride'], r['length']) for r in rows] == [
+        ('cpg', 'balanced_1m', 'pos', 0, 21, 500_000), ('cpg', 'balanced_1m', 'neg', 0, 63, 500_000),
+        ('m6a', 'natural_1m', 'pos', 0, 9, 129_133), ('m6a', 'natural_1m', 'neg', 0, 9, 870_867)]
+    assert list(rows[0]) == ['benchmark', 'subset', 'label', 'root', 'offset', 'stride', 'length', 'pool_rows']
     assert all(r['root'].endswith('/val3') and r['pool_rows'] == VAL3[r['benchmark']][r['label']] for r in rows)
 
 

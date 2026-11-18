@@ -92,8 +92,11 @@ def table(world, name, which):
 
 
 def endpoint_rows(world):
+    """The endpoint subset read apart from run_one: every third row of each class of val3 (64 and 96 rows)."""
     b = world['benchmark']
-    x = np.concatenate([chunks.read_rows(f'{b.pos_root}/val3', chunks.Block(0, 20)), chunks.read_rows(f'{b.neg_root}/val3', chunks.Block(0, 20))])
+    pos, neg = chunks.Block(0, 20, 3), chunks.Block(0, 20, 3)                  # 64 // 20 = 3; 96 // 20 = 4, lowered to 3
+    assert chunks.endpoint_blocks(b, b.endpoint, 64, 96) == (pos, neg)
+    x = np.concatenate([chunks.read_rows(f'{b.pos_root}/val3', pos), chunks.read_rows(f'{b.neg_root}/val3', neg)])
     return x, np.r_[np.ones(20), np.zeros(20)]
 
 

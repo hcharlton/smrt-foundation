@@ -3,6 +3,11 @@
 A rung of n labels gives each replicate n / 4 training rows and min(n / 2, selection_cap) / 2 selection
 rows per class, consecutive in shard order. Replicates of one rung are disjoint; rungs start at the
 beginning of the pool and overlap each other. The same blocks serve every width, init and recipe.
+
+The label blocks are consecutive rows on purpose: a budget of n labels is the windows of a few molecules.
+The endpoint is the opposite case. Windows of one molecule share its kinetics, so the precision of a
+score is set by the number of molecules it covers, and an endpoint subset takes every k-th row of the
+whole split instead of its first rows.
 """
 import glob
 import os
@@ -12,7 +17,13 @@ import numpy as np
 
 from smrt_foundation import config
 
-Block = NamedTuple('Block', offset=int, length=int)      # rows of one class, consecutive in shard order
+class Block(NamedTuple):
+    """Rows of one class in shard order: `length` rows from `offset`, every `stride`-th one."""
+    offset: int
+    length: int
+    stride: int = 1
+
+
 Halves = NamedTuple('Halves', train=Block, select=Block)
 
 
@@ -61,12 +72,16 @@ def pool_rows(split_dir):
 
 
 def read_rows(split_dir, block):
-    """The rows of one block as float16 [length, context, features], sliced across shards."""
+    """The rows of one block as float16 [length, context, features], sliced across shards: rows
+    offset, offset + stride, ... of the pool."""
     paths = _shards(split_dir)
     size = np.load(paths[0], mmap_mode='r').shape[0]
-    stop = block.offset + block.length
-    parts = [np.load(paths[i], mmap_mode='r')[max(block.offset - i * size, 0):stop - i * size]
-             for i in range(block.offset // size, min((stop - 1) // size, len(paths) - 1) + 1)]
+    stop = block.offset + (block.length - 1) * block.stride + 1          # one past the last row read
+    parts = []
+    for i in range(block.offset // size, min((stop - 1) // size, len(paths) - 1) + 1):
+        skipped = max(-(-(i * size - block.offset) // block.stride), 0)  # rows of the block before this shard
+        first = block.offset + skipped * block.stride
+        parts.append(np.load(paths[i], mmap_mode='r')[first - i * size:stop - i * size:block.stride])
     rows = np.concatenate(parts)
     if len(rows) != block.length:
         raise ValueError(f'{split_dir}: block {block} leaves the pool ({len(rows):,} rows read)')
@@ -74,11 +89,15 @@ def read_rows(split_dir, block):
 
 
 def endpoint_blocks(benchmark, kind, pos_rows, neg_rows):
-    """(positive block, negative block) of a val3 subset: balanced_1m is the first half of
-    endpoint_rows per class, natural_1m the first rows of each class at the split's own prevalence."""
+    """(positive block, negative block) of a val3 subset, each spread over its whole pool: balanced_1m
+    takes half of endpoint_rows per class, natural_1m the split's own prevalence. A block is every k-th
+    row from row 0, k = pool rows // block rows, lowered by one where even: the 5mC store alternates
+    the forward and the reverse view of a site row by row, and an odd stride takes both equally."""
     total = benchmark.endpoint_rows
     n_pos = {'balanced_1m': total // 2, 'natural_1m': round(total * pos_rows / (pos_rows + neg_rows))}[kind]
-    return Block(0, n_pos), Block(0, total - n_pos)
+    strides = [max(pool // length, 1) for pool, length in ((pos_rows, n_pos), (neg_rows, total - n_pos))]
+    pos_stride, neg_stride = [stride if stride % 2 else stride - 1 for stride in strides]
+    return Block(0, n_pos, pos_stride), Block(0, total - n_pos, neg_stride)
 
 
 def partition_table(experiments, pools):
@@ -109,8 +128,8 @@ def endpoint_table(benchmarks, pools):
         blocks = endpoint_blocks(benchmark, benchmark.endpoint, pool['pos'], pool['neg'])
         for label, root, block in zip(('pos', 'neg'), (benchmark.pos_root, benchmark.neg_root), blocks):
             rows.append({'benchmark': benchmark.name, 'subset': benchmark.endpoint, 'label': label,
-                         'root': f'{root}/val3', 'offset': block.offset, 'length': block.length,
-                         'pool_rows': pool[label]})
+                         'root': f'{root}/val3', 'offset': block.offset, 'stride': block.stride,
+                         'length': block.length, 'pool_rows': pool[label]})
     return rows
 
 

@@ -247,7 +247,7 @@ def run_one(run, out_dir, partitions_path, endpoints_path):
     # the endpoint: the states of scored_rules on the val3 subset, after training, with nothing selected on it
     scored = []
     if experiment.scored_rules:
-        x_end, y_end = _read(benchmark, 'val3', *(chunks.Block(row['offset'], row['length']) for row in endpoint))
+        x_end, y_end = _read(benchmark, 'val3', *(chunks.Block(row['offset'], row['length'], row['stride']) for row in endpoint))
         x_end = norm(x_end).to(DEVICE)
         if recipe.freeze_encoder:
             x_end = encode(model.encoder, x_end)
