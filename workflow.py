@@ -1,35 +1,34 @@
-"""The smrt-foundation gwf workflow: one DAG covering data prep, SSL pretraining,
-and fine-tuning on GenomeDK.
+"""The smrt-foundation gwf workflow: one DAG for the data pipeline, the pretraining runs, fine-tuning
+and the collected tables, on GenomeDK.
 
-This file is the registry and the wiring. `templates.py` holds the target
-templates: how each step actually runs. Everything is registered onto the single `gwf` object 
-and scoped with groups rather than split across files:
+This file is the wiring; `templates.py` holds how each kind of target runs. The fine-tuning experiments
+are not listed here: they are the registry `EXPERIMENTS` of smrt_foundation/config.py, and this file
+registers one target per run of it.
 
-    conda activate smrt-foundation      # env with gwf
-    bash status.sh [group]              # short view: per-group counts + failed/running
-    gwf status                          # everything (2500+ lines)
-    gwf status -f grouped               # per-group state counts
-    gwf status -g data | ssl | finetune | recipe_grid | analysis | report
-    gwf run -g <group>                  # submit one group
-    gwf run <target> [<target> ...]     # submit specific targets
-    gwf run report collect_all          # manuscript figures / tables + MANIFEST.json; every collected parquet + INDEX.md
+    conda activate smrt-foundation      # the environment with gwf
+    gwf status -f summary               # state counts
+    gwf status -g cpg_finetune          # one experiment; groups: data, ssl, <experiment>, gates, finetune, analysis
+    gwf run <target> [<target> ...]     # submit targets by name; gwf chains what they still need
+    gwf -v debug run -d <target>        # dry run
 
-To add a dataset, add an entry to CONFIG['datasets']. To add an experiment, append
-its config path to FINETUNE_EXPERIMENTS or SSL_EXPERIMENTS. To add a manuscript
-figure or table, add its entry to scripts/utils/report_items.py.
-The full procedure, including the required docs/ record, is in docs/adding_experiments.md.
+    partitions                          the label blocks of every run; completed before the first run
+    ft_<experiment>_<arch>_<init>_n<rung>_r<rep>    one run: trains, selects, scores, writes its tables
+    done_<experiment>_<arch>            a gate: completes when every run of one experiment and width has
+    ft_collect                          the four tables of every run, each as one file for the report
+    collect_all                         every collected parquet and its index
+
+To add a dataset, add an entry to CONFIG['datasets']. To add a fine-tuning experiment, add an entry to
+EXPERIMENTS in smrt_foundation/config.py.
 """
 import glob
-import importlib.util
 import os
 import re
 
 import yaml
-from gwf import Workflow
+from gwf import AnonymousTarget, Workflow
 
 import templates
-from scripts.utils.recipe_grid import cell_recipes
-from scripts.utils.report_items import MANIFEST, POLISHED_ITEMS, REPORT_ITEMS, all_outputs
+from smrt_foundation import chunks, config
 
 
 ############################# CONFIG ###########################################
@@ -123,116 +122,9 @@ CONFIG = {
     },
 }
 
-# SSL checkpoint selection. `auto_best:<ssl_dir>` picks the milestone with the best val1
-# linear-probe top-1 from <ssl_dir>/probe_history_val1.csv at fine-tune run time.
-#
-# The ssl_58 probe curves are FROZEN ARTIFACTS, not targets: they were written on the v2
-# CpG windows (2026-05-20 to 08-26, before the v3 store existed), they selected every
-# manuscript checkpoint, and ST2 and S4 draw them. No target produces them, so gwf can
-# never rewrite them; a rewrite would mark every ssl_58_best fine-tune target stale and
-# re-selecting on v3 is a deliberate experiment, not a side effect (decided 2026-10-16).
-FROZEN_PROBES = [templates.abs_path(f'scripts/experiments/ssl_58_autoencoder_grid/{d}/probe_history_val1.csv')
-                 for d in ('size_d128_L4_long', 'size_d256_L8_long', 'size_d512_L8_long',
-                           'size_d768_L8_long', 'size_d1024_L8', 'size_d1024_L8_long')]
-for _p in FROZEN_PROBES:
-    if not os.path.exists(_p):
-        raise FileNotFoundError(f'frozen probe artifact missing: {_p}')
-
-# Any other encoder (ssl_64 and later) gets one shared reprobe target on the corrected
-# windows, the same store its fine-tune arms train on. Pinned here, never taken from an
-# experiment config (before 2026-10-16 the first experiment in FINETUNE_EXPERIMENTS set
-# the paths, so dropping finetune_example would have redefined the targets on m6A data).
-REPROBE_DATA = {
-    'pos_train': 'data/01_processed/val_sets/cpg_pos_v3.memmap/train',
-    'neg_train': 'data/01_processed/val_sets/cpg_neg_v3.memmap/train',
-    'pos_val1': 'data/01_processed/val_sets/cpg_pos_v3.memmap/val1',
-    'neg_val1': 'data/01_processed/val_sets/cpg_neg_v3.memmap/val1',
-}
-REPROBE_RESOURCES = {'cores': 8, 'memory': '64gb', 'walltime': '12:00:00', 'gpus': 1, 'partition': 'gpu-h200'}
-
-# Fine-tune sweeps. Each entry expands to one single-GPU target per
-# arch x init x train_size combo, plus the shared reprobe target per SSL encoder.
-FINETUNE_EXPERIMENTS = [
-    'scripts/experiments/finetune_example/config.yaml',
-    # m6A grid (docs/fiberseq_m6a_dataset.md): 4 archs x {random, ssl_58_best}
-    # x {1k, 5k, 10k, 100k, 8M}. Renamed from m6a_pilot_2_2 2026-09-01 when
-    # the d768-only pilot was expanded to the full grid; both benchmarks share
-    # the five-size ladder. Submit BY NAME - group sweeps pull stale targets.
-    # Shares the reprobe targets (REPROBE_DATA).
-    'scripts/experiments/m6a_grid_2_2/config.yaml',
-    # Frozen-encoder anchor for the low-n 5mC grid (d128 negative-transfer
-    # mechanism check, 2026-08-31): d128+d768, ssl init only, n {1k, 5k}.
-    # Shares the reprobe targets (REPROBE_DATA).
-    'scripts/experiments/finetune_lown_frozen/config.yaml',
-    # Uniform-3e-4 low-n arm (LR-instability fix candidate, 2026-08-31):
-    # 4 archs x 2 inits x n {1k, 5k}, one factor changed vs finetune_example.
-    'scripts/experiments/finetune_lown_sane_lr/config.yaml',
-    # Full-budget frozen arms (2026-09-04): early_stop_patience 0 on the full
-    # five-size ladder with the replicate block, on BOTH benchmarks, both
-    # inits (random-frozen = feature-quality control). The replicate analysis
-    # (log 2026-09-01, analysis/5mc_val2_val3_tracking) showed the low-n spread
-    # is an early-stopping lottery (patience 8 eval points is ~18 steps on
-    # the geomspace schedule; killed reps score 0.07-0.10 below same-cell
-    # survivors), and the truncated frozen anchor does not escape it.
-    # Shares the reprobe targets (REPROBE_DATA). Submit BY NAME:
-    # ft_collect chains every ft + fteval; the pred leaves by pattern.
-    'scripts/experiments/finetune_frozen_full/config.yaml',
-    'scripts/experiments/m6a_frozen_full/config.yaml',
-    # Joint-recipe grid at n=5k (2026-09-04): the landed joint recipe also
-    # oscillates (sign flips in 40-54% of eval intervals at 1k/5k, single
-    # eval-interval drops up to 0.13 AUROC), so a full-budget rerun of it was
-    # dropped as unpublishable. `recipe_axes` expands head LR x encoder LR x
-    # warmup x partial freezing (200 recipes x 2 inits x 4 archs = 1600 runs,
-    # all gpu-short) at patience 0 / 60 epochs; the winner, chosen on val2
-    # and never on val3, becomes the joint arm. No preds and no fteval
-    # (analysis knobs): selection lives in the per-run results.csv. Its own
-    # gwf group (`recipe_grid`) keeps `gwf status -g finetune` readable.
-    'scripts/experiments/finetune_recipe_grid/config.yaml',
-    # Stable end-to-end arm (2026-09-08): the recipe grid's winner by
-    # amplitude at n=5k (analysis/5mc_recipe_grid_selection; head 3e-3,
-    # encoder 3e-5, warmup 0.3, all blocks, no early stop, 60-epoch budget,
-    # 8M capped at 312,500 steps) on the full ladder with the replicate
-    # block, both inits, BOTH benchmarks. Same data/archs/inits/ladder as
-    # finetune_example and m6a_grid_2_2; own gwf group (`stable_joint`).
-    # Shares the reprobe targets (REPROBE_DATA). Submit BY NAME.
-    'scripts/experiments/finetune_stable_joint/config.yaml',
-    'scripts/experiments/m6a_stable_joint/config.yaml',
-    # 2026-09-19: the frozen arm on the fixed CpG store (cpg_*_v3, docs/indexing_bug_v3.md defect A)
-    # with the EXISTING ssl_58 encoders; the only changes are the six data paths. Decides whether the
-    # pretraining is rerun (fix plan, Phase 2 gate). Submit the 1k / 5k / 10k targets first, by name.
-    'scripts/experiments/finetune_frozen_full_cpgv3/config.yaml',
-    # 2026-09-22: the stable arm on the fixed CpG store with the existing encoders (from scratch and SSL
-    # fine-tuned series); with the frozen arm above, the full manuscript grid on correct data. Group cpgv3.
-    'scripts/experiments/finetune_stable_joint_cpgv3/config.yaml',
-    # 2026-10-16: the from-scratch baseline's own recipe search at 1k / 5k / 10k on the corrected store
-    # (uniform LR x weight decay x batch size, 40 recipes, 40,000 steps per cell, random init, rep 0,
-    # val2 selection on 200k rows; no fteval, no preds). The winner per (width, size), chosen by
-    # report/supplement/scratch_search/winners.py, is confirmed with replicates and val3 in
-    # finetune_scratch_tuned_cpgv3 (supplement S13). Group scratch_search. Submit BY NAME.
-    'scripts/experiments/finetune_scratch_search_cpgv3/config.yaml',
-    # 2026-10-21: the confirmation stage of that search: the winner of each (width, size) cell (recipes_by_cell,
-    # from report/supplement/scratch_search/winners.parquet) rerun with the arms' replicates (5 / 5 / 3), val2
-    # selection on 1M rows and the val3 evaluation; 52 runs + fteval, joins ft_metrics. Group scratch_tuned.
-    'scripts/experiments/finetune_scratch_tuned_cpgv3/config.yaml',
-]
-
-# SSL pretraining runs. One multi-GPU accelerate target each.
-SSL_EXPERIMENTS = [
-    'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long_gdk/config.yaml',
-    # Phase 3a pilots of the strand-view fix (2026-09-21): DDP, staging throughput and the utilisation
-    # rule on the H200 nodes, on the OLD store; throwaway checkpoints. Submit by name.
-    'scripts/experiments/ssl_64_autoencoder_indexed/pilot_d768_ddp4/config.yaml',
-    'scripts/experiments/ssl_64_autoencoder_indexed/pilot_d768_stage3000_1gpu/config.yaml',
-    'scripts/experiments/ssl_64_autoencoder_indexed/pilot_d128_ddp4/config.yaml',
-    # Phase 3 of the strand-view fix (2026-09-22): the ssl_58 recipe pretrained again on the
-    # corrected store yoran_raw_v3.memmap, one H200 node per width (4 ranks), total_steps =
-    # ssl_58's last milestone per width, a seeded random 8,197-shard subset staged per job.
-    # Two at a time, one per node: d768 + d512 first, then d256 + d128. Submit by name.
-    'scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8/config.yaml',
-    'scripts/experiments/ssl_64_autoencoder_indexed/size_d512_L8/config.yaml',
-    'scripts/experiments/ssl_64_autoencoder_indexed/size_d256_L8/config.yaml',
-    'scripts/experiments/ssl_64_autoencoder_indexed/size_d128_L4/config.yaml',
-]
+# The pretraining runs whose milestones the fine-tuning runs load, one multi-GPU target each: the
+# encoder_dir of every width in smrt_foundation/config.py.
+SSL_EXPERIMENTS = [f'{arch.encoder_dir}/config.yaml' for arch in config.ARCHS.values()]
 
 gwf = Workflow(defaults={'account': 'mutationalscanning'})
 
@@ -354,326 +246,7 @@ def register_m6a_dataset(name, data):
         )
 
 
-############################# EXPERIMENT TARGETS ###############################
-
-def resolve_init(init_spec, arch_name):
-    """(checkpoint CLI value, declared input path, ssl dir or None) for one (init, arch).
-
-        checkpoint: null        -> random init, nothing upstream
-        checkpoint: auto_best   -> the SSL dir's best-probe milestone
-        checkpoint: <path>      -> that checkpoint
-
-    auto_best is NOT resolved to a concrete step here. reprobe may rewrite
-    probe_history_val1.csv in the same gwf run, so the winner is picked at
-    fine-tune RUN time from the `auto_best:<dir>` token. The CSV is the declared
-    input, which is what creates the reprobe -> finetune edge.
-    """
-    ckpt = init_spec.get('checkpoint')
-    if ckpt is None:
-        return 'none', None, None
-    if ckpt == 'auto_best':
-        ssl_dir = templates.abs_path(init_spec['ssl_exp_dirs'][arch_name])
-        return (f'auto_best:{ssl_dir}',
-                os.path.join(ssl_dir, 'probe_history_val1.csv'),
-                ssl_dir)
-    path = templates.abs_path(ckpt)
-    return path, path, None
-
-
-def combo_out_dir(exp_dir, init_name, arch_name, train_size, rep=0, recipe=None):
-    """One combo's run dir. The single definition, shared by register_finetune
-    (declared outputs) and register_analysis (declared inputs): gwf edges form
-    on byte-identical paths, so the join must not be duplicated.
-
-    Replicates land in a LEAF SUFFIX (`n1000_r1`), never a subdirectory:
-    ft_eval._collect_results dispatches on path depth, and an extra level would
-    hit the legacy-recipe branch and be silently dropped. rep 0 keeps the bare
-    `n<size>` leaf so every pre-replicate run stays byte-identical (nothing
-    completed goes stale).
-
-    Recipe grids add one level ABOVE init (`<exp>/<recipe>/<init>/<arch>/<leaf>`),
-    which is exactly the 5-part layout that walker's recipe branch expects.
-    Recipe-less experiments keep the 4-part path byte-identical."""
-    leaf = f'n{train_size}' if rep == 0 else f'n{train_size}_r{rep}'
-    parts = [exp_dir] + ([recipe] if recipe else []) + [init_name, arch_name, leaf]
-    return os.path.join(*parts)
-
-
-def register_finetune(config_path):
-    """Register one fine-tune target per (arch, init, train_size).
-
-    Target names are prefixed with the experiment dir name so several experiments
-    coexist without colliding. Returns `{ssl_dir: config}` for the encoders this
-    experiment wants reprobed; the caller unions those so one reprobe target is
-    registered per encoder (two targets declaring the same probe_history_val1.csv
-    output is an error in gwf).
-    """
-    config_path = os.path.abspath(config_path)
-    with open(config_path) as fh:
-        config = yaml.safe_load(fh)
-
-    exp_dir = os.path.dirname(config_path)
-    exp_name = os.path.basename(exp_dir)
-    resources = config.get('resources', {})
-    # gwf group for this experiment's fine-tune targets. Default `finetune`;
-    # a large selection grid names its own (`group: recipe_grid`) so
-    # `gwf status -g finetune` stays readable. Reprobe targets always stay in
-    # `finetune`, the analysis half in `analysis`.
-    group = config.get('group', 'finetune')
-    # Small combos are minutes of compute dominated by per-job overhead, so a
-    # config may route them elsewhere (e.g. gpu-short) via
-    # `resources_by_train_size`: {train_size: shallow override of `resources`}.
-    # Sizes without an entry, and the reprobe targets, use `resources` as is.
-    size_resources = {
-        size: {**resources, **override}
-        for size, override in config.get('resources_by_train_size', {}).items()
-    }
-    # Memmap roots (the data targets' declared outputs); train + val2 subdirs
-    # hang off these. Declared explicitly so the data -> finetune edge forms.
-    data_inputs = [os.path.dirname(config['pos_data_train']),
-                   os.path.dirname(config['neg_data_train'])]
-
-    # Replicates per train size (error bars): rep 0 is the original run, extra
-    # reps get `_r<rep>` names and leaf suffixes. Sizes without an entry run
-    # once; finetune.py owns the rep -> (seed, chunk) mapping.
-    reps_by_size = config.get('replicates_by_train_size') or {}
-    # Recipes per cell (scripts/utils/recipe_grid.py cell_recipes): `recipe_axes`
-    # expands to {name: classifier overrides} in every cell, one more target
-    # dimension (`ft_<exp>_<recipe>_...`) and one more out-dir level;
-    # `recipes_by_cell` names one recipe per (arch, train_size) and nothing for
-    # the other cells (2026-10-16). Absent -> the single unnamed recipe and
-    # nothing changes. register_analysis walks the same map.
-    recipes = cell_recipes(config)
-
-    needs_reprobe = []  # SSL run dirs whose val1 probe this experiment's auto_best reads
-    for arch_name in config['architectures']:
-        for init_name, init_spec in config['inits'].items():
-            ckpt_arg, ckpt_input, ssl_dir = resolve_init(init_spec, arch_name)
-            if ssl_dir and ssl_dir not in needs_reprobe:
-                needs_reprobe.append(ssl_dir)
-
-            for train_size in config['train_sizes']:
-                for recipe_name, overrides in recipes[(arch_name, train_size)].items():
-                    recipe_part = f'_{recipe_name}' if recipe_name else ''
-                    for rep in range(reps_by_size.get(train_size, 1)):
-                        out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size,
-                                                rep, recipe=recipe_name)
-                        rep_suffix = '' if rep == 0 else f'_r{rep}'
-                        gwf.target_from_template(
-                            name=(f'ft_{exp_name}{recipe_part}_{init_name}_{arch_name}'
-                                  f'_n{train_size}{rep_suffix}'),
-                            template=templates.finetune_combo(
-                                config_path=config_path,
-                                arch_name=arch_name,
-                                init_name=init_name,
-                                ckpt_arg=ckpt_arg,
-                                ckpt_input=ckpt_input,
-                                train_size=train_size,
-                                out_dir=out_dir,
-                                resources=size_resources.get(train_size, resources),
-                                group=group,
-                                data_inputs=data_inputs,
-                                rep=rep,
-                                recipe=recipe_name,
-                                overrides=overrides,
-                            ),
-                        )
-    return needs_reprobe
-
-
-def register_reprobe(ssl_dir):
-    """Refresh one SSL encoder's val1 probe curve -- the input to the SSL ArgMax.
-
-    Skipped for the frozen ssl_58 artifacts (FROZEN_PROBES): their csv is read as a
-    plain file. Probe data and resources come from REPROBE_DATA / REPROBE_RESOURCES,
-    never from an experiment config. Registered after the fine-tune targets that
-    consume its output, which is fine: gwf resolves dependencies from declared
-    input/output paths, not registration order. Basename keeps the name readable in
-    `gwf status`.
-    """
-    if os.path.join(ssl_dir, 'probe_history_val1.csv') in FROZEN_PROBES:
-        return
-    gwf.target_from_template(
-        name='reprobe_' + templates.sanitize(os.path.basename(ssl_dir)),
-        template=templates.reprobe(
-            ssl_dir_abs=ssl_dir,
-            pos_train=REPROBE_DATA['pos_train'],
-            neg_train=REPROBE_DATA['neg_train'],
-            pos_val1=REPROBE_DATA['pos_val1'],
-            neg_val1=REPROBE_DATA['neg_val1'],
-            resources=dict(REPROBE_RESOURCES),
-            group='finetune',
-        ),
-    )
-
-
-def register_analysis(config_path):
-    """Register the analysis half for one fine-tune experiment: one predict
-    target per combo (val3 + own-training-subset dumps; rep 0 only unless the
-    config sets `analysis.replicate_preds`) and one ft_eval evaluate target
-    for the experiment's held-out val3 inter-SSL CSV. Returns
-    {'fteval_csv': path or None, 'pred_val3': [dump paths]}: the ft_collect and
-    pred_collect inputs.
-
-    Mirrors register_finetune's grid walk. Predict inputs name each combo's
-    best_ckpt.pt via the shared combo_out_dir join, so the finetune -> predict
-    edges form structurally. Legacy s53/54 prediction dumps stay ad-hoc
-    predict.py runs, not targets.
-    """
-    config_path = os.path.abspath(config_path)
-    with open(config_path) as fh:
-        config = yaml.safe_load(fh)
-
-    exp_dir = os.path.dirname(config_path)
-    exp_name = os.path.basename(exp_dir)
-    # The memmap roots (the data targets' declared outputs); the split subdirs
-    # hang off these in the specs.
-    pos_root = os.path.dirname(config['pos_data_train'])
-    neg_root = os.path.dirname(config['neg_data_train'])
-    # Optional per-experiment analysis knobs. natural_val3 switches the pred
-    # targets' val3 dump to full rows at natural prevalence (the m6A path,
-    # where AUPR must be commensurable with floor/reference numbers); absent
-    # or false leaves the CpG specs byte-identical. replicate_preds registers
-    # a pred target for every replicate (`_r<rep>` name suffix, the rep's own
-    # leaf dir) instead of rep 0 only: the m6A endpoint (AUPR at natural
-    # prevalence on full val3) lives in the dumps, not in fteval's balanced
-    # rows, so its error bars need per-rep dumps (~68 MB each). The 5mC arms
-    # leave it unset: their bars come from fteval's per-rep val3 AUROC, which
-    # is prevalence-invariant. Neither knob touches fteval's inputs.
-    # preds / fteval (default true) switch the two halves off entirely: a
-    # recipe-selection grid is judged on its val2 trajectories, so it wants
-    # neither 1600 dead pred targets nor a val3 eval of 1600 checkpoints
-    # (which would also contaminate the endpoint split). collect (default
-    # false) registers `collect_<exp>` instead: every run's results.csv ->
-    # per-run trajectory metrics + curves parquets (scripts/grid_collect.py),
-    # the grid's terminal target and its single analysis artifact.
-    analysis_cfg = config.get('analysis') or {}
-    natural_val3 = bool(analysis_cfg.get('natural_val3', False))
-    replicate_preds = bool(analysis_cfg.get('replicate_preds', False))
-    preds_on = bool(analysis_cfg.get('preds', True))
-    fteval_on = bool(analysis_cfg.get('fteval', True))
-    collect_on = bool(analysis_cfg.get('collect', False))
-
-    # Mirrors register_finetune's rep and recipe loops so fteval's declared
-    # inputs span every run. Rep-0 pred names and paths are byte-identical
-    # whether or not replicate_preds is set; only rep > 0 is gated on it.
-    reps_by_size = config.get('replicates_by_train_size') or {}
-    recipes = cell_recipes(config)
-    # The named recipes, for ft_eval's walker (it keeps a recipe-layout run only
-    # when told its recipe); empty for recipe-less experiments, so their fteval
-    # spec is unchanged.
-    named_recipes = sorted({name for cell in recipes.values() for name in cell if name})
-
-    combo_files, pred_val3 = [], []
-    for arch_name in config['architectures']:
-        for init_name in config['inits']:
-            for train_size in config['train_sizes']:
-                for recipe_name in recipes[(arch_name, train_size)]:
-                    recipe_part = f'_{recipe_name}' if recipe_name else ''
-                    for rep in range(reps_by_size.get(train_size, 1)):
-                        out_dir = combo_out_dir(exp_dir, init_name, arch_name, train_size,
-                                                rep, recipe=recipe_name)
-                        combo_files += [os.path.join(out_dir, 'results.csv'),
-                                        os.path.join(out_dir, 'best_ckpt.pt')]
-                        if not preds_on or (rep > 0 and not replicate_preds):
-                            continue
-                        rep_suffix = '' if rep == 0 else f'_r{rep}'
-                        pred_val3.append(os.path.join(out_dir, 'preds_val3.parquet'))
-                        gwf.target_from_template(
-                            name=(f'pred_{exp_name}{recipe_part}_{init_name}_{arch_name}'
-                                  f'_n{train_size}{rep_suffix}'),
-                            template=templates.predict_combo(
-                                out_dir=out_dir,
-                                pos_root=pos_root,
-                                neg_root=neg_root,
-                                train_size=train_size,
-                                group='analysis',
-                                data_inputs=[pos_root, neg_root],
-                                natural_val3=natural_val3,
-                            ),
-                        )
-
-    if collect_on:
-        register_collect(exp_name, exp_dir, combo_files, config)
-
-    if not fteval_on:
-        return {'fteval_csv': None, 'pred_val3': pred_val3}
-    target = gwf.target_from_template(
-        name=f'fteval_{exp_name}',
-        template=templates.ft_evaluate(
-            exp_dir=exp_dir,
-            combo_files=combo_files,
-            pos_root=pos_root,
-            neg_root=neg_root,
-            group='analysis',
-            data_inputs=[pos_root, neg_root],
-            recipes=named_recipes,
-            resources=analysis_cfg.get('fteval_resources'),  # optional partition / walltime override (None = gpu-h200, 8 h)
-        ),
-    )
-    return {'fteval_csv': target.outputs[0], 'pred_val3': pred_val3}
-
-
-# GenomeDK's sbatch cli_filter (lua) refuses a job that declares more than
-# 1000 dependencies, and gwf hands every in-flight dependency to sbatch as an
-# `afterok` job id. Seen 2026-09-04 when the 1600-run recipe grid's collect
-# target was submitted: the runs went in, the collector was rejected.
-MAX_SLURM_DEPS = 1000
-
-# Every collector's final parquet, as (target name, path): the inputs of
-# `collect_all` (REPORT section). Appended where each collector is registered,
-# so a new collector joins the umbrella and INDEX.md with no edit there.
-COLLECTED_PARQUETS = []
-
-
-def register_collect(exp_name, exp_dir, combo_files, config):
-    """`collect_<exp>`: the experiment's results.csv files -> runs/curves
-    parquets in data/02_analysis (templates.grid_collect). A grid with more
-    runs than MAX_SLURM_DEPS is collected per arch (`collect_<exp>_<arch>`,
-    each depending on its own runs) and `collect_<exp>` becomes the merge of
-    those shards, so no job declares more than an arch's worth of
-    dependencies and the per-arch parquet is available as soon as that arch
-    lands. Small experiments keep the single target."""
-    out_runs = templates.abs_path(f'data/02_analysis/{exp_name}_runs.parquet')
-    out_curves = templates.abs_path(f'data/02_analysis/{exp_name}_curves.parquet')
-    result_csvs = [f for f in combo_files if f.endswith('results.csv')]
-    COLLECTED_PARQUETS.extend([(f'collect_{exp_name}', out_runs), (f'collect_{exp_name}', out_curves)])
-    if len(result_csvs) <= MAX_SLURM_DEPS:
-        gwf.target_from_template(
-            name=f'collect_{exp_name}',
-            template=templates.grid_collect(
-                exp_dir=exp_dir, result_csvs=result_csvs,
-                out_runs=out_runs, out_curves=out_curves, group='analysis'),
-        )
-        return
-
-    # The arch is the path component right above the leaf; combo_out_dir puts
-    # it there in both the recipe and the recipe-less layout.
-    by_arch = {}
-    for f in result_csvs:
-        by_arch.setdefault(os.path.basename(os.path.dirname(os.path.dirname(f))), []).append(f)
-    shard_runs, shard_curves = [], []
-    for arch_name, files in by_arch.items():
-        if len(files) > MAX_SLURM_DEPS:
-            raise ValueError(f'{exp_name}: arch {arch_name} has {len(files)} runs, above the '
-                             f'{MAX_SLURM_DEPS}-dependency Slurm cap; split the collect further')
-        runs_p = templates.abs_path(f'data/02_analysis/{exp_name}_{arch_name}_runs.parquet')
-        curves_p = templates.abs_path(f'data/02_analysis/{exp_name}_{arch_name}_curves.parquet')
-        gwf.target_from_template(
-            name=f'collect_{exp_name}_{arch_name}',
-            template=templates.grid_collect(
-                exp_dir=exp_dir, result_csvs=files, out_runs=runs_p, out_curves=curves_p,
-                group='analysis', arch=arch_name),
-        )
-        shard_runs.append(runs_p)
-        shard_curves.append(curves_p)
-    gwf.target_from_template(
-        name=f'collect_{exp_name}',
-        template=templates.grid_merge(
-            shard_runs=shard_runs, shard_curves=shard_curves,
-            out_runs=out_runs, out_curves=out_curves, group='analysis'),
-    )
-
+############################# PRETRAINING ######################################
 
 def register_ssl(config_path):
     """Register one multi-GPU SSL pretraining target for `config_path`.
@@ -698,131 +271,112 @@ def register_ssl(config_path):
 
 ############################# REGISTRATION #####################################
 
+# Every collector's final parquet, as (target name, path): the inputs of `collect_all`.
+COLLECTED_PARQUETS = []
+
 for _name, _data in CONFIG['datasets'].items():
     register_dataset(_name, _data)
 
 for _name, _data in CONFIG.get('m6a_datasets', {}).items():
     register_m6a_dataset(_name, _data)
 
-# Fine-tune combos first; each experiment reports the encoders it needs reprobed.
-# One reprobe target per encoder that is not a frozen artifact, in first-seen order.
-_needs_reprobe = []
-for _cfg in FINETUNE_EXPERIMENTS:
-    for _ssl_dir in register_finetune(templates.abs_path(_cfg)):
-        if _ssl_dir not in _needs_reprobe:
-            _needs_reprobe.append(_ssl_dir)
-
-for _ssl_dir in _needs_reprobe:
-    register_reprobe(_ssl_dir)
-
-# Analysis half: prediction dumps + the held-out val3 eval, per experiment.
-# Each experiment that keeps its fteval contributes its CSV to ft_collect;
-# each experiment with pred targets contributes its dumps to pred_collect.
-_eval_csvs, _pred_exps, _pred_files = [], [], []
-for _cfg in FINETUNE_EXPERIMENTS:
-    _exp_dir = os.path.dirname(templates.abs_path(_cfg))
-    _reg = register_analysis(templates.abs_path(_cfg))
-    if _reg['fteval_csv']:
-        _eval_csvs.append((os.path.basename(_exp_dir), _reg['fteval_csv']))
-    if _reg['pred_val3']:
-        _pred_exps.append((os.path.basename(_exp_dir), _exp_dir))
-        _pred_files += _reg['pred_val3']
-
-# The pred-side analysis interface: every prediction dump's endpoint metrics
-# (AUPR / AUROC at the dump's prevalence) in one parquet, with provenance.
-# The m6A endpoint figures read this, not the dumps. Same Slurm dependency
-# cap as the grid collectors; shard per experiment if it is ever exceeded.
-if len(_pred_files) > MAX_SLURM_DEPS:
-    raise ValueError(f'pred_collect would declare {len(_pred_files)} dependencies, above the '
-                     f'{MAX_SLURM_DEPS} cap: shard it per experiment')
-gwf.target_from_template(
-    name='pred_collect',
-    template=templates.pred_collect(
-        exp_dirs=_pred_exps,
-        pred_files=_pred_files,
-        out_parquet=templates.abs_path('data/02_analysis/pred_metrics.parquet'),
-        group='analysis',
-    ),
-)
-COLLECTED_PARQUETS.append(('pred_collect', templates.abs_path('data/02_analysis/pred_metrics.parquet')))
-
-# The analysis interface: every experiment's fteval CSV joined into one parquet
-# (one row per experiment x init x arch x size x rep). Registry-driven off
-# FINETUNE_EXPERIMENTS, so a new experiment joins the parquet with no edit here.
-gwf.target_from_template(
-    name='ft_collect',
-    template=templates.ft_collect(
-        eval_csvs=_eval_csvs,
-        out_parquet=templates.abs_path('data/02_analysis/ft_metrics.parquet'),
-        group='analysis',
-    ),
-)
-COLLECTED_PARQUETS.append(('ft_collect', templates.abs_path('data/02_analysis/ft_metrics.parquet')))
-
 for _cfg in SSL_EXPERIMENTS:
     register_ssl(templates.abs_path(_cfg))
 
 
-############################# REPORT ##########################################
-# The manuscript layer (docs/adding_experiments.md, Report). Three collectors
-# feed the parquets that report/ reads alongside ft_collect, pred_collect and
-# collect_<exp>; REPORT_ITEMS (scripts/utils/report_items.py) is one target per
-# figure or table; `report` writes MANIFEST.json over every renderer output.
-# `gwf run report` rebuilds exactly the stale set. Inputs are declared as files
-# (a directory's mtime ignores changes inside it), globbed at definition time,
-# so a new milestone or shard is seen on the next gwf invocation.
+############################# FINE-TUNING ######################################
+# The registry is smrt_foundation/config.py. One target per run, one gate per (experiment, width)
+# and four single targets; nothing here is specific to one experiment beyond what its fields say.
+# No run target declares code or the partition tables as an input, so neither an edit nor a rewritten
+# table reschedules a run; a run checks its own rows against the tables before it reads data.
 
-SSL_REPORT_RUNS = [  # (arch, run dir); a repeated arch lists its segments in training order
-    ('d128_L4', 'scripts/experiments/ssl_58_autoencoder_grid/size_d128_L4_long'),
-    ('d256_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d256_L8_long'),
-    ('d512_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d512_L8_long'),
-    ('d768_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'),
-    ('d1024_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d1024_L8'),
-    ('d1024_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d1024_L8_long'),
-]
-SSL_LOGS = 'archive/training_logs/ssl'
-SSL_CURVE_RUNS = [  # (family, arch, run dir): the report's encoders and the same recipe on the corrected corpus
-    ('ssl_58', 'd128_L4', 'scripts/experiments/ssl_58_autoencoder_grid/size_d128_L4_long'),
-    ('ssl_58', 'd256_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d256_L8_long'),
-    ('ssl_58', 'd512_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d512_L8_long'),
-    ('ssl_58', 'd768_L8', 'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long'),
-    ('ssl_64', 'd128_L4', 'scripts/experiments/ssl_64_autoencoder_indexed/size_d128_L4'),
-    ('ssl_64', 'd256_L8', 'scripts/experiments/ssl_64_autoencoder_indexed/size_d256_L8'),
-    ('ssl_64', 'd512_L8', 'scripts/experiments/ssl_64_autoencoder_indexed/size_d512_L8'),
-    ('ssl_64', 'd768_L8', 'scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8'),
-]
-SSL_CURVE_LOGS = {'ssl_58': SSL_LOGS, 'ssl_64': 'training_logs/ssl'}  # TensorBoard root per family
+PARTITIONS, ENDPOINTS = templates.abs_path(config.PARTITIONS), templates.abs_path(config.ENDPOINTS)
+ORACLE, WINNERS = templates.abs_path(config.ORACLE), templates.abs_path(config.WINNERS)
+STORES = {}                                   # benchmark -> its two memmap roots, the data targets' outputs
+for _exp in config.EXPERIMENTS.values():
+    _roots = [templates.abs_path(_exp.benchmark.pos_root), templates.abs_path(_exp.benchmark.neg_root)]
+    if _exp.benchmark.name not in STORES:
+        STORES[_exp.benchmark.name] = _roots
+    # an impossible ladder fails here, at `gwf status`, not in a job (two shard headers per pool)
+    chunks.check_pool(_exp.ladder, *(chunks.pool_rows(f'{_root}/train') for _root in _roots))
+
+# The runs. A budgeted or last-milestone init waits on its pretraining run's sentinel (the milestone
+# files are not listed one by one, so the graph is the same for any n_milestones), the oracle init on the
+# oracle json, a confirmation run on the winners of the search.
+RUN_SENTINELS = {}                            # (experiment, width) -> the run.json of each of its runs
+for _exp in config.EXPERIMENTS.values():
+    for _run in config.runs(_exp):
+        _latest = templates.abs_path(f'{_run.arch.encoder_dir}/checkpoints/latest')
+        _encoder = {'none': [], 'probe': [_latest], 'last': [_latest], 'oracle': [ORACLE]}[_run.init.rule]
+        gwf.target_from_template(
+            name=config.target_name(_run),
+            template=templates.finetune_run(
+                _run, STORES[_exp.benchmark.name] + _encoder + ([WINNERS] if _exp.recipe_from else []), group=_exp.name),
+        )
+        RUN_SENTINELS.setdefault((_exp.name, _run.arch.name), []).append(templates.abs_path(f'{config.run_dir(_run)}/run.json'))
+
+# The gates. A gate carries no data: its spec is the `touch` of a marker. It exists because Slurm caps a
+# job at 1,000 dependencies, so no single target can wait on every run.
+DONE = {}                                     # (experiment, width) -> the marker of its gate
+for (_name, _width), _sentinels in RUN_SENTINELS.items():
+    DONE[_name, _width] = templates.abs_path(f'{config.RUN_ROOT}/{_name}/{_width}/DONE')
+    gwf.target_from_template(
+        name=f'done_{_name}_{_width}',
+        template=AnonymousTarget(inputs=_sentinels, outputs=[DONE[_name, _width]], spec=f'touch {DONE[_name, _width]}',
+                                 options={'cores': 1, 'memory': '1gb', 'walltime': '00:10:00'}, group='gates'),
+    )
+
+# The four single targets, each `python -m scripts.<module>` on data-only inputs.
+FT_COLLECTED = [templates.abs_path(f'data/02_analysis/{name}.parquet') for name in ('ft_results', 'ft_runs', 'ft_records', 'ft_probe')]
+for _name, _module, _inputs, _outputs in (
+        ('partitions', 'partitions', [_root for _roots in STORES.values() for _root in _roots], [PARTITIONS, ENDPOINTS]),
+        ('encoder_oracle', 'encoder_oracle', [templates.abs_path(config.PROBE_CURVES)], [ORACLE]),
+        ('scratch_winners', 'scratch_winners', [_marker for (_exp_name, _), _marker in DONE.items() if config.EXPERIMENTS[_exp_name].search], [WINNERS]),
+        ('ft_collect', 'collect', list(DONE.values()), FT_COLLECTED)):
+    gwf.target_from_template(
+        name=_name,
+        template=AnonymousTarget(inputs=_inputs, outputs=_outputs, spec=f'\n{templates.venv_prelude()}\npython -m scripts.{_module}\n',
+                                 options=dict(templates.REPORT_OPTIONS), group='finetune'),
+    )
+COLLECTED_PARQUETS.extend([('partitions', PARTITIONS), ('partitions', ENDPOINTS), ('scratch_winners', WINNERS)]
+                          + [('ft_collect', _path) for _path in FT_COLLECTED])
+
+
+############################# COLLECTORS AND ANCHORS ###########################
+# The collectors of the pretraining runs and of the datasets, the no-model anchors, and `collect_all`.
+# Inputs are declared as files (a directory's mtime ignores changes inside it), globbed at definition
+# time, so a new milestone or shard is seen on the next gwf invocation.
+
+SSL_REPORT_RUNS = [(arch.name, arch.encoder_dir) for arch in config.ARCHS.values()]   # (arch, run dir)
+SSL_LOGS = 'training_logs/ssl'
+SSL_CURVE_RUNS = [('ssl_64', arch, run_dir) for arch, run_dir in SSL_REPORT_RUNS]     # (family, arch, run dir)
+SSL_CURVE_LOGS = {'ssl_64': SSL_LOGS}                                                # TensorBoard root per family
 DATASET_INVENTORY = {  # NAME = <dataset>[.<class>], as scripts/dataset_inventory.py items are keyed
     'bams': [('pretraining', 'data/00_raw/unlabeled/yoran_kinetics_diploid.bam'),
              ('5mC.pos', 'data/00_raw/labeled/methylated_hifi_reads.bam'),
              ('5mC.neg', 'data/00_raw/labeled/unmethylated_hifi_reads.bam')],
-    'memmaps': [('pretraining', 'data/01_processed/ssl_sets/yoran_raw.memmap'),
-                ('5mC.pos', 'data/01_processed/val_sets/cpg_pos_v3.memmap'),  # corrected store (docs/indexing_bug_v3.md); v2 rows, order and split
+    'memmaps': [('pretraining', 'data/01_processed/ssl_sets/yoran_raw_v3.memmap'),
+                ('5mC.pos', 'data/01_processed/val_sets/cpg_pos_v3.memmap'),
                 ('5mC.neg', 'data/01_processed/val_sets/cpg_neg_v3.memmap'),
                 ('m6A', 'data/01_processed/val_sets/m6a_2_2.memmap')],
     'uniform': ['pretraining'],
-    'zarrs': [('pretraining', 'data/01_processed/ssl_sets/yoran.zarr'),  # the store yoran_raw.memmap was tiled from
+    'zarrs': [('pretraining', 'data/01_processed/ssl_sets/yoran_v3.zarr'),
               ('5mC.pos', 'data/01_processed/ssl_sets/cpg_pos.zarr'),
               ('5mC.neg', 'data/01_processed/ssl_sets/cpg_neg.zarr')],
-    # The pretraining zarr tiled as its memmap (2026-10-13): the memmap is a
-    # prefix (its conversion job hit the 18 h walltime, .gwf/logs/yoran_to_memmap_raw.stderr)
-    # and ssl_58 started on an earlier prefix still, so ST3 maps the logged
-    # segment count to the reads it covered.
     'tilings': ['pretraining'],
     'partitions': [('m6A', 'data/01_processed/val_sets/m6a_2_2.memmap/partition.csv')],
 }
 
 
 def _ssl_report_inputs():
-    """The files ssl_collect reads, per run: config, slurm logs, probe csv, every
-    step checkpoint (their mtimes are the timing data) and the event files."""
+    """The files ssl_collect reads, per run: config, every step checkpoint (their mtimes are the timing
+    data) and the event files."""
     files = []
     for _, d in SSL_REPORT_RUNS:
         d = templates.abs_path(d)
         with open(os.path.join(d, 'config.yaml')) as fh:
             exp_name = yaml.safe_load(fh)['experiment_name']
-        files += [os.path.join(d, 'config.yaml'), os.path.join(d, 'probe_history_val1.csv')]
-        files += sorted(glob.glob(os.path.join(d, '[0-9]*.out')))
+        files.append(os.path.join(d, 'config.yaml'))
         files += sorted(glob.glob(os.path.join(d, 'checkpoints', 'step_*.pt')))
         files += sorted(glob.glob(os.path.join(templates.abs_path(SSL_LOGS), exp_name, 'events.out.tfevents.*')))
     return files
@@ -920,283 +474,42 @@ gwf.target_from_template(
     ),
 )
 
-# Diagnostics on the m6A benchmark as gwf targets (CLAUDE.md rule 8), two bare
-# scripts per folder: check.py measures and writes stats beside itself, plot.py
-# draws from those files only. Inputs are files: the store's sentinel
-# (partition.csv), the sidecar that maps shard rows to source rows, the source's
-# strand and fiber arrays, the dumps read row by row.
-#   m6a_strand_view_alignment: are both strand populations of the m6A store one
-#       of the two physical views (the twin of analysis/strand_view_alignment)?
-#   m6a_prob_saturation: is the collected m6A AUPR lowered by ties in the
-#       float32 prob column of the dumps?
+# The two no-model anchors of the m6A benchmark, by-hand scripts until 2026-11 and gwf targets since
+# (CLAUDE.md rule 8): the single-position IPD floor on val3 and the suspect-label rates under the
+# reference scores. Each script writes beside itself.
 _M6A_STORE = 'data/01_processed/val_sets/m6a_2_2.memmap'
-_M6A_SOURCE = 'data/00_raw/labeled/m6a/PS00109_2_npy'
-_M6A_VIEW_CELLS = [f'{exp}/{init}/d768_L8/n{n}' for exp, init, n in (
-    ('m6a_stable_joint', 'random', 1000), ('m6a_frozen_full', 'random', 1000),
-    ('m6a_frozen_full', 'ssl_58_best', 1000), ('m6a_stable_joint', 'ssl_58_best', 1000),
-    ('m6a_stable_joint', 'random', 8000000), ('m6a_frozen_full', 'ssl_58_best', 8000000),
-    ('m6a_stable_joint', 'ssl_58_best', 8000000))]
 gwf.target_from_template(
-    name='analysis_m6a_strand_view_alignment',
+    name='anchor_m6a_ipd_floor',
     template=templates.report_script(
-        script=templates.abs_path('analysis/m6a_strand_view_alignment/check.py'),
-        inputs=[templates.abs_path(p) for p in
-                [f'{_M6A_STORE}/partition.csv', f'{_M6A_STORE}/reference_scores.parquet',
-                 f'{_M6A_SOURCE}/strands.npy', f'{_M6A_SOURCE}/fibers.npy']
-                + [f'scripts/experiments/{c}/preds_val3.parquet' for c in _M6A_VIEW_CELLS]],
-        outputs=[templates.abs_path(f'analysis/m6a_strand_view_alignment/{f}')
-                 for f in ('stats.json', 'per_fiber.parquet')],
+        script=templates.abs_path('analysis/m6a_ipd_floor/plot.py'),
+        inputs=sorted(f for c in ('pos', 'neg') for f in
+                      glob.glob(templates.abs_path(f'{_M6A_STORE}/{c}/val3/shard_*.npy'))
+                      + [templates.abs_path(f'{_M6A_STORE}/{c}/val3/schema.json')]),
+        outputs=[templates.abs_path(f'analysis/m6a_ipd_floor/{f}')
+                 for f in ('stats.json', 'm6a_ipd_floor.svg', 'm6a_ipd_floor.png')],
+        group='analysis',
+        options={'cores': 2, 'memory': '16gb', 'walltime': '02:00:00'},
+    ),
+)
+gwf.target_from_template(
+    name='anchor_m6a_label_noise',
+    template=templates.report_script(
+        script=templates.abs_path('analysis/m6a_label_noise/plot.py'),
+        inputs=[templates.abs_path(f'{_M6A_STORE}/reference_scores.parquet')],
+        outputs=[templates.abs_path(f'analysis/m6a_label_noise/{f}')
+                 for f in ('stats.json', 'm6a_label_noise.svg', 'm6a_label_noise.png')],
         group='analysis',
         options={'cores': 4, 'memory': '32gb', 'walltime': '01:00:00'},
     ),
 )
-gwf.target_from_template(
-    name='analysis_m6a_strand_view_alignment_plot',
-    template=templates.report_script(
-        script=templates.abs_path('analysis/m6a_strand_view_alignment/plot.py'),
-        inputs=[templates.abs_path(p) for p in
-                ('analysis/m6a_strand_view_alignment/stats.json', 'analysis/m6a_strand_view_alignment/per_fiber.parquet',
-                 'analysis/strand_view_alignment/stats_v3.json')],
-        outputs=[templates.abs_path(f'analysis/m6a_strand_view_alignment/m6a_strand_view_alignment.{e}')
-                 for e in ('png', 'svg')],
-        group='analysis',
-    ),
-)
-gwf.target_from_template(
-    name='analysis_m6a_prob_saturation',
-    template=templates.report_script(
-        script=templates.abs_path('analysis/m6a_prob_saturation/check.py'),
-        inputs=[templates.abs_path('data/02_analysis/pred_metrics.parquet')],
-        outputs=[templates.abs_path(f'analysis/m6a_prob_saturation/{f}') for f in ('saturation.parquet', 'stats.json')],
-        group='analysis',
-        options={'cores': 8, 'memory': '32gb', 'walltime': '01:00:00'},
-    ),
-)
-gwf.target_from_template(
-    name='analysis_m6a_prob_saturation_plot',
-    template=templates.report_script(
-        script=templates.abs_path('analysis/m6a_prob_saturation/plot.py'),
-        inputs=[templates.abs_path('analysis/m6a_prob_saturation/saturation.parquet')],
-        outputs=[templates.abs_path(f'analysis/m6a_prob_saturation/m6a_prob_saturation.{e}') for e in ('png', 'svg')],
-        group='analysis',
-    ),
-)
 
-# The 5mC twin of the strand-view check: CpG windows and pretraining segments,
-# old build beside corrected build (the old stores are the defective case).
-# Its stats.json and the m6A one are the two anchors of the supplement item
-# s5_strand_views (scripts/utils/report_items.py), so these targets must exist
-# whenever that item is registered. Inputs: the first shard of each store and
-# the d768 rep-0 dumps of both store generations.
-_5MC_VIEW_SHARDS = [f'data/01_processed/{s}/shard_00000.npy' for s in (
-    'val_sets/cpg_neg_v2.memmap/train', 'val_sets/cpg_neg_v3.memmap/train',
-    'ssl_sets/yoran_raw.memmap', 'ssl_sets/yoran_raw_v3.memmap')]
-_5MC_VIEW_CELLS = [f'{exp}{gen}/{init}/d768_L8/n{n}' for gen in ('', '_cpgv3') for exp, init, n in (
-    ('finetune_stable_joint', 'random', 1000), ('finetune_frozen_full', 'ssl_58_best', 1000),
-    ('finetune_stable_joint', 'ssl_58_best', 1000), ('finetune_stable_joint', 'random', 8000000),
-    ('finetune_stable_joint', 'ssl_58_best', 8000000))]
-gwf.target_from_template(
-    name='analysis_5mc_strand_view_alignment',
-    template=templates.report_script(
-        script=templates.abs_path('analysis/5mc_strand_view_alignment/check.py'),
-        inputs=[templates.abs_path(p) for p in
-                _5MC_VIEW_SHARDS + [f'scripts/experiments/{c}/preds_val3.parquet' for c in _5MC_VIEW_CELLS]],
-        outputs=[templates.abs_path(f'analysis/5mc_strand_view_alignment/{f}')
-                 for f in ('stats.json', 'per_segment.parquet')],
-        group='analysis',
-        options={'cores': 4, 'memory': '32gb', 'walltime': '01:00:00'},
-    ),
-)
-gwf.target_from_template(
-    name='analysis_5mc_strand_view_alignment_plot',
-    template=templates.report_script(
-        script=templates.abs_path('analysis/5mc_strand_view_alignment/plot.py'),
-        inputs=[templates.abs_path(f'analysis/5mc_strand_view_alignment/{f}') for f in ('stats.json', 'per_segment.parquet')],
-        outputs=[templates.abs_path(f'analysis/5mc_strand_view_alignment/5mc_strand_view_alignment.{e}')
-                 for e in ('png', 'svg')],
-        group='analysis',
-    ),
-)
-
-# The probe's label budget (analysis/5mc_probe_label_budget): does a probe on
-# 5,000 or 10,000 windows per class select the pretraining checkpoint that the
-# probe on 250,000 per class selects, on the corrected store? check.py runs once
-# per width on one L40S (gpu-short, 2 h cap) over a grid of that width's ssl_58
-# milestones and writes probe_<arch>.parquet; plot.py reads the four and writes
-# stats.json and the figure. Inputs: the four shards the probe rows come from
-# (the first of train and val1 per class); the milestones are named in check.py.
-_PROBE_BUDGET = 'analysis/5mc_probe_label_budget'
-_PROBE_BUDGET_ARCHS = ('d128_L4', 'd256_L8', 'd512_L8', 'd768_L8')
-for _arch in _PROBE_BUDGET_ARCHS:
-    gwf.target_from_template(
-        name=f'analysis_5mc_probe_label_budget_{_arch}',
-        template=templates.report_script(
-            script=templates.abs_path(f'{_PROBE_BUDGET}/check.py'),
-            arg=_arch,
-            inputs=[templates.abs_path(f'data/01_processed/val_sets/cpg_{c}_v3.memmap/{s}/shard_00000.npy')
-                    for c in ('pos', 'neg') for s in ('train', 'val1')],
-            outputs=[templates.abs_path(f'{_PROBE_BUDGET}/probe_{_arch}.parquet')],
-            group='analysis',
-            options=templates.gpu_options({'cores': 4, 'memory': '32gb', 'walltime': '02:00:00', 'partition': 'gpu-short'}),
-        ),
-    )
-gwf.target_from_template(
-    name='analysis_5mc_probe_label_budget_plot',
-    template=templates.report_script(
-        script=templates.abs_path(f'{_PROBE_BUDGET}/plot.py'),
-        inputs=[templates.abs_path(f'{_PROBE_BUDGET}/probe_{a}.parquet') for a in _PROBE_BUDGET_ARCHS],
-        outputs=[templates.abs_path(f'{_PROBE_BUDGET}/{f}')
-                 for f in ('stats.json', '5mc_probe_label_budget.png', '5mc_probe_label_budget.svg')],
-        group='analysis',
-    ),
-)
-
-# Budgeted checkpoint selection, pilot (analysis/5mc_budgeted_selection_pilot): at d768 and
-# 1,000 labels, what does a val2 chunk the size of the train chunk select, and what does it
-# cost on val3? run.py trains one (series, replicate) on one L40S along the main arm's own
-# trajectory (same config, chunk, seed, batch stream), evaluates every eval point on the
-# million val2 rows and on the 1,000-row mirror chunk, and scores the checkpoint of each
-# rule on val3 in-script; plot.py reads the 15 json files and writes stats.json and the
-# figure. Nothing reaches a collector. Plan: ~/.claude/plans/ameliorate-pretraining-budget.md.
-_PILOT = 'analysis/5mc_budgeted_selection_pilot'
-_PILOT_SERIES = ('stable_random', 'stable_ssl', 'frozen_ssl')
-_PILOT_REPS = range(5)
-_PILOT_CKPT = 'scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long/checkpoints/step_3520000.pt'
-_PILOT_SHARDS = [f'data/01_processed/val_sets/cpg_{c}_v3.memmap/{s}/shard_00000.npy'
-                 for c in ('pos', 'neg') for s in ('train', 'val2', 'val3')]
-for _series in _PILOT_SERIES:
-    for _rep in _PILOT_REPS:
-        gwf.target_from_template(
-            name=f'analysis_5mc_budgeted_selection_pilot_{_series}_r{_rep}',
-            template=templates.report_script(
-                script=templates.abs_path(f'{_PILOT}/run.py'),
-                arg=f'{_series}_r{_rep}',
-                inputs=[templates.abs_path(p) for p in _PILOT_SHARDS + ([_PILOT_CKPT] if 'ssl' in _series else [])],
-                outputs=[templates.abs_path(f'{_PILOT}/runs/{_series}_r{_rep}.json')],
-                group='analysis',
-                options=templates.gpu_options({'cores': 4, 'memory': '32gb', 'walltime': '01:00:00', 'partition': 'gpu-short'}),
-            ),
-        )
-gwf.target_from_template(
-    name='analysis_5mc_budgeted_selection_pilot_plot',
-    template=templates.report_script(
-        script=templates.abs_path(f'{_PILOT}/plot.py'),
-        inputs=[templates.abs_path(f'{_PILOT}/runs/{s}_r{r}.json') for s in _PILOT_SERIES for r in _PILOT_REPS]
-               + [templates.abs_path(p) for p in ('data/02_analysis/ft_metrics.parquet',
-                                                  'data/02_analysis/finetune_stable_joint_cpgv3_curves.parquet',
-                                                  'data/02_analysis/finetune_frozen_full_cpgv3_curves.parquet')],
-        outputs=[templates.abs_path(f'{_PILOT}/{f}')
-                 for f in ('stats.json', '5mc_budgeted_selection_pilot.png', '5mc_budgeted_selection_pilot.svg')],
-        group='analysis',
-    ),
-)
-
-# The analysis interface's own terminal target: every collector's parquet is
-# an input, INDEX.md beside them is the output. `gwf run report collect_all`
-# is the standing pair: the manuscript, and everything by-hand analysis reads.
+# `collect_all`: every collected parquet is an input, so it brings the whole analysis interface up to
+# date (chaining whatever runs are still owed), then writes INDEX.md beside the parquets.
 gwf.target_from_template(
     name='collect_all',
     template=templates.collect_index(
         parquets=COLLECTED_PARQUETS,
         out_md=templates.abs_path('data/02_analysis/INDEX.md'),
         group='analysis',
-    ),
-)
-
-def _bare_module(path):
-    """The constants of a bare script whose body sits under a __main__ guard: a run list that exists once."""
-    spec = importlib.util.spec_from_file_location(path.replace('/', '_').removesuffix('.py'), templates.abs_path(path))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-# S12 collector: the in-training probe of every archived pretraining run behind the
-# SSL family comparison (report/supplement/ssl_families), from the TensorBoard event
-# files into a parquet BESIDE the figure, not under data/02_analysis: a figure's
-# intermediate lives in its own folder (decided 2026-10-08). The run list is the
-# collector's own RUNS constant, imported here so it exists once (its tensorboard
-# import sits inside the reader, so the import is cheap in the gwf env). Inputs are
-# each run's hparams.yaml and event files; about 20 GB read at faststorage speed.
-_S12 = _bare_module('report/supplement/ssl_families/collect.py')
-gwf.target_from_template(
-    name='s12_ssl_families_collect',
-    template=templates.report_script(
-        script=templates.abs_path('report/supplement/ssl_families/collect.py'),
-        inputs=[f for _, run in _S12.RUNS for f in
-                [os.path.join(_S12.LOGS, run, 'hparams.yaml')]
-                + sorted(glob.glob(os.path.join(_S12.LOGS, run, 'events.out.tfevents.*')))],
-        outputs=[templates.abs_path('report/supplement/ssl_families/probe.parquet')],
-        group='report',
-        options={'cores': 2, 'memory': '16gb', 'walltime': '03:00:00'},
-    ),
-)
-
-# S13 selection: the winner per (width, size) of the from-scratch recipe search, from the
-# search's collected runs parquet and the stable arm's (the manuscript recipe's own cell), into
-# winners.parquet BESIDE the figure (plan ~/.claude/plans/i-want-to-generate-tidy-candle.md,
-# 2026-10-16). The confirmation experiment finetune_scratch_tuned_cpgv3 copies the winners
-# by hand into its recipes_by_cell block; the S13 figure reads the parquet.
-gwf.target_from_template(
-    name='s13_scratch_search_select',
-    template=templates.report_script(
-        script=templates.abs_path('report/supplement/scratch_search/winners.py'),
-        inputs=[templates.abs_path('data/02_analysis/finetune_scratch_search_cpgv3_runs.parquet'),
-                templates.abs_path('data/02_analysis/finetune_stable_joint_cpgv3_runs.parquet')],
-        outputs=[templates.abs_path('report/supplement/scratch_search/winners.parquet')],
-        group='report',
-    ),
-)
-
-# S15 collector: logistic regression on the raw normalised 32-base window over the label
-# ladder on the corrected CpG store (the arms' chunks and replicates, the networks'
-# normalisation, C on val2, the 1M val3 rows ft_eval scores), into raw_logistic.parquet
-# BESIDE the figure (2026-10-22). Inputs are the six shard_00000 files the fits read.
-_S15_SHARDS = [f'data/01_processed/val_sets/cpg_{_c}_v3.memmap/{_s}/shard_00000.npy'
-               for _s in ('train', 'val2', 'val3') for _c in ('pos', 'neg')]
-gwf.target_from_template(
-    name='s15_raw_logistic_collect',
-    template=templates.report_script(
-        script=templates.abs_path('report/supplement/raw_logistic/collect.py'),
-        inputs=[templates.abs_path(p) for p in _S15_SHARDS],
-        outputs=[templates.abs_path('report/supplement/raw_logistic/raw_logistic.parquet')],
-        group='report',
-        options={'cores': 8, 'memory': '48gb', 'walltime': '04:00:00'},
-    ),
-)
-
-for _name, _item in REPORT_ITEMS.items():
-    gwf.target_from_template(
-        name=_name,
-        template=templates.report_script(
-            script=templates.abs_path(_item['script']),
-            inputs=[templates.abs_path(p) for p in _item['inputs']],
-            outputs=[templates.abs_path(p) for p in _item['outputs']],
-            group='report',
-            options=_item.get('options'),  # only the figures that compute from shards ask for more than REPORT_OPTIONS
-        ),
-    )
-
-# The flat rewrite of the figure scripts (plan report-flat-style, 2026-10-16) renders beside report/
-# until each figure has been compared by eye: same inputs and options, script and outputs under
-# report_polished/, no manifest. The swap over report/ is a later step.
-for _name, _item in POLISHED_ITEMS.items():
-    gwf.target_from_template(
-        name=f'{_name}_polished',
-        template=templates.report_script(
-            script=templates.abs_path(_item['script']),
-            inputs=[templates.abs_path(p) for p in _item['inputs']],
-            outputs=[templates.abs_path(p) for p in _item['outputs']],
-            group='report_polished',
-            options=_item.get('options'),
-        ),
-    )
-
-gwf.target_from_template(
-    name='report',
-    template=templates.report_manifest(
-        item_outputs=[templates.abs_path(p) for p in all_outputs()],
-        out_json=templates.abs_path(MANIFEST),
-        group='report',
     ),
 )

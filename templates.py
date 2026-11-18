@@ -24,9 +24,8 @@ from gwf.backends import slurm as _slurm
 # root, imported by workflow.py rather than duplicated there.
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
-# Torch-free helper shared with scripts/finetune.py (the trainer parses the
-# same `key=value` text this emits).
-from scripts.utils.recipe_grid import format_override  # noqa: E402
+# The experiment registry: standard library only, so the environment that runs gwf imports it.
+from smrt_foundation import config  # noqa: E402
 
 
 ############################# SLURM BACKEND ####################################
@@ -457,272 +456,25 @@ def ssl_pretrain(exp_dir, config, *, group):
                            spec=spec, group=group)
 
 
-def reprobe(ssl_dir_abs, pos_train, neg_train, pos_val1, neg_val1, resources, *, group):
-    """Re-run the linear probe on every SSL milestone against val1.
-
-    The val1 probe curve is the input of the SSL checkpoint selection (`auto_best`).
-    Incremental (skips steps already in the CSV).
-
-    No declared inputs: gwf runs this only when the CSV is missing. The ssl_58 curves
-    are frozen artifacts (workflow.py FROZEN_PROBES) and get no target at all; a new
-    encoder's target runs once and appends only new milestones after a resume. Delete
-    the CSV to force a refresh after retraining an encoder.
-    """
-    out_path = os.path.join(ssl_dir_abs, 'probe_history_val1.csv')
+def finetune_run(run, inputs, *, group):
+    """One fine-tuning run of the registry (smrt_foundation/config.py): `python -m scripts.finetune` with
+    the names of the run. `inputs` are data only (the stores, a pretraining sentinel, the oracle json,
+    the winners parquet), never code, so an edit of the code reschedules nothing and a queued job runs
+    the tree it finds. The outputs are the files training.run_one writes for this run, run.json last;
+    the resources are the experiment's for the run's rung."""
+    experiment = run.experiment
+    files = ['run.json', 'records.parquet', 'run.parquet'] \
+        + (['probe.parquet'] if run.init.rule == 'probe' else []) \
+        + (['result.parquet'] if experiment.scored_rules else []) \
+        + [f'ckpt_{rule}.pt' for rule in experiment.checkpoint_rules]
+    recipe = f' --recipe {run.recipe}' if experiment.search else ''
     spec = f"""
 {venv_prelude()}
-python -m scripts.ft_eval reprobe \\
-    --exp_dir {ssl_dir_abs} \\
-    --probe_pos_train {pos_train} --probe_neg_train {neg_train} \\
-    --probe_pos_val {pos_val1} --probe_neg_val {neg_val1}
+python -m scripts.finetune --experiment {experiment.name} --arch {run.arch.name} --init {run.init.name} \\
+    --rung {run.rung} --rep {run.rep}{recipe}
 """
-    return AnonymousTarget(inputs=[], outputs=[out_path],
-                           options=gpu_options(resources), spec=spec, group=group)
-
-
-def finetune_combo(config_path, arch_name, init_name, ckpt_arg, ckpt_input,
-                   train_size, out_dir, resources, *, group, data_inputs=(),
-                   rep=0, recipe=None, overrides=None):
-    """One single-GPU fine-tune run: one (arch, init, train_size, rep) combo,
-    optionally one cell of a recipe grid.
-
-    For `auto_best` inits, `ckpt_input` is the SSL dir's probe_history_val1.csv,
-    which makes gwf order this after the reprobe target. The winning milestone is
-    resolved at RUN time from the `auto_best:<dir>` token, i.e. after reprobe has
-    written the fresh curve -- so the SSL ArgMax is part of the DAG, not a manual
-    prerequisite.
-
-    `data_inputs` declares the memmap ROOT dirs the run reads (train + val2 live
-    under them). Roots, not split subdirs: only the roots are data targets'
-    declared outputs, so only they form the DAG edge. The reprobe template
-    deliberately declares no such inputs (its CSVs predate the 2026-08-14
-    rebuild by design); do not share this parameter's wiring with it.
-
-    `rep` is the replicate index; finetune.py owns the rep -> (seed, chunk)
-    mapping. The flag is emitted only when non-zero so the rep-0 specs stay
-    byte-identical to before the parameter existed. The run also writes
-    best_ckpt_auroc.pt, deliberately NOT declared here: declaring it would mark
-    every pre-replicate combo (which lacks the file) stale.
-
-    `recipe` / `overrides` come from a config's `recipe_axes` expansion
-    (scripts/utils/recipe_grid.py): the name labels the run, and every axis
-    value is handed over explicitly as `--override key=value`, so the spec is
-    the audit trail for what the cell trained with. Emitted only for named
-    recipes, so every recipe-less spec stays byte-identical.
-    """
-    inputs = ([ckpt_input] if ckpt_input else []) + list(data_inputs)
-    outputs = [os.path.join(out_dir, 'best_ckpt.pt'), os.path.join(out_dir, 'results.csv')]
-    rep_flag = f' --rep {rep}' if rep else ''
-    recipe_flags = ''
-    if recipe:
-        recipe_flags = f' --recipe {recipe}' + ''.join(
-            f' --override {format_override(k, v)}' for k, v in (overrides or {}).items())
-    spec = f"""
-{venv_prelude()}
-mkdir -p {out_dir}
-python -m scripts.finetune \\
-    --config {config_path} \\
-    --arch {arch_name} --init {init_name} --checkpoint {ckpt_arg} \\
-    --train-size {train_size} --out-dir {out_dir} --gpu 0{rep_flag}{recipe_flags}
-"""
-    return AnonymousTarget(inputs=inputs, outputs=outputs,
-                           options=gpu_options(resources), spec=spec, group=group)
-
-
-############################# VALIDATION #######################################
-
-############################# ANALYSIS #########################################
-# The report-generation half of the DAG: per-combo prediction dumps and the
-# held-out val3 inter-SSL eval, both single-GPU forward passes. They ride the
-# gpu-short L40S queue for the same reason as partition_reprobe_test_1: they
-# underuse a GPU and should not occupy an H200; gpu-short schedules immediately
-# but caps walltime at its 2h partition limit.
-# Downstream consumers (ft_collect, pred_collect, fteval) read the CSVs and dumps
-# these targets produce, never the checkpoints.
-
-# gpu-short partition walltime cap (sinfo TIMELIMIT 2:00:00, checked 2026-08-24).
-ANALYSIS_WALLTIME = '02:00:00'
-
-# The fteval targets outgrew gpu-short once replicates multiplied the
-# checkpoints to score (~200 val3 evals at 1-3 min each for a replicated
-# grid, double-counting the aurocsel siblings), so they get their own
-# walltime on gpu-h200 instead of the 2h-capped L40S queue.
-FTEVAL_WALLTIME = '08:00:00'
-
-
-def predict_combo(out_dir, pos_root, neg_root, train_size, *, group,
-                  data_inputs=(), val3_limit=200_000, natural_val3=False):
-    """Per-window prediction dumps for one fine-tuned combo.
-
-    Two `scripts.predict` runs against the combo's best_ckpt.pt: val3 capped at
-    `val3_limit` rows, and the run's own training subset (train_size capped at
-    200k, so the 8M runs dump a prefix of their training rows). The input path
-    is built with the same `combo_out_dir` join as the finetune target's
-    declared output (workflow.py), which is what forms the finetune -> predict
-    edge.
-
-    `natural_val3` is the m6A evaluation path (docs/fiberseq_m6a_dataset.md):
-    the val3 dump becomes `--limit 0 --no-balance --no-features` - every val3
-    row at the natural class prevalence, feature columns dropped - so AUPR is
-    commensurable with the center-IPD floor and the fibertools reference CNN.
-    The train-subset dump stays balanced/limited either way: it reproduces the
-    training selection semantics. Defaults render the exact pre-existing spec
-    text, so the CpG targets are byte-identical to before these params existed.
-
-    `data_inputs` declares the memmap ROOT dirs this target reads (the data
-    targets' declared outputs); the split subdirs are no target's output and
-    would leave the edge silently unformed.
-    """
-    ckpt = os.path.join(out_dir, 'best_ckpt.pt')
-    preds_val3 = os.path.join(out_dir, 'preds_val3.parquet')
-    preds_train = os.path.join(out_dir, 'preds_train.parquet')
-    train_limit = min(train_size, 200_000)
-    if natural_val3:
-        val3_limit = 0
-    natural_flags = ' --no-balance --no-features' if natural_val3 else ''
-    inputs = [ckpt] + list(data_inputs)
-    outputs = [preds_val3, preds_train]
-    options = gpu_options({'walltime': ANALYSIS_WALLTIME, 'partition': 'gpu-short'})
-    spec = f"""
-{venv_prelude()}
-python -m scripts.predict \\
-    --checkpoint {ckpt} \\
-    --pos-data {os.path.join(pos_root, 'val3')} \\
-    --neg-data {os.path.join(neg_root, 'val3')} \\
-    --split-name val3 --limit {val3_limit}{natural_flags} \\
-    --out {preds_val3}
-python -m scripts.predict \\
-    --checkpoint {ckpt} \\
-    --pos-data {os.path.join(pos_root, 'train')} \\
-    --neg-data {os.path.join(neg_root, 'train')} \\
-    --split-name train --limit {train_limit} \\
-    --out {preds_train}
-"""
-    return AnonymousTarget(inputs=inputs, outputs=outputs, options=options,
-                           spec=spec, group=group)
-
-
-def ft_evaluate(exp_dir, combo_files, pos_root, neg_root, *, group,
-                data_inputs=(), recipes=(), resources=None):
-    """Held-out val3 inter-SSL eval for one fine-tune experiment.
-
-    `ft_eval evaluate` picks each (init, arch, size)'s best results.csv row,
-    loads the matching best_ckpt.pt, scores it on val3, and writes
-    <exp_dir>/inter_ssl_eval.csv. `combo_files` is every combo's declared
-    results.csv + best_ckpt.pt, so this target runs after the whole sweep.
-    `data_inputs` as in predict_combo.
-
-    `recipes`: the named recipes of a recipe-layout experiment
-    (`<exp>/<recipe>/<init>/<arch>/<leaf>`). ft_eval's walker keeps a 5-part
-    run only when its recipe is in `--recipes`, whose default is four legacy
-    names, so an experiment with named recipes must pass its own (2026-10-16,
-    the confirmation stage of the from-scratch search). Empty = no flag, so
-    every recipe-less spec is byte-identical to before the parameter existed.
-
-    `resources`: a config's `analysis.fteval_resources` (partition, walltime,
-    cores, memory), layered over the default gpu-h200 / 8 h request so one
-    experiment's evaluation can run on gpu-short when the H200 queue is long
-    (2026-10-21, the confirmation stage of the from-scratch search: 52
-    checkpoints, well inside the 2 h cap). None = today's options.
-    """
-    out_csv = os.path.join(exp_dir, 'inter_ssl_eval.csv')
-    inputs = list(combo_files) + list(data_inputs)
-    outputs = [out_csv]
-    options = gpu_options({'walltime': FTEVAL_WALLTIME, 'partition': 'gpu-h200', **(resources or {})})
-    recipes_flag = f" \\\n    --recipes {','.join(recipes)}" if recipes else ''
-    spec = f"""
-{venv_prelude()}
-python -m scripts.ft_eval evaluate \\
-    --ft_exp_dir {exp_dir} \\
-    --pos_data_test {os.path.join(pos_root, 'val3')} \\
-    --neg_data_test {os.path.join(neg_root, 'val3')} \\
-    --out {out_csv}{recipes_flag}
-"""
-    return AnonymousTarget(inputs=inputs, outputs=outputs, options=options,
-                           spec=spec, group=group)
-
-
-COLLECT_OPTIONS = {'cores': 2, 'memory': '16gb', 'walltime': '00:30:00'}
-
-
-def grid_collect(exp_dir, result_csvs, out_runs, out_curves, *, group, arch=None):
-    """Collect one experiment's per-run results.csv files into two flat
-    parquets (scripts/grid_collect.py): per-run trajectory metrics + selection
-    numbers with provenance, and every eval point. The results.csv files are
-    the declared inputs, so this is the terminal target of a recipe grid:
-    submitting it chains every run. CPU only, val2 numbers only.
-
-    `arch` restricts the walk to one arch: a shard of a grid too large for
-    Slurm's per-job dependency cap (workflow.py:register_analysis), merged by
-    `grid_merge`. Emitted only when given, so single-target specs are unchanged.
-    """
-    arch_flag = f' \\\n    --arch {arch}' if arch else ''
-    spec = f"""
-{venv_prelude()}
-python -m scripts.grid_collect collect \\
-    --exp_dir {exp_dir}{arch_flag} \\
-    --out-runs {out_runs} \\
-    --out-curves {out_curves}
-"""
-    return AnonymousTarget(inputs=list(result_csvs), outputs=[out_runs, out_curves],
-                           options=dict(COLLECT_OPTIONS), spec=spec, group=group)
-
-
-def grid_merge(shard_runs, shard_curves, out_runs, out_curves, *, group):
-    """Concatenate the per-arch collect shards into the experiment's single
-    runs / curves parquets. Inputs are the shard parquets, so the merge target
-    depends on a handful of shard targets rather than on every run."""
-    spec = f"""
-{venv_prelude()}
-python -m scripts.grid_collect merge \\
-    --shard-runs {' '.join(shard_runs)} \\
-    --shard-curves {' '.join(shard_curves)} \\
-    --out-runs {out_runs} \\
-    --out-curves {out_curves}
-"""
-    return AnonymousTarget(inputs=list(shard_runs) + list(shard_curves),
-                           outputs=[out_runs, out_curves],
-                           options=dict(COLLECT_OPTIONS), spec=spec, group=group)
-
-
-def pred_collect(exp_dirs, pred_files, out_parquet, *, group, split='val3', workers=4):
-    """Join every prediction dump's endpoint metrics (AUPR / AUROC at the
-    dump's own prevalence, with provenance) into one parquet
-    (scripts/pred_collect.py). `exp_dirs` is [(experiment_name, run tree)];
-    `pred_files` are the dumps, declared as inputs so this runs after every
-    pred target. The m6A endpoint figures read this parquet instead of
-    globbing the dumps. CPU only."""
-    exp_flags = ' \\\n    '.join(f'--exp {name}={d}' for name, d in exp_dirs)
-    options = {'cores': workers, 'memory': '32gb', 'walltime': '02:00:00'}
-    spec = f"""
-{venv_prelude()}
-python -m scripts.pred_collect \\
-    {exp_flags} \\
-    --split {split} --workers {workers} \\
-    --out {out_parquet}
-"""
-    return AnonymousTarget(inputs=list(pred_files), outputs=[out_parquet],
-                           options=options, spec=spec, group=group)
-
-
-def ft_collect(eval_csvs, out_parquet, *, group):
-    """Join every fine-tune experiment's inter_ssl_eval.csv into the single
-    analysis parquet -- the non-scattered interface for by-hand analysis.
-
-    `eval_csvs` is [(experiment_name, csv_path), ...]; the CSVs are declared
-    inputs, so this runs after every experiment's fteval. CPU only.
-    """
-    exp_flags = ' \\\n    '.join(f'--exp {name}={csv}' for name, csv in eval_csvs)
-    options = {'cores': 2, 'memory': '16gb', 'walltime': '00:30:00'}
-    spec = f"""
-{venv_prelude()}
-python -m scripts.ft_collect \\
-    {exp_flags} \\
-    --out {out_parquet}
-"""
-    return AnonymousTarget(inputs=[csv for _, csv in eval_csvs],
-                           outputs=[out_parquet], options=options,
-                           spec=spec, group=group)
+    return AnonymousTarget(inputs=list(inputs), outputs=[abs_path(f'{config.run_dir(run)}/{f}') for f in files],
+                           options=gpu_options(experiment.resources[run.rung]), spec=spec, group=group)
 
 
 ############################# REPORT ###########################################
