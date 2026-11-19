@@ -76,10 +76,10 @@ def runs(dag):
 def test_census(dag, runs):
     gates = {name for name in dag if name.startswith('done_')}
     assert set(dag) == set(runs) | gates | OTHERS
-    assert (len(runs), len(gates), len(OTHERS), len(dag)) == (9_808, 24, 25, 9_857)
+    assert (len(runs), len(gates), len(OTHERS), len(dag)) == (15_408, 24, 25, 15_457)
     assert gates == {f'done_{e}_{w}' for e in config.EXPERIMENTS for w in config.ARCHS}
     by_experiment = collections.Counter(dag[name].group for name in runs)
-    assert by_experiment == {'cpg_finetune': 2_160, 'cpg_frozen': 1_600, 'm6a_finetune': 2_144, 'm6a_frozen': 1_584,
+    assert by_experiment == {'cpg_finetune': 3_280, 'cpg_frozen': 3_280, 'm6a_finetune': 3_264, 'm6a_frozen': 3_264,
                              'cpg_scratch_search': 1_920, 'cpg_scratch_tuned': 400}
 
 
@@ -105,7 +105,7 @@ def test_no_code_and_no_partition_table_among_the_inputs_of_the_fine_tuning_sect
 def test_no_target_waits_on_more_than_1000_others(dag):
     producer = {path: name for name, target in dag.items() for path in flat(target.outputs)}
     waits = {name: len({producer[p] for p in flat(target.inputs) if p in producer}) for name, target in dag.items()}
-    assert max(waits.values()) == waits['done_cpg_finetune_d768_L8'] == 540
+    assert max(waits.values()) == waits['done_cpg_finetune_d768_L8'] == 820                    # Slurm caps a job at 1,000
     assert waits['ft_collect'] == 24 and waits['scratch_winners'] == 4
 
 

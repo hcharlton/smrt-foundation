@@ -51,7 +51,7 @@ def world(tmp_path_factory):
     common = {'widths': ('d32_L2',), 'n_milestones': 3}
     finetune = config.Experiment('toy_finetune', benchmark, STABLE, (config.RANDOM, config.SSL, config.SSL_LAST, config.SSL_ORACLE),
                                  LADDER, scored_rules=config.BOTH, **common)
-    frozen = config.Experiment('toy_frozen', benchmark, FROZEN, (config.SSL, config.SSL_LAST, config.SSL_ORACLE, config.RANDOM_5),
+    frozen = config.Experiment('toy_frozen', benchmark, FROZEN, (config.SSL, config.SSL_LAST, config.SSL_ORACLE, config.RANDOM),
                                LADDER, scored_rules=config.BOTH, **common)
     search = config.Experiment('toy_search', benchmark, STABLE, (config.RANDOM,), LADDER, rungs=GRID.rungs, search=GRID,
                                checkpoint_rules=(), scored_rules=(), **common)
@@ -67,7 +67,7 @@ def world(tmp_path_factory):
 
     runs = {'ft_ssl': config.Run(finetune, arch, config.SSL, '80', 1, 'stable'),
             'fz_ssl': config.Run(frozen, arch, config.SSL, '80', 1, 'frozen'),
-            'fz_random': config.Run(frozen, arch, config.RANDOM_5, '40', 0, 'frozen'),
+            'fz_random': config.Run(frozen, arch, config.RANDOM, '40', 0, 'frozen'),
             'ft_last': config.Run(finetune, arch, config.SSL_LAST, '40', 0, 'stable'),
             'ft_oracle': config.Run(finetune, arch, config.SSL_ORACLE, '40', 0, 'stable'),
             'cell': config.Run(search, arch, config.RANDOM, '40', 2, 'lr1em3_wd0.02_bs8')}

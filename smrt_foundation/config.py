@@ -103,10 +103,9 @@ M6A = Benchmark('m6a', f'{_STORES}/m6a_2_2.memmap/pos', f'{_STORES}/m6a_2_2.memm
 @dataclass(frozen=True)
 class Ladder:
     rungs: dict                    # label -> total labels of the rung, half for training, half for selection
-    replicates: dict               # label -> replicate count
+    replicates: dict               # label -> replicate count, the same for every series
     selection_cap: int = 1_000_000 # rows of the selection half, total
     probe_max_rows: int = 100_000  # rows of each half the milestone probe reads, total
-    reference_replicates: int = 5  # replicates of the reference inits and of frozen random
 
 
 _RUNGS = {'1k': 1_000, '2k': 2_000, '3k': 3_000, '5k': 5_000, '10k': 10_000, '30k': 30_000, '50k': 50_000,
@@ -121,14 +120,12 @@ LADDER_M6A = replace(LADDER, replicates={**LADDER.replicates, '5M': 4})   # five
 class Init:
     name: str                      # 'random' | 'ssl' | 'ssl_last' | 'ssl_oracle'
     rule: str                      # 'none' | 'probe' | 'last' | 'oracle': how the milestone is chosen
-    replicates: int | None = None  # None = the ladder's count
 
 
-RANDOM = Init('random', 'none')
-SSL = Init('ssl', 'probe')
-SSL_LAST = Init('ssl_last', 'last', LADDER.reference_replicates)
-SSL_ORACLE = Init('ssl_oracle', 'oracle', LADDER.reference_replicates)
-RANDOM_5 = Init('random', 'none', LADDER.reference_replicates)
+RANDOM = Init('random', 'none')            # no encoder is loaded
+SSL = Init('ssl', 'probe')                 # the milestone the budgeted probe picks on the run's own labels
+SSL_LAST = Init('ssl_last', 'last')        # reference: the last milestone, which costs no label
+SSL_ORACLE = Init('ssl_oracle', 'oracle')  # reference: the best milestone of the in-training probe curve
 
 
 # ---- the from-scratch recipe search
@@ -194,9 +191,9 @@ SEARCH = SearchGrid()
 BOTH = ('selected', 'last')
 EXPERIMENTS = {e.name: e for e in (
     Experiment('cpg_finetune', CPG, STABLE, (RANDOM, SSL, SSL_LAST, SSL_ORACLE), LADDER, scored_rules=BOTH),
-    Experiment('cpg_frozen', CPG, FROZEN, (SSL, SSL_LAST, SSL_ORACLE, RANDOM_5), LADDER, scored_rules=BOTH),
+    Experiment('cpg_frozen', CPG, FROZEN, (SSL, SSL_LAST, SSL_ORACLE, RANDOM), LADDER, scored_rules=BOTH),
     Experiment('m6a_finetune', M6A, STABLE, (RANDOM, SSL, SSL_LAST, SSL_ORACLE), LADDER_M6A, scored_rules=BOTH),
-    Experiment('m6a_frozen', M6A, FROZEN, (SSL, SSL_LAST, SSL_ORACLE, RANDOM_5), LADDER_M6A, scored_rules=BOTH),
+    Experiment('m6a_frozen', M6A, FROZEN, (SSL, SSL_LAST, SSL_ORACLE, RANDOM), LADDER_M6A, scored_rules=BOTH),
     Experiment('cpg_scratch_search', CPG, STABLE, (RANDOM,), LADDER, rungs=SEARCH.rungs, search=SEARCH,
                checkpoint_rules=(), scored_rules=()),
     Experiment('cpg_scratch_tuned', CPG, STABLE, (RANDOM,), LADDER, rungs=SEARCH.rungs, recipe_from=WINNERS),
@@ -225,8 +222,8 @@ class Run:
 
 
 def runs(experiment):
-    """Every Run of one experiment. An init has min(its own count, the ladder's count) replicates at a
-    rung; a search experiment runs each of its cells on the grid's replicates."""
+    """Every Run of one experiment. Every init has the ladder's replicates at a rung, so the series
+    are paired replicate by replicate; a search experiment runs each of its cells on the grid's replicates."""
     ladder = experiment.ladder
     if experiment.search:
         names = tuple(_cells(experiment.search))
@@ -235,9 +232,7 @@ def runs(experiment):
     for width in experiment.widths:
         for init in experiment.inits:
             for rung in experiment.rungs or tuple(ladder.rungs):
-                count = ladder.replicates[rung]
-                reps = experiment.search.replicates if experiment.search else range(min(init.replicates or count, count))
-                for rep in reps:
+                for rep in experiment.search.replicates if experiment.search else range(ladder.replicates[rung]):
                     for name in names:
                         yield Run(experiment, ARCHS[width], init, rung, rep, name)
 

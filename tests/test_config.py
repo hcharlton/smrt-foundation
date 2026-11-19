@@ -10,7 +10,8 @@ import pytest
 
 from smrt_foundation import config
 
-CENSUS = {'cpg_finetune': 2_160, 'cpg_frozen': 1_600, 'm6a_finetune': 2_144, 'm6a_frozen': 1_584,
+# per width an arm has 4 inits x (7 rungs x 25 + 6 rungs x 5) = 820 runs; m6A has 4 replicates at 5M: 816
+CENSUS = {'cpg_finetune': 3_280, 'cpg_frozen': 3_280, 'm6a_finetune': 3_264, 'm6a_frozen': 3_264,
           'cpg_scratch_search': 1_920, 'cpg_scratch_tuned': 400}
 D768_SIXTEEN = (350_000, 710_000, 1_060_000, 1_420_000, 1_780_000, 2_130_000, 2_490_000, 2_850_000,
                 3_200_000, 3_560_000, 3_910_000, 4_270_000, 4_630_000, 4_980_000, 5_340_000, 5_700_000)
@@ -62,15 +63,19 @@ def test_candidate_files_exist(arch):
 
 def test_run_census():
     assert {name: sum(1 for _ in config.runs(e)) for name, e in config.EXPERIMENTS.items()} == CENSUS
-    assert config.n_runs() == 9_808
+    assert config.n_runs() == 15_408
 
 
-def test_replicates_per_init():
+def test_every_series_has_the_ladder_replicates():
     count = lambda name, init, rung: len({r.rep for r in config.runs(config.EXPERIMENTS[name])
                                           if r.init.name == init and r.rung == rung and r.arch.name == 'd768_L8'})
-    assert count('cpg_finetune', 'ssl', '50k') == 25 and count('cpg_finetune', 'ssl', '100k') == 5
-    assert count('cpg_finetune', 'ssl_last', '1k') == 5 and count('cpg_frozen', 'random', '1k') == 5
-    assert count('m6a_finetune', 'ssl', '5M') == 4 and count('m6a_frozen', 'ssl_oracle', '5M') == 4
+    for name, experiment in config.EXPERIMENTS.items():
+        if experiment.search or experiment.recipe_from:
+            continue
+        for init in experiment.inits:                                          # 25 up to 50k, 5 from 100k, 4 at 5M on m6A
+            assert [count(name, init.name, rung) for rung in experiment.ladder.rungs] == list(experiment.ladder.replicates.values())
+    assert count('cpg_finetune', 'ssl_last', '50k') == 25 and count('cpg_finetune', 'ssl_last', '100k') == 5
+    assert count('cpg_frozen', 'random', '1k') == 25 and count('m6a_frozen', 'ssl_oracle', '5M') == 4
     assert count('cpg_scratch_tuned', 'random', '2k') == 25
     assert {r.rep for r in config.runs(config.EXPERIMENTS['cpg_scratch_search'])} == {25, 26, 27}
     assert {r.rung for r in config.runs(config.EXPERIMENTS['cpg_scratch_tuned'])} == {'1k', '2k', '5k', '10k'}
