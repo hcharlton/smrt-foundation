@@ -28,7 +28,7 @@ FLAT = ('collect', 'scratch_winners', 'partitions', 'encoder_oracle')
 def registry():
     """(arch, grid, experiments): the names of the real registry, relative paths, a few steps per run."""
     arch = config.Arch('d32_L2', 32, 2, 2, encoder_dir='encoder', last_step=30_000)
-    benchmark = config.Benchmark('cpg', 'store/pos', 'store/neg', 'balanced_1m', 'auroc', endpoint_rows=40)
+    benchmark = config.Benchmark('cpg', 'store/pos', 'store/neg', 'balanced_1m', 'auroc', 3, 3, endpoint_rows=40)
     ladder = config.Ladder(rungs={'40': 40, '80': 80}, replicates={'40': 1, '80': 1}, probe_max_rows=16)
     short = {'batch_size': 8, 'min_steps': 6, 'max_steps': 6, 'n_evals': 3, 'first_eval_step': 2}
     grid = config.SearchGrid(max_lr=(1e-3, 3e-3), weight_decay=(0,), batch_size=(8,), steps=6, first_eval_step=2,
@@ -89,7 +89,7 @@ def world(tmp_path_factory):
     from smrt_foundation import training
     cwd = tmp_path_factory.mktemp('project')
     arch, grid, experiments = registry()
-    for label, positive, sizes in (('pos', 1, (100, 64)), ('neg', 0, (120, 96))):
+    for label, positive, sizes in (('pos', 1, (400, 64)), ('neg', 0, (480, 96))):
         for split, n in zip(('train', 'val3'), sizes):
             write_split(f'{cwd}/store/{label}/{split}', n, positive, seed=n)
     os.makedirs(f'{cwd}/encoder/checkpoints')

@@ -1,13 +1,15 @@
 """Which rows a run reads: the label blocks of the train pool and the endpoint subsets of val3.
 
 A rung of n labels gives each replicate n / 4 training rows and min(n / 2, selection_cap) / 2 selection
-rows per class, consecutive in shard order. Replicates of one rung are disjoint; rungs start at the
-beginning of the pool and overlap each other. The same blocks serve every width, init and recipe.
+rows per class. The stores hold their rows molecule by molecule, and windows of one molecule share its
+kinetics, so what a set of rows is worth, for training as for scoring, is set by the molecules it covers.
 
-The label blocks are consecutive rows on purpose: a budget of n labels is the windows of a few molecules.
-The endpoint is the opposite case. Windows of one molecule share its kinetics, so the precision of a
-score is set by the number of molecules it covers, and an endpoint subset takes every k-th row of the
-whole split instead of its first rows.
+Under the `spread` layout a block takes every k-th row: k is as large as the pool allows for the rung's
+replicates and at most one molecule, so a budget of n labels is n windows of about n molecules until the
+pool runs short. Under the `consecutive` layout k is 1 and a budget of n labels is the windows of a few
+molecules. Replicates of one rung occupy disjoint regions of the pool; rungs start at its beginning and
+overlap each other. The same blocks serve every width, init and recipe. An endpoint subset takes every
+k-th row of the whole of val3.
 """
 import glob
 import os
@@ -37,9 +39,25 @@ def block_rows(ladder, rung):
     return ladder.rungs[rung] // 4 + selection_rows(ladder, rung) // 2
 
 
-def halves(ladder, rung, rep):
-    start, n_train = rep * block_rows(ladder, rung), ladder.rungs[rung] // 4
-    return Halves(Block(start, n_train), Block(start + n_train, selection_rows(ladder, rung) // 2))
+def label_stride(ladder, rung, pool_rows, molecule_rows):
+    """The stride of the label blocks of one class at one rung: 1 under the consecutive layout; under the
+    spread layout as far as the pool allows for the rung's replicates, at most the rows of one molecule,
+    lowered by one where even (endpoint_blocks says why). Raises where the pool cannot hold the replicates."""
+    need = ladder.replicates[rung] * block_rows(ladder, rung)
+    if need > pool_rows:
+        raise ValueError(f'rung {rung}: {ladder.replicates[rung]} replicates need {need:,} rows of a class, the pool holds {pool_rows:,}')
+    if ladder.layout == 'consecutive':
+        return 1
+    stride = min(pool_rows // need, molecule_rows)
+    return stride if stride % 2 else stride - 1
+
+
+def halves(ladder, rung, rep, stride=1):
+    """The training block and the selection block of one replicate in one class: n / 4 rows, then the
+    selection rows, every stride-th row of the replicate's own region of the pool."""
+    n_train, n_select = ladder.rungs[rung] // 4, selection_rows(ladder, rung) // 2
+    start = rep * block_rows(ladder, rung) * stride
+    return Halves(Block(start, n_train, stride), Block(start + n_train * stride, n_select, stride))
 
 
 def nested_budgets(ladder, rung):
@@ -49,12 +67,10 @@ def nested_budgets(ladder, rung):
 
 
 def check_pool(ladder, pos_rows, neg_rows):
-    """Raise if the last replicate of any rung leaves the pool."""
-    for rung, count in ladder.replicates.items():
-        need = count * block_rows(ladder, rung)
-        if need > min(pos_rows, neg_rows):
-            raise ValueError(f'rung {rung}: {count} replicates need {need:,} rows per class, '
-                             f'the pool holds {pos_rows:,} positive and {neg_rows:,} negative')
+    """Raise if the replicates of any rung do not fit the pool of either class."""
+    for rung in ladder.replicates:
+        for pool in (pos_rows, neg_rows):
+            label_stride(ladder, rung, pool, 1)
 
 
 def _shards(split_dir):
@@ -109,13 +125,16 @@ def partition_table(experiments, pools):
         for run in config.runs(experiment):
             if run.partition in rows:
                 continue
-            blocks = halves(ladder, run.rung, run.rep)
+            pool = pools[benchmark.name]
+            blocks = {'pos': halves(ladder, run.rung, run.rep, label_stride(ladder, run.rung, pool['pos'], benchmark.pos_molecule_rows)),
+                      'neg': halves(ladder, run.rung, run.rep, label_stride(ladder, run.rung, pool['neg'], benchmark.neg_molecule_rows))}
             rows[run.partition] = [
-                {'partition': run.partition, 'benchmark': benchmark.name, 'rung': run.rung,
+                {'partition': run.partition, 'benchmark': benchmark.name, 'layout': ladder.layout, 'rung': run.rung,
                  'rung_labels': ladder.rungs[run.rung], 'rep': run.rep, 'half': half, 'label': label,
-                 'root': f'{root}/train', 'offset': block.offset, 'length': block.length,
-                 'pool_rows': pools[benchmark.name][label]}
-                for half, block in zip(Halves._fields, blocks)
+                 'root': f'{root}/train', 'offset': getattr(blocks[label], half).offset,
+                 'stride': getattr(blocks[label], half).stride, 'length': getattr(blocks[label], half).length,
+                 'pool_rows': pool[label]}
+                for half in Halves._fields
                 for label, root in (('pos', benchmark.pos_root), ('neg', benchmark.neg_root))]
     return [row for partition in rows.values() for row in partition]
 
@@ -134,14 +153,14 @@ def endpoint_table(benchmarks, pools):
 
 
 def check_disjoint(rows):
-    """Raise if two blocks of one (benchmark, rung, label) overlap, or if a block leaves its pool."""
+    """Raise if two blocks of one (benchmark, layout, rung, label) overlap, or if a block leaves its pool."""
     groups = {}
     for row in rows:
-        groups.setdefault((row['benchmark'], row['rung'], row['label']), []).append(row)
+        groups.setdefault((row['benchmark'], row['layout'], row['rung'], row['label']), []).append(row)
     for key, group in groups.items():
         group.sort(key=lambda row: row['offset'])
         for row, following in zip(group, group[1:] + [None]):
-            end = row['offset'] + row['length']
+            end = row['offset'] + (row['length'] - 1) * row['stride'] + 1          # one past the last row of the block
             if end > (following['offset'] if following else row['pool_rows']):
                 raise ValueError(f'{key}: block {row["partition"]} {row["half"]} ends at row {end:,}, past '
                                  + (f'the start of {following["partition"]} {following["half"]}' if following

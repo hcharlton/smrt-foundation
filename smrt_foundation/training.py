@@ -219,9 +219,9 @@ def run_one(run, out_dir, partitions_path, endpoints_path):
     if absent:
         raise FileNotFoundError(f'milestones not on disk: {absent}')
 
-    halves = chunks.halves(ladder, run.rung, run.rep)
-    train = _read(benchmark, 'train', halves.train, halves.train)
-    select = _read(benchmark, 'train', halves.select, halves.select)
+    block = {(row['half'], row['label']): chunks.Block(row['offset'], row['length'], row['stride']) for row in blocks}
+    train = _read(benchmark, 'train', block['train', 'pos'], block['train', 'neg'])
+    select = _read(benchmark, 'train', block['select', 'pos'], block['select', 'neg'])
     norm = fit_norm(train[0])
     _lap(clock, run, 'read')
 
@@ -261,7 +261,7 @@ def run_one(run, out_dir, partitions_path, endpoints_path):
     os.makedirs(out_dir, exist_ok=True)
     identity = {'experiment': experiment.name, 'benchmark': benchmark.name, 'arch': arch.name, 'init': run.init.name,
                 'recipe': recipe.name, 'rung': run.rung, 'rung_labels': ladder.rungs[run.rung],
-                'labels_spent': 2 * (halves.train.length + halves.select.length), 'rep': run.rep,
+                'labels_spent': sum(row['length'] for row in blocks), 'rep': run.rep,
                 'partition': run.partition, 'seed': run.seed}
     tables.write(f'{out_dir}/records.parquet', [{**identity, **record} for record in result.records], 'records')
     if probe:

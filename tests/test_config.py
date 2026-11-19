@@ -11,8 +11,11 @@ import pytest
 from smrt_foundation import config
 
 # per width an arm has 4 inits x (7 rungs x 25 + 6 rungs x 5) = 820 runs; m6A has 4 replicates at 5M: 816
+# the consecutive arm: 4 widths x 5 rungs x 25 replicates x 2 inits (fine-tune) or 1 init (frozen)
 CENSUS = {'cpg_finetune': 3_280, 'cpg_frozen': 3_280, 'm6a_finetune': 3_264, 'm6a_frozen': 3_264,
-          'cpg_scratch_search': 1_920, 'cpg_scratch_tuned': 400}
+          'cpg_scratch_search': 1_920, 'cpg_scratch_tuned': 400,
+          'cpg_finetune_consecutive': 1_000, 'cpg_frozen_consecutive': 500,
+          'm6a_finetune_consecutive': 1_000, 'm6a_frozen_consecutive': 500}
 D768_SIXTEEN = (350_000, 710_000, 1_060_000, 1_420_000, 1_780_000, 2_130_000, 2_490_000, 2_850_000,
                 3_200_000, 3_560_000, 3_910_000, 4_270_000, 4_630_000, 4_980_000, 5_340_000, 5_700_000)
 
@@ -63,7 +66,7 @@ def test_candidate_files_exist(arch):
 
 def test_run_census():
     assert {name: sum(1 for _ in config.runs(e)) for name, e in config.EXPERIMENTS.items()} == CENSUS
-    assert config.n_runs() == 15_408
+    assert config.n_runs() == 18_408
 
 
 def test_every_series_has_the_ladder_replicates():
@@ -73,7 +76,8 @@ def test_every_series_has_the_ladder_replicates():
         if experiment.search or experiment.recipe_from:
             continue
         for init in experiment.inits:                                          # 25 up to 50k, 5 from 100k, 4 at 5M on m6A
-            assert [count(name, init.name, rung) for rung in experiment.ladder.rungs] == list(experiment.ladder.replicates.values())
+            rungs = experiment.rungs or tuple(experiment.ladder.rungs)
+            assert [count(name, init.name, rung) for rung in rungs] == [experiment.ladder.replicates[rung] for rung in rungs]
     assert count('cpg_finetune', 'ssl_last', '50k') == 25 and count('cpg_finetune', 'ssl_last', '100k') == 5
     assert count('cpg_frozen', 'random', '1k') == 25 and count('m6a_frozen', 'ssl_oracle', '5M') == 4
     assert count('cpg_scratch_tuned', 'random', '2k') == 25
@@ -99,13 +103,29 @@ def test_run_names_and_paths():
     run = find('cpg_finetune', 'ssl', '1k', 7)
     assert config.run_dir(run) == 'data/03_runs/cpg_finetune/d128_L4/ssl/n1k/r07'
     assert config.target_name(run) == 'ft_cpg_finetune_d128_L4_ssl_n1k_r7'
-    assert run.partition == 'cpg/n1k/r07' and run.seed == 49
+    assert run.partition == 'cpg/spread/n1k/r07' and run.seed == 49
+    arm = find('cpg_finetune_consecutive', 'ssl', '1k', 7)                    # the same budget as the windows of a few molecules
+    assert arm.partition == 'cpg/consecutive/n1k/r07' and config.target_name(arm) == 'ft_cpg_finetune_consecutive_d128_L4_ssl_n1k_r7'
+    assert config.run_dir(arm) == 'data/03_runs/cpg_finetune_consecutive/d128_L4/ssl/n1k/r07'
     cell = find('cpg_scratch_search', 'random', '1k', 25)
     assert config.run_dir(cell) == 'data/03_runs/cpg_scratch_search/d128_L4/random/n1k/r25/lr3em5_wd0_bs64'
     assert config.target_name(cell) == 'ft_cpg_scratch_search_d128_L4_random_n1k_r25_lr3em5_wd0_bs64'
     names, dirs = [config.target_name(r) for r in runs], [config.run_dir(r) for r in runs]
     assert len(set(names)) == len(set(dirs)) == len(runs)
     assert max(map(len, names)) < 100
+
+
+def test_layouts():
+    spread = {name for name, e in config.EXPERIMENTS.items() if e.ladder.layout == 'spread'}
+    assert spread == {'cpg_finetune', 'cpg_frozen', 'm6a_finetune', 'm6a_frozen', 'cpg_scratch_search', 'cpg_scratch_tuned'}
+    for name, experiment in config.EXPERIMENTS.items():
+        if name not in spread:                                                 # scored in the run, no checkpoint kept
+            assert experiment.ladder.layout == 'consecutive' and experiment.rungs == ('1k', '2k', '3k', '5k', '10k')
+            assert experiment.checkpoint_rules == () and experiment.scored_rules == ('selected', 'last')
+            assert {init.name for init in experiment.inits} <= {'random', 'ssl'}
+    assert (config.CPG.pos_molecule_rows, config.CPG.neg_molecule_rows) == (173, 173)
+    assert (config.M6A.pos_molecule_rows, config.M6A.neg_molecule_rows) == (51, 337)
+    assert config.CONSECUTIVE.replicates == config.LADDER.replicates and config.CONSECUTIVE_M6A.replicates == config.LADDER_M6A.replicates
 
 
 def test_resources_by_rung():

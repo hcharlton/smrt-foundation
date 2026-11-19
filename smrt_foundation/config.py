@@ -89,13 +89,17 @@ class Benchmark:
     neg_root: str
     endpoint: str                  # 'balanced_1m' | 'natural_1m': the val3 subset every run is scored on
     endpoint_metric: str           # 'auroc' | 'auprc'
+    pos_molecule_rows: int         # consecutive rows one molecule holds in the positive pool, and in the
+    neg_molecule_rows: int         # negative pool: the largest stride of a spread label block
     endpoint_rows: int = 1_000_000
     selection_metric: str = 'auroc'
 
 
 _STORES = 'data/01_processed/val_sets'
-CPG = Benchmark('cpg', f'{_STORES}/cpg_pos_v3.memmap', f'{_STORES}/cpg_neg_v3.memmap', 'balanced_1m', 'auroc')
-M6A = Benchmark('m6a', f'{_STORES}/m6a_2_2.memmap/pos', f'{_STORES}/m6a_2_2.memmap/neg', 'natural_1m', 'auprc')
+# 5mC: one library per class, about 173 CpG windows per molecule in either (290 molecules in 50,000 rows).
+# m6A: both classes come from the same fibres, about 50 positive and 336 negative rows of a fibre in a row.
+CPG = Benchmark('cpg', f'{_STORES}/cpg_pos_v3.memmap', f'{_STORES}/cpg_neg_v3.memmap', 'balanced_1m', 'auroc', 173, 173)
+M6A = Benchmark('m6a', f'{_STORES}/m6a_2_2.memmap/pos', f'{_STORES}/m6a_2_2.memmap/neg', 'natural_1m', 'auprc', 51, 337)
 
 
 # ---- the label ladder
@@ -104,6 +108,8 @@ M6A = Benchmark('m6a', f'{_STORES}/m6a_2_2.memmap/pos', f'{_STORES}/m6a_2_2.memm
 class Ladder:
     rungs: dict                    # label -> total labels of the rung, half for training, half for selection
     replicates: dict               # label -> replicate count, the same for every series
+    layout: str = 'spread'         # 'spread': a label block takes rows about one molecule apart;
+                                   # 'consecutive': it takes adjacent rows, the windows of a few molecules
     selection_cap: int = 1_000_000 # rows of the selection half, total
     probe_max_rows: int = 100_000  # rows of each half the milestone probe reads, total
 
@@ -112,6 +118,7 @@ _RUNGS = {'1k': 1_000, '2k': 2_000, '3k': 3_000, '5k': 5_000, '10k': 10_000, '30
           '100k': 100_000, '300k': 300_000, '500k': 500_000, '1M': 1_000_000, '3M': 3_000_000, '5M': 5_000_000}
 LADDER = Ladder(rungs=_RUNGS, replicates={rung: 25 if labels <= 50_000 else 5 for rung, labels in _RUNGS.items()})
 LADDER_M6A = replace(LADDER, replicates={**LADDER.replicates, '5M': 4})   # five do not fit the m6A positives
+CONSECUTIVE, CONSECUTIVE_M6A = replace(LADDER, layout='consecutive'), replace(LADDER_M6A, layout='consecutive')
 
 
 # ---- inits
@@ -189,6 +196,7 @@ class Experiment:
 
 SEARCH = SearchGrid()
 BOTH = ('selected', 'last')
+SMALL = ('1k', '2k', '3k', '5k', '10k')       # the rungs of the consecutive arm
 EXPERIMENTS = {e.name: e for e in (
     Experiment('cpg_finetune', CPG, STABLE, (RANDOM, SSL, SSL_LAST, SSL_ORACLE), LADDER, scored_rules=BOTH),
     Experiment('cpg_frozen', CPG, FROZEN, (SSL, SSL_LAST, SSL_ORACLE, RANDOM), LADDER, scored_rules=BOTH),
@@ -197,6 +205,15 @@ EXPERIMENTS = {e.name: e for e in (
     Experiment('cpg_scratch_search', CPG, STABLE, (RANDOM,), LADDER, rungs=SEARCH.rungs, search=SEARCH,
                checkpoint_rules=(), scored_rules=()),
     Experiment('cpg_scratch_tuned', CPG, STABLE, (RANDOM,), LADDER, rungs=SEARCH.rungs, recipe_from=WINNERS),
+    # the consecutive arm: the three main series on budgets that are the windows of a few molecules; scored, not saved
+    Experiment('cpg_finetune_consecutive', CPG, STABLE, (RANDOM, SSL), CONSECUTIVE, rungs=SMALL,
+               checkpoint_rules=(), scored_rules=BOTH),
+    Experiment('cpg_frozen_consecutive', CPG, FROZEN, (SSL,), CONSECUTIVE, rungs=SMALL,
+               checkpoint_rules=(), scored_rules=BOTH),
+    Experiment('m6a_finetune_consecutive', M6A, STABLE, (RANDOM, SSL), CONSECUTIVE_M6A, rungs=SMALL,
+               checkpoint_rules=(), scored_rules=BOTH),
+    Experiment('m6a_frozen_consecutive', M6A, FROZEN, (SSL,), CONSECUTIVE_M6A, rungs=SMALL,
+               checkpoint_rules=(), scored_rules=BOTH),
 )}
 
 
@@ -214,7 +231,7 @@ class Run:
     @property
     def partition(self):
         """The key of partitions.parquet: the label blocks this run shares with every width, init and recipe."""
-        return f'{self.experiment.benchmark.name}/n{self.rung}/r{self.rep:02d}'
+        return f'{self.experiment.benchmark.name}/{self.experiment.ladder.layout}/n{self.rung}/r{self.rep:02d}'
 
     @property
     def seed(self):
@@ -264,5 +281,6 @@ def resolved(run):
         'init': asdict(run.init), 'recipe': recipe, 'rung': run.rung, 'rung_labels': experiment.ladder.rungs[run.rung],
         'rep': run.rep, 'seed': run.seed, 'partition': run.partition, 'n_milestones': experiment.n_milestones,
         'checkpoint_rules': list(experiment.checkpoint_rules), 'scored_rules': list(experiment.scored_rules),
-        'selection_cap': experiment.ladder.selection_cap, 'probe_max_rows': experiment.ladder.probe_max_rows,
+        'layout': experiment.ladder.layout, 'selection_cap': experiment.ladder.selection_cap,
+        'probe_max_rows': experiment.ladder.probe_max_rows,
     }

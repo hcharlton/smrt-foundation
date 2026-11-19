@@ -1,5 +1,5 @@
 """training.run_one from the seed to the files, on generated shards: a fine-tuned run, a frozen SSL
-run, a frozen random run, the two reference inits and one search cell."""
+run, a frozen random run, the two reference inits, one search cell and one run on consecutive label blocks."""
 import json
 import os
 from dataclasses import replace
@@ -36,7 +36,7 @@ def write_split(folder, n, positive, seed, shard=48):
 def world(tmp_path_factory):
     """The store, three milestones, the oracle json, the two persisted tables and six finished runs."""
     root = tmp_path_factory.mktemp('world')
-    for label, positive, sizes in (('pos', 1, (130, 64)), ('neg', 0, (150, 96))):
+    for label, positive, sizes in (('pos', 1, (400, 64)), ('neg', 0, (500, 96))):
         for split, n in zip(('train', 'val3'), sizes):
             write_split(f'{root}/{label}/{split}', n, positive, seed=len(label) + n)
     arch = config.Arch('d32_L2', 32, 2, 2, encoder_dir=f'{root}/encoder', last_step=30_000)
@@ -47,7 +47,7 @@ def world(tmp_path_factory):
     with open(f'{root}/oracle.json', 'w') as handle:
         json.dump({'d32_L2': {'step': 20_000}}, handle)
 
-    benchmark = config.Benchmark('toy', f'{root}/pos', f'{root}/neg', 'balanced_1m', 'auroc', endpoint_rows=40)
+    benchmark = config.Benchmark('toy', f'{root}/pos', f'{root}/neg', 'balanced_1m', 'auroc', 3, 3, endpoint_rows=40)
     common = {'widths': ('d32_L2',), 'n_milestones': 3}
     finetune = config.Experiment('toy_finetune', benchmark, STABLE, (config.RANDOM, config.SSL, config.SSL_LAST, config.SSL_ORACLE),
                                  LADDER, scored_rules=config.BOTH, **common)
@@ -55,6 +55,8 @@ def world(tmp_path_factory):
                                LADDER, scored_rules=config.BOTH, **common)
     search = config.Experiment('toy_search', benchmark, STABLE, (config.RANDOM,), LADDER, rungs=GRID.rungs, search=GRID,
                                checkpoint_rules=(), scored_rules=(), **common)
+    consecutive = config.Experiment('toy_consecutive', benchmark, STABLE, (config.SSL,), replace(LADDER, layout='consecutive'),
+                                    rungs=('40',), checkpoint_rules=(), scored_rules=config.BOTH, **common)
 
     patch = pytest.MonkeyPatch()
     patch.setitem(config.ARCHS, 'd32_L2', arch)
@@ -62,7 +64,7 @@ def world(tmp_path_factory):
     pools = {split: {'toy': {'pos': chunks.pool_rows(f'{root}/pos/{split}'), 'neg': chunks.pool_rows(f'{root}/neg/{split}')}}
              for split in ('train', 'val3')}
     partitions, endpoints = f'{root}/partitions.parquet', f'{root}/endpoints.parquet'
-    pl.DataFrame(chunks.partition_table([finetune, frozen, search], pools['train'])).write_parquet(partitions)
+    pl.DataFrame(chunks.partition_table([finetune, frozen, search, consecutive], pools['train'])).write_parquet(partitions)
     pl.DataFrame(chunks.endpoint_table([benchmark], pools['val3'])).write_parquet(endpoints)
 
     runs = {'ft_ssl': config.Run(finetune, arch, config.SSL, '80', 1, 'stable'),
@@ -70,7 +72,8 @@ def world(tmp_path_factory):
             'fz_random': config.Run(frozen, arch, config.RANDOM, '40', 0, 'frozen'),
             'ft_last': config.Run(finetune, arch, config.SSL_LAST, '40', 0, 'stable'),
             'ft_oracle': config.Run(finetune, arch, config.SSL_ORACLE, '40', 0, 'stable'),
-            'cell': config.Run(search, arch, config.RANDOM, '40', 2, 'lr1em3_wd0.02_bs8')}
+            'cell': config.Run(search, arch, config.RANDOM, '40', 2, 'lr1em3_wd0.02_bs8'),
+            'ft_consecutive': config.Run(consecutive, arch, config.SSL, '40', 0, 'stable')}
     final_states, real_fit = {}, training.fit
 
     def spy(*args, **kwargs):                       # keeps the final-step state, which a run does not write
@@ -106,7 +109,8 @@ def test_files_of_a_run_and_run_json_last(world):
                 'fz_random': {'records.parquet', 'ckpt_selected.pt', 'run.parquet', 'result.parquet', 'run.json'},
                 'ft_last': {'records.parquet', 'ckpt_selected.pt', 'run.parquet', 'result.parquet', 'run.json'},
                 'ft_oracle': {'records.parquet', 'ckpt_selected.pt', 'run.parquet', 'result.parquet', 'run.json'},
-                'cell': {'records.parquet', 'run.parquet', 'run.json'}}       # a search cell: no checkpoint, no result
+                'cell': {'records.parquet', 'run.parquet', 'run.json'},       # a search cell: no checkpoint, no result
+                'ft_consecutive': {'records.parquet', 'probe.parquet', 'run.parquet', 'result.parquet', 'run.json'}}   # scored, not saved
     for name, files in expected.items():
         folder = f"{world['root']}/runs/{name}"
         assert set(os.listdir(folder)) == files, name
@@ -126,7 +130,22 @@ def test_every_table_carries_the_identity_and_the_partition_key(world):
             assert identity.height == 1 and identity['partition'][0] == run.partition and identity['seed'][0] == 42 + run.rep
             blocks = partitions.filter(pl.col('partition') == run.partition)
             assert blocks.height == 4 and blocks['length'].sum() == identity['labels_spent'][0] == identity['rung_labels'][0]
-    assert world['runs']['ft_ssl'].partition == world['runs']['fz_ssl'].partition == 'toy/n80/r01'
+    assert world['runs']['ft_ssl'].partition == world['runs']['fz_ssl'].partition == 'toy/spread/n80/r01'
+
+
+def test_label_blocks_of_the_two_layouts(world):
+    """A spread run reads every third row of its region (one generated molecule is 3 rows; 400 and 500 rows per
+    class leave room), a consecutive run adjacent rows; both are the rows of the partition table."""
+    blocks = lambda name: {(row['half'], row['label']): (row['offset'], row['stride'], row['length'])
+                           for row in world['summaries'][name]['chunk'] if 'half' in row}
+    assert blocks('ft_last') == {('train', 'pos'): (0, 3, 10), ('train', 'neg'): (0, 3, 10),
+                                 ('select', 'pos'): (30, 3, 10), ('select', 'neg'): (30, 3, 10)}
+    assert blocks('ft_consecutive') == {('train', 'pos'): (0, 1, 10), ('train', 'neg'): (0, 1, 10),
+                                        ('select', 'pos'): (10, 1, 10), ('select', 'neg'): (10, 1, 10)}
+    assert blocks('ft_ssl')[('train', 'pos')] == (120, 3, 20)                 # rung 80, replicate 1: 1 x 40 rows x 3
+    assert world['runs']['ft_last'].partition == 'toy/spread/n40/r00' and world['runs']['ft_consecutive'].partition == 'toy/consecutive/n40/r00'
+    spread, adjacent = table(world, 'ft_last', 'run').row(0, named=True), table(world, 'ft_consecutive', 'run').row(0, named=True)
+    assert spread['labels_spent'] == adjacent['labels_spent'] == 40 and table(world, 'ft_consecutive', 'result').height == 2
 
 
 def test_run_row(world):
@@ -181,7 +200,7 @@ def test_checkpoint_contents(world):
     assert head['milestone'] == config.milestone_path(world['arch'], chosen)
     assert set(random_frozen['state']) == keys and random_frozen['milestone'] is None           # a frozen random run the classifier
     for checkpoint, name in ((full, 'ft_ssl'), (head, 'fz_ssl')):
-        assert checkpoint['rule'] == 'selected' and checkpoint['identity']['partition'] == 'toy/n80/r01'
+        assert checkpoint['rule'] == 'selected' and checkpoint['identity']['partition'] == 'toy/spread/n80/r01'
         assert checkpoint['step'] == table(world, name, 'run')['selected_step'][0]
         assert checkpoint['norm']['norm_means'].tolist() == world['summaries'][name]['norm']['means']
 
@@ -200,8 +219,8 @@ def test_probe_table_only_for_the_budgeted_init_and_equal_across_recipes(world):
 def test_run_json(world):
     summary = world['summaries']['ft_ssl']
     assert set(summary) == {'config', 'chunk', 'norm'}
-    assert summary['config']['recipe']['name'] == 'stable' and summary['config']['partition'] == 'toy/n80/r01'
-    blocks = pl.read_parquet(world['partitions']).filter(pl.col('partition') == 'toy/n80/r01').to_dicts()
+    assert summary['config']['recipe']['name'] == 'stable' and summary['config']['partition'] == 'toy/spread/n80/r01'
+    blocks = pl.read_parquet(world['partitions']).filter(pl.col('partition') == 'toy/spread/n80/r01').to_dicts()
     ends = pl.read_parquet(world['endpoints']).to_dicts()
     assert summary['chunk'] == blocks + ends
     assert world['summaries']['cell']['config']['recipe']['name'] == 'lr1em3_wd0.02_bs8'
