@@ -7,8 +7,8 @@ P(score < t95 | label=1) should land in the ~10-18% band their iteration
 curves imply, with suspect negatives P(score >= t95 | label=0) below 1%.
 Large deviations flag a conversion or threshold problem, not label noise.
 
-Inputs are the reference_scores.parquet sidecars written by
-`gwf run m6a_2_2_refscores m6a_2_2_cell2_refscores`
+Input is the reference_scores.parquet sidecar written by
+`gwf run m6a_2_2_refscores`
 (scripts/score_m6a_reference.py); t95 comes from the parquet metadata.
 Rates are computed over every row (no sampling).
 
@@ -31,7 +31,6 @@ OUT_DIR = Path(__file__).resolve().parent
 
 DATASETS = {
     "m6a_2_2 (train cell)": ROOT / "data/01_processed/val_sets/m6a_2_2.memmap",
-    "m6a_2_2_cell2 (external test)": ROOT / "data/01_processed/val_sets/m6a_2_2_cell2.memmap",
 }
 EXPECTED_NOTE = ("expected from their iteration curves: ~10-18% suspect "
                  "positives, <1% suspect negatives; deviations flag a "

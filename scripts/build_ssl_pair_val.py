@@ -1,7 +1,7 @@
 """Build a permanent SSL pair validation set with known gap distances.
 
 The output is the SSL analogue of the CpG val sets at
-`data/01_processed/val_sets/cpg_pos_v2.memmap/` etc. — sharded `.npy`
+`data/01_processed/val_sets/cpg_pos_v3.memmap/` etc.: sharded `.npy`
 files containing pre-extracted positive pairs at known separations,
 suitable for evaluating any contrastive SSL encoder.
 
@@ -41,7 +41,7 @@ Why this design (vs. on-the-fly sampling):
 
 Usage:
     python -m scripts.build_ssl_pair_val \\
-        --source_memmap data/01_processed/ssl_sets/yoran_raw.memmap \\
+        --source_memmap data/01_processed/ssl_sets/yoran_raw_v3.memmap \\
         --output_path data/01_processed/val_sets/ssl_pair_val_v1.memmap \\
         --total_cap 10000000
 
@@ -89,7 +89,7 @@ def unpadded_length(read: np.ndarray, ch_pad: int = DEFAULT_CH_PAD) -> int:
     arrays directly so the build script doesn't need torch.
 
     `ch_pad` is the channel index of the padding mask. Defaults to 3
-    for the legacy 4-channel layout; 6-channel fwdrev sources use 5
+    for the 4-channel layout; a 6-channel two-strand source uses 5
     and pass it via the source memmap's schema.json sidecar.
     """
     pad = read[:, ch_pad]
@@ -104,7 +104,7 @@ def unpadded_length(read: np.ndarray, ch_pad: int = DEFAULT_CH_PAD) -> int:
 class PairShardWriter:
     """Sharded writer for (2, T, C) positive pairs.
 
-    Mirrors the writer pattern in `scripts/zarr_to_methyl_memmap_v2.py`
+    Mirrors the writer pattern in `scripts/zarr_to_methyl_memmap_v3.py`
     but the per-row shape is (2, T, C) instead of (T, C). Buffer is
     allocated upfront and reused across shards.
     """
@@ -179,8 +179,8 @@ class _ShardedMemmapReader:
     def pad_idx(self) -> int:
         """Channel index of the padding mask in the source shards.
 
-        Reads `schema.json` if present (written by fwdrev memmap
-        scripts); falls back to `DEFAULT_CH_PAD` for legacy 4-channel
+        Reads `schema.json` if present (written by the memmap
+        writers); falls back to `DEFAULT_CH_PAD` for legacy 4-channel
         sources that predate the schema sidecar.
         """
         schema_path = os.path.join(self.source_dir, "schema.json")
@@ -357,7 +357,7 @@ def build_ssl_pair_val(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build SSL pair validation set with known gap distances")
     parser.add_argument("--source_memmap", required=True,
-                        help="Path to ShardedMemmapDataset-format source (e.g. yoran_raw.memmap)")
+                        help="Path to ShardedMemmapDataset-format source (e.g. yoran_raw_v3.memmap)")
     parser.add_argument("--output_path", required=True,
                         help="Output directory (e.g. data/01_processed/val_sets/ssl_pair_val_v1.memmap)")
     parser.add_argument("--gaps", type=int, nargs="+", default=list(DEFAULT_GAPS_BP),

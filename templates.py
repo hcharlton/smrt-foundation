@@ -225,7 +225,7 @@ def ssl_pair_val_conversion(memmap_path, output_path, target_len=32,
                             *, group):
     """SSL pair validation set: pre-extracted positive pairs at known
     non-overlapping gap distances. Source is a raw SSL memmap (e.g.,
-    `yoran_raw.memmap`); output is a frozen pair set sharded by
+    `yoran_raw_v3.memmap`); output is a frozen pair set sharded by
     `scripts/build_ssl_pair_val.py`. Used as the held-out diagnostic
     for any contrastive SSL encoder. `PairedGapMemmapDataset` loads
     the result and returns `(view1, view2, gap_bp)` per item, the
@@ -407,12 +407,12 @@ def ssl_pretrain(exp_dir, config, *, group):
     poorly-utilized GPU jobs. Reading from local NVMe keeps the GPUs fed.
 
     Single-node only: `num_processes` GPUs on one node. Multi-node accelerate
-    needs an srun rendezvous the gwf single-sbatch model can't emit (see
-    archive/experiments/ssl_58_autoencoder_grid/size_d768_L8_h200_2node/submit.sh).
+    needs an srun rendezvous the gwf single-sbatch model can't emit (the archived
+    two-node run of the earlier grid launched through its own submit.sh).
     """
     res = config.get('resources', {})
     num_procs = int(res.get('num_processes', 4))
-    ssl_dataset = config.get('ssl_dataset', 'yoran_raw.memmap')
+    ssl_dataset = config['ssl_dataset']    # required: the store name is never defaulted
 
     # One node, N GPUs, one task -- accelerate spawns the N processes itself, one
     # per GPU. `--ntasks=1` is deliberately NOT set: sbatch already defaults to
@@ -488,18 +488,22 @@ python -m scripts.finetune --experiment {experiment.name} --arch {run.arch.name}
 REPORT_OPTIONS = {'cores': 2, 'memory': '16gb', 'walltime': '00:30:00'}
 
 
-def ssl_collect(runs, logs_root, inputs, outputs, *, group):
-    """scripts/ssl_collect.py over the ssl_58 runs behind the manuscript. `runs`
-    is [(arch, run_dir)] with a repeated arch listing its segments in training
-    order; `inputs` are the files the parquets summarise (config.yaml, the
-    slurm logs, probe_history_val1.csv, every step checkpoint, the event
-    files), declared as files because a directory's mtime ignores changes
-    inside it; `outputs` = (runs, probe curves, attempts) parquets."""
-    run_flags = ' \\\n    '.join(f'--run {arch}={d}' for arch, d in runs)
+def ssl_collect(runs, attempt_logs, probe_curves, logs_root, inputs, outputs, *, group):
+    """scripts/ssl_collect.py over the pretraining runs (ssl_64). `runs` is
+    [(arch, run_dir)] with a repeated arch listing its segments in training
+    order; `attempt_logs` is [(arch, log)], the job stdout files kept outside
+    the run dirs (.gwf/logs), in time order per arch; `probe_curves` is the
+    in-training probe parquet of ssl_curves_collect; `inputs` are the files
+    the parquets summarise (config.yaml, the attempt logs, the probe parquet,
+    every step checkpoint, the event files), declared as files because a
+    directory's mtime ignores changes inside it; `outputs` = (runs, probe
+    curves, attempts) parquets."""
+    run_flags = ' \\\n    '.join([f'--run {arch}={d}' for arch, d in runs] + [f'--log {arch}={p}' for arch, p in attempt_logs])
     spec = f"""
 {venv_prelude()}
 python -m scripts.ssl_collect \\
     {run_flags} \\
+    --probe-curves {probe_curves} \\
     --logs {logs_root} \\
     --out-runs {outputs[0]} \\
     --out-curves {outputs[1]} \\
@@ -510,10 +514,9 @@ python -m scripts.ssl_collect \\
 
 
 def ssl_curves_collect(runs, logs, probe_family, inputs, outputs, *, group):
-    """scripts/ssl_curves_collect.py over the pretraining runs of the report (ssl_58)
-    and of the same recipe on the corrected corpus (ssl_64): the training loss per
-    1,000-step bucket and per 10,000-step milestone of every run, and the in-training
-    probe of `probe_family`. `runs` is [(family, arch, run_dir)], `logs` is
+    """scripts/ssl_curves_collect.py over the pretraining runs (ssl_64): the training
+    loss per 1,000-step bucket and per 10,000-step milestone of every run, and the
+    in-training probe of `probe_family`. `runs` is [(family, arch, run_dir)], `logs` is
     {family: TensorBoard root}; `inputs` are each run's config.yaml and event files,
     declared as files (a directory's mtime ignores changes inside it; a resumed
     attempt adds an event file, seen on the next gwf invocation); `outputs` =
@@ -535,17 +538,19 @@ python -m scripts.ssl_curves_collect \\
                            options={**REPORT_OPTIONS, 'walltime': '01:00:00'}, spec=spec, group=group)
 
 
-def dataset_inventory(bams, memmaps, uniform, zarrs, partitions, inputs, out_parquet, *, group, tilings=()):
+def dataset_inventory(bams, memmaps, uniform, zarrs, partitions, inputs, out_parquet, *, group, tilings=(), staged=()):
     """scripts/dataset_inventory.py: BAM headers, memmap schema and shard
-    headers, zarr shapes, the zarr-to-memmap tiling and the m6A partition into
-    one long-format parquet. Each list is [(NAME, path)]; `uniform` names the
-    memmaps with equal shards; `tilings` the NAMEs whose zarr is tiled into
-    their memmap; `inputs` are the BAMs, schema.json files, zarr metadata
-    files, partition csv and the per-split shard directories (a shard added or
-    removed bumps that directory)."""
+    headers, zarr shapes, the zarr-to-memmap tiling, the staged pretraining
+    subset and the m6A partition into one long-format parquet. Each list is
+    [(NAME, path)]; `uniform` names the memmaps with equal shards; `tilings`
+    the NAMEs whose zarr is tiled into their memmap; `staged` the shard lists
+    the pretraining runs staged; `inputs` are the BAMs, schema.json files,
+    zarr metadata files, staged lists, partition csv and the per-split shard
+    directories (a shard added or removed bumps that directory)."""
     flags = [f'--bam {n}={p}' for n, p in bams] + [f'--memmap {n}={p}' for n, p in memmaps] \
         + [f'--uniform {n}' for n in uniform] + [f'--zarr {n}={p}' for n, p in zarrs] \
-        + [f'--tiling {n}' for n in tilings] + [f'--partition {n}={p}' for n, p in partitions]
+        + [f'--tiling {n}' for n in tilings] + [f'--staged {n}={p}' for n, p in staged] \
+        + [f'--partition {n}={p}' for n, p in partitions]
     spec = f"""
 {venv_prelude()}
 python -m scripts.dataset_inventory \\

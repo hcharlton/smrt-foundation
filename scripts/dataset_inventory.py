@@ -7,19 +7,19 @@ partition.
         --bam pretraining=data/00_raw/unlabeled/yoran_kinetics_diploid.bam \
         --bam 5mC.pos=data/00_raw/labeled/methylated_hifi_reads.bam \
         --bam 5mC.neg=data/00_raw/labeled/unmethylated_hifi_reads.bam \
-        --memmap pretraining=data/01_processed/ssl_sets/yoran_raw.memmap --uniform pretraining \
-        --memmap 5mC.pos=data/01_processed/val_sets/cpg_pos_v2.memmap \
-        --memmap 5mC.neg=data/01_processed/val_sets/cpg_neg_v2.memmap \
+        --memmap pretraining=data/01_processed/ssl_sets/yoran_raw_v3.memmap --uniform pretraining \
+        --memmap 5mC.pos=data/01_processed/val_sets/cpg_pos_v3.memmap \
+        --memmap 5mC.neg=data/01_processed/val_sets/cpg_neg_v3.memmap \
         --memmap m6A=data/01_processed/val_sets/m6a_2_2.memmap \
-        --zarr pretraining=data/01_processed/ssl_sets/yoran.zarr --tiling pretraining \
+        --zarr pretraining=data/01_processed/ssl_sets/yoran_v3.zarr --tiling pretraining \
+        --staged pretraining=scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8/staged_shards.txt \
         --zarr 5mC.pos=data/01_processed/ssl_sets/cpg_pos.zarr \
         --zarr 5mC.neg=data/01_processed/ssl_sets/cpg_neg.zarr \
         --partition m6A=data/01_processed/val_sets/m6a_2_2.memmap/partition.csv \
         --out data/02_analysis/datasets.parquet
 
-The raw reads that report/datasets used to do itself, done once with
-provenance so the table (and any later figure) reads a parquet at a fixed
-path. NAME is `<dataset>[.<class>]`. Items are dotted: the section, the class
+The raw reads behind the datasets table, done once with provenance so the
+table (and any later figure) reads a parquet at a fixed path. NAME is `<dataset>[.<class>]`. Items are dotted: the section, the class
 from NAME if any, the artifact's directory relative to the root if any, then
 the key, so the three memmap layouts (pretraining store: shards at the root;
 5mC: `<split>/`; m6A: `<class>/<split>/`) need no per-dataset code:
@@ -37,6 +37,13 @@ the key, so the three memmap layouts (pretraining store: shards at the root;
       and `reads_by_shard[s]` the reads completely written after s full
       shards, so a training log's segment count (a whole number of shards)
       maps to the reads it covered
+  tiling[.<class>].{staged_shards,staged_segments,staged_reads_touched,staged_reads_complete}
+      `--staged NAME=FILE` (repeatable; NAME needs --tiling): the shard list a
+      pretraining run staged to node-local disk, one shard file name per line.
+      Every FILE of one NAME must hold the same list. `staged_segments` is
+      the rows of the listed shards, `staged_reads_touched` the reads with at
+      least one segment in a listed shard and `staged_reads_complete` those
+      with every segment in one
   schema[.<class>][.<subdir>].<key>[.<subkey>]
       every schema.json under a memmap root, nested dicts flattened
   rows[.<class>][.<subdir>], n_shards[.<class>][.<subdir>]
@@ -181,8 +188,8 @@ def zarr_facts(name, path):
 
 
 def tiling_facts(name, zarr_path, memmap_root):
-    """The zarr's reads tiled as scripts/zarr_to_memmap_instanceNorm.py tiles them
-    into the memmap: views * ceil(length / context) segments per read, in read
+    """The zarr's reads tiled as the SSL memmap writer (scripts/zarr_to_memmap_v3.py)
+    tiles them into the memmap: views * ceil(length / context) segments per read, in read
     order. `reads_by_shard[s]` = reads whose every segment lies in the first s
     shards; the total `segments` is what a complete conversion holds."""
     ds, cls = split_name(name)
@@ -203,15 +210,50 @@ def tiling_facts(name, zarr_path, memmap_root):
     return [fact(ds, item('tiling', cls, k), v, zarr_path) for k, v in values.items()]
 
 
+def staged_facts(name, lists, zarr_path, memmap_root):
+    """The staged subset of the memmap: `lists` are files naming one shard per line, all
+    identical. A read's segments are consecutive rows of the store, so the shards it spans
+    are a range, and it is touched when any of them is listed and complete when all are."""
+    ds, cls = split_name(name)
+    root = Path(memmap_root)
+    texts = {Path(f).read_text() for f in lists}
+    assert len(texts) == 1, f'--staged {name}: the {len(lists)} lists differ'
+    names = texts.pop().split()
+    listed = np.array(sorted(int(n.removeprefix('shard_').removesuffix('.npy')) for n in names), dtype=np.int64)
+    assert len(set(listed.tolist())) == len(names), f'--staged {name}: a shard is listed twice'
+    schema = json.loads((root / 'schema.json').read_text())
+    context = int(schema['output_shape'][1])
+    views = 2 if schema.get('reverse_complement') else 1
+    shards = sorted(root.glob('shard_*.npy'))
+    shard_size = int(np.load(shards[0], mmap_mode='r').shape[0])
+    assert listed[-1] < len(shards), f'--staged {name}: shard {listed[-1]} is not in {root}'
+    segments = sum(int(np.load(shards[i], mmap_mode='r').shape[0]) if i == len(shards) - 1 else shard_size for i in listed.tolist())
+    indptr = np.asarray(zarr.open(str(zarr_path), mode='r')['indptr'][:], dtype=np.int64)
+    ends = np.cumsum(views * np.ceil(np.diff(indptr) / context).astype(np.int64))
+    starts = ends - np.diff(ends, prepend=0)
+    has_rows = ends > starts                        # a read of length 0 has no segment
+    first, last = starts // shard_size, (ends - 1) // shard_size
+    staged = np.zeros(len(shards) + 1, dtype=np.int64)
+    staged[listed + 1] = 1
+    before = np.cumsum(staged)                      # before[s] = listed shards among the first s
+    # listed shards among those a read spans; a read past the end of the store spans none of them
+    n_listed = before[np.minimum(last + 1, len(shards))] - before[np.minimum(first, len(shards))]
+    values = {'staged_shards': len(names), 'staged_segments': int(segments),
+              'staged_reads_touched': int((has_rows & (n_listed > 0)).sum()),
+              'staged_reads_complete': int((has_rows & (n_listed == last - first + 1)).sum())}
+    return [fact(ds, item('tiling', cls, k), v, lists[0]) for k, v in values.items()]
+
+
 def partition_facts(name, path):
     ds, cls = split_name(name)
     counts = pl.read_csv(path).group_by('split').len().sort('split')
     return [fact(ds, item('fibers', cls, s), int(n), path) for s, n in counts.rows()]
 
 
-def collect(bams=(), memmaps=(), uniform=(), zarrs=(), partitions=(), tilings=()):
+def collect(bams=(), memmaps=(), uniform=(), zarrs=(), partitions=(), tilings=(), staged=()):
     """Each argument is [(NAME, path)]; uniform lists the memmap NAMEs with equal
-    shards; tilings lists the NAMEs whose zarr is tiled into their memmap."""
+    shards; tilings lists the NAMEs whose zarr is tiled into their memmap; staged
+    is [(NAME, shard list)], several lists per NAME allowed."""
     rows = []
     for name, p in bams:
         rows += bam_facts(name, p)
@@ -224,6 +266,10 @@ def collect(bams=(), memmaps=(), uniform=(), zarrs=(), partitions=(), tilings=()
         if None in pair:
             sys.exit(f'--tiling {name} needs both --zarr {name}=... and --memmap {name}=...')
         rows += tiling_facts(name, *pair)
+    for name in dict.fromkeys(n for n, _ in staged):
+        if name not in tilings:
+            sys.exit(f'--staged {name} needs --tiling {name}')
+        rows += staged_facts(name, [p for n, p in staged if n == name], dict(zarrs)[name], dict(memmaps)[name])
     for name, p in partitions:
         rows += partition_facts(name, p)
     if not rows:
@@ -250,11 +296,14 @@ def main():
     ap.add_argument('--zarr', action='append', metavar='NAME=PATH', help='zarr store with indptr and data arrays')
     ap.add_argument('--tiling', action='append', default=[], metavar='NAME',
                     help='tile the zarr NAME as the memmap NAME (needs --zarr NAME and --memmap NAME)')
+    ap.add_argument('--staged', action='append', metavar='NAME=FILE',
+                    help='shard list a pretraining run staged, one file name per line (repeatable; needs --tiling NAME)')
     ap.add_argument('--partition', action='append', metavar='NAME=CSV', help='partition.csv with a split column')
     ap.add_argument('--out', required=True)
     args = ap.parse_args()
     df = collect(bams=_pairs(args.bam, '--bam'), memmaps=_pairs(args.memmap, '--memmap'), uniform=set(args.uniform),
-                 zarrs=_pairs(args.zarr, '--zarr'), partitions=_pairs(args.partition, '--partition'), tilings=args.tiling)
+                 zarrs=_pairs(args.zarr, '--zarr'), partitions=_pairs(args.partition, '--partition'), tilings=args.tiling,
+                 staged=_pairs(args.staged, '--staged'))
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     df.write_parquet(args.out)
     print(f'{df.height} facts -> {args.out}')

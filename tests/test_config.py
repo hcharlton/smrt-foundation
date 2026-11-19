@@ -131,7 +131,7 @@ def test_layouts():
 def test_resources_by_rung():
     for experiment in config.EXPERIMENTS.values():
         for rung, labels in experiment.ladder.rungs.items():
-            assert experiment.resources[rung]['partition'] == ('gpu-short' if labels <= 50_000 else 'gpu-h200')
+            assert experiment.resources[rung]['partition'] == ('gpu-short' if labels <= 1_000_000 else 'gpu-h200')
 
 
 def test_resolved_round_trips_through_json():

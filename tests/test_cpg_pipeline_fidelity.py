@@ -1,24 +1,27 @@
 """
-End-to-end fidelity tests for the BAM -> Zarr -> CpG memmap pipeline (v2).
+End-to-end fidelity tests for the BAM -> Zarr -> CpG memmap pipeline
+(scripts/bam_to_zarr.py, then scripts/zarr_to_methyl_memmap_v3.py).
 
 Verifies that the kinetics features surrounding every CpG site in the
 original BAM reads are faithfully transferred through the intermediate
 Zarr representation and into the final sharded numpy output, using the
 BAM tag data as the independent oracle.
 
-The zarr -> shard layer gets deeper structural coverage in
-tests/test_zarr_to_methyl_memmap_v2.py (which runs on the real prebuilt
-zarrs); this file owns the BAM-anchored checks: BAM -> Zarr fidelity,
-BAM -> shard end-to-end, extractor unit tests on hand-built reads, and
-the DataLoader-vs-BAM comparison.
+This file owns the BAM-anchored checks: BAM -> Zarr fidelity, the split
+routing and the structure of the shards, BAM -> shard end-to-end, extractor
+unit tests on hand-built reads, and the DataLoader-vs-BAM comparison. The
+physical check of the two strand views on real reads (each base beside its
+own kinetics) is tests/test_strand_views.py.
 
-Ported 2026-08-25 from the v1 pipeline API (zarr_to_sharded_memmap /
-extract_pattern_windows_2d, deleted): the v2 builder writes a four-way
-train/val1/val2/val3 read-level split, emits one (forward, reverse) window
-pair per CpG whose BOTH windows fit, always reverse-complements the
-reverse view, and stores raw values only (normalization is the
-dataloader's job by design, so the v1-era offline-normalization tests
-have no v2 subject and were dropped).
+The builder writes a four-way train/val1/val2/val3 read-level split, emits
+one (forward, reverse) window pair per CpG whose BOTH windows fit, always
+reverse-complements the sequence of the reverse view, and stores raw values
+only (normalization is the dataloader's job by design). The reverse view
+carries the reverse-strand kinetics as stored: PacBio writes ri / rp from
+the last base to the first (element j belongs to forward position L-1-j),
+so the slice ri[L-win_end:L-win_start] is already in the order of the
+reverse-complemented window and is not flipped
+(tracking/indexing_bug_v3.md, defect A).
 
 All pipeline parameters (context, features, etc.) are read from
 configs/data.yaml so the tests stay correct when configuration changes.
@@ -36,8 +39,8 @@ import yaml
 from torch.utils.data import DataLoader
 
 from scripts.bam_to_zarr import bam_to_zarr, _process_read
-from scripts.zarr_to_methyl_memmap_v2 import (
-    zarr_to_methyl_memmap_v2,
+from scripts.zarr_to_methyl_memmap_v3 import (
+    zarr_to_methyl_memmap_v3,
     extract_cpg_windows,
     find_cpg_positions,
     build_rc_lookup,
@@ -61,7 +64,7 @@ N_TEST_READS = 50
 SPLITS = ("train", "val1", "val2", "val3")
 FEATURE_ORDER = ['seq', 'fi', 'fp', 'ri', 'rp']
 FEATURE_IDX = {f: i for i, f in enumerate(FEATURE_ORDER)}
-N_OUT_FEATURES = 4  # v2 rows are [seq, kin1, kin2, mask]
+N_OUT_FEATURES = 4  # rows are [seq, kin1, kin2, mask]
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -130,7 +133,7 @@ def zarr_dir(sample_bam, config, tmp_path_factory):
 @pytest.fixture(scope="session")
 def memmap_dir(zarr_dir, config, context, tmp_path_factory):
     out = str(tmp_path_factory.mktemp("memmap"))
-    zarr_to_methyl_memmap_v2(
+    zarr_to_methyl_memmap_v3(
         zarr_dir, out, config,
         context=context, shard_size=4096,
     )
@@ -156,7 +159,7 @@ def zarr_dir_neg(sample_bam_neg, config, tmp_path_factory):
 @pytest.fixture(scope="session")
 def memmap_dir_neg(zarr_dir_neg, config, context, tmp_path_factory):
     out = str(tmp_path_factory.mktemp("memmap_neg"))
-    zarr_to_methyl_memmap_v2(
+    zarr_to_methyl_memmap_v3(
         zarr_dir_neg, out, config,
         context=context, shard_size=4096,
     )
@@ -312,21 +315,45 @@ class TestBamToZarr:
 
 class TestZarrToShards:
     """The four-way builder must route every window into some split without
-    loss or duplication. Structural shard checks (shapes, mask, CG at
-    centre, kinetics alignment) live in test_zarr_to_methyl_memmap_v2.py."""
+    loss or duplication, and every row must have the structure the
+    dataloader assumes (shape, dtype, mask, the CpG at the window centre)."""
 
     def test_shards_exist(self, memmap_dir):
         all_rows = load_all_splits(memmap_dir)
         assert all_rows.ndim == 3 and len(all_rows) > 0, "No shards produced"
 
-    def test_schema_written(self, memmap_dir):
+    def test_schema_written(self, memmap_dir, config, context):
+        """Every split carries the schema, and the schema names the writer and
+        the definition of the reverse view the rows were built under."""
+        cpg = config['cpg_pipeline']
         for split in SPLITS:
             schema_path = os.path.join(memmap_dir, split, "schema.json")
             assert os.path.exists(schema_path)
             with open(schema_path) as f:
                 schema = json.load(f)
             assert schema["features"] == ['seq', 'kin1', 'kin2', 'mask']
+            assert schema["output_shape"] == ["N", context, N_OUT_FEATURES]
+            assert schema["context"] == context and schema["dtype"] == "float16"
+            assert schema["fwd_kinetics"] == cpg['fwd_features'][1:]
+            assert schema["rev_kinetics"] == cpg['rev_features'][1:]
+            assert schema["source"] == "zarr_to_methyl_memmap_v3"
+            assert schema["rev_kinetics_indexing"] == "ri[L-win_end:L-win_start]"
             assert schema["splits"]["scheme"] == "permutation_v1"
+
+    def test_row_structure(self, memmap_dir, seq_map, context):
+        """Rows are float16 (N, context, 4), written as (forward, reverse)
+        pairs, no padding, and both views hold the CpG at the window centre
+        (the reverse complement of a centred CG is a centred CG)."""
+        pad = (context - 2) // 2
+        for split in SPLITS:
+            rows = load_all_shards(os.path.join(memmap_dir, split))
+            if rows.ndim != 3:
+                continue  # a split that drew no read with a CpG window
+            assert rows.dtype == np.float16 and rows.shape[1:] == (context, N_OUT_FEATURES)
+            assert len(rows) % 2 == 0, f"{split}: odd row count, a window pair was split"
+            assert (rows[:, :, 3] == 0).all(), f"{split}: mask set on a CpG window"
+            assert (rows[:, pad, 0] == seq_map['C']).all() and (rows[:, pad + 1, 0] == seq_map['G']).all(), (
+                f"{split}: a row without CG at positions {pad}, {pad + 1}")
 
     def test_window_values_match_zarr(self, memmap_dir, zarr_dir, config, rc_lookup):
         """Every window extracted from the Zarr appears exactly once across
@@ -400,8 +427,9 @@ def _mk_read(seq_tokens, base=100):
 
 class TestExtractCpgWindows:
     """Extractor semantics on hand-built reads: one (fwd, rev) pair per CpG
-    whose forward AND reverse windows both fit; reverse view is the RC'd
-    sequence with reverse-strand kinetics flipped into forward order."""
+    whose forward AND reverse windows both fit; the reverse view is the
+    reverse-complemented sequence beside the reverse-strand kinetics as
+    stored (the slice [L-win_end, L-win_start), no flip)."""
 
     CONTEXT = 4  # pad = 1
 
@@ -425,14 +453,28 @@ class TestExtractCpgWindows:
         np.testing.assert_array_equal(rev[:, 0].astype(np.uint8), expected)
 
     def test_reverse_kinetics_alignment(self, rc_lookup):
-        # CpG centred so rev window is a distinct slice: L=8, CG at 3
-        read = _mk_read([0, 0, 0, 1, 2, 0, 0, 0])
+        # CpG off the read centre so the reverse slice differs from the forward one: L=9, CG at 3
+        read = _mk_read([0, 0, 0, 1, 2, 0, 0, 0, 0])
         _, rev = extract_cpg_windows(read, FEATURE_IDX, self.CONTEXT, rc_lookup)[0]
-        # fwd window [2:6] -> rev slice [L-6:L-2] = [2:6] of ri/rp, then flipped
+        # fwd window [2:6] -> the stored slice [L-6:L-2] = [3:7] of ri/rp, in stored order (no flip)
         np.testing.assert_array_equal(
-            rev[:, 1], read[2:6, 3][::-1].astype(np.float16))
+            rev[:, 1], read[3:7, FEATURE_IDX['ri']].astype(np.float16))
         np.testing.assert_array_equal(
-            rev[:, 2], read[2:6, 4][::-1].astype(np.float16))
+            rev[:, 2], read[3:7, FEATURE_IDX['rp']].astype(np.float16))
+
+    def test_reverse_view_pairs_each_base_with_its_own_kinetics(self, rc_lookup):
+        """The same expectation stated per element, without the writer's slice:
+        element k of the reverse view is forward position p = win_end-1-k, its
+        base is the complement of seq[p], and its kinetics are the reverse-strand
+        values of that position, which the BAM tags hold at index L-1-p."""
+        read = _mk_read([0, 0, 0, 1, 2, 0, 0, 0, 0])
+        L, win_end = len(read), 6
+        _, rev = extract_cpg_windows(read, FEATURE_IDX, self.CONTEXT, rc_lookup)[0]
+        for k in range(self.CONTEXT):
+            p = win_end - 1 - k
+            assert rev[k, 0] == rc_lookup[int(read[p, FEATURE_IDX['seq']])]
+            assert rev[k, 1] == read[L - 1 - p, FEATURE_IDX['ri']]
+            assert rev[k, 2] == read[L - 1 - p, FEATURE_IDX['rp']]
 
     def test_boundary_exclusion(self, rc_lookup):
         # CG at position 0: forward window would start at -1

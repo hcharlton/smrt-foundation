@@ -1,5 +1,5 @@
-"""Collect the pretraining loss curves of the ssl_58 and ssl_64 runs, and the in-training
-probe of ssl_64, from their TensorBoard event files into three flat parquets.
+"""Collect the pretraining loss curves of the ssl_64 runs, and their in-training probe,
+from their TensorBoard event files into three flat parquets.
 
   <out-curves>      one row per 1,000-step bucket: family, arch, run, bucket_end, loss_mean,
                     n_steps. bucket_end = 1000 holds steps 1 .. 1000; the curve of a run at one
@@ -13,10 +13,10 @@ probe of ssl_64, from their TensorBoard event files into three flat parquets.
                     the count of those is printed.
   <out-probe>       one row per probe evaluation of the runs of --probe-family: family, arch, run,
                     step, probe_top1, probe_auroc, from the probe_top1 / probe_auroc scalars of the
-                    event files (step 0, then every 10,000 steps; asserted). The ssl_58 runs are
-                    left out on purpose: their in-training probe ran on the superseded two-way
-                    split, and their record is the val1 reprobe in ssl_probe_curves.parquet
-                    (scripts/ssl_collect.py).
+                    event files (step 0, then every 10,000 steps; asserted). A family not
+                    named by --probe-family gets loss rows only. The oracle milestone of a
+                    width is the first maximum of probe_top1 here (scripts/encoder_oracle.py),
+                    and scripts/ssl_collect.py takes its probe columns from this file.
 
 train_loss is the masked reconstruction loss of the optimiser step, logged at EVERY step as a
 scalar summary (about nine summaries per step, 50 bytes each; 2.7 GB for 5.7M steps). It is a
@@ -33,9 +33,8 @@ On disk the summaries are legacy simple_value records; EventFileLoader migrates 
 summaries on the fly, which is why TensorBoard shows them as tensors.
 
     python -m scripts.ssl_curves_collect \\
-        --run ssl_58=d768_L8=scripts/experiments/ssl_58_autoencoder_grid/size_d768_L8_long \\
         --run ssl_64=d768_L8=scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8 \\
-        --logs ssl_58=archive/training_logs/ssl --logs ssl_64=training_logs/ssl \\
+        --logs ssl_64=training_logs/ssl \\
         --probe-family ssl_64 \\
         --out-curves data/02_analysis/ssl_loss_curves.parquet \\
         --out-milestones data/02_analysis/ssl_loss_milestones.parquet \\
@@ -160,7 +159,7 @@ def collect(specs, logs, probe_family):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Collect pretraining loss curves and the ssl_64 probe into flat parquets.')
+    ap = argparse.ArgumentParser(description='Collect pretraining loss curves and the in-training probe into flat parquets.')
     ap.add_argument('--run', action='append', required=True, metavar='FAMILY=ARCH=DIR',
                     help='family label, arch label and run dir (its config.yaml names the event directory)')
     ap.add_argument('--logs', action='append', required=True, metavar='FAMILY=ROOT',

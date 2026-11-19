@@ -1,6 +1,6 @@
 """
 Static analysis tests for the live SSL harness
-(scripts/experiments/ssl_58_autoencoder_grid/_shared_train.py).
+(scripts/experiments/ssl_64_autoencoder_indexed/_shared_train.py).
 
 The linear probe must run on ALL ranks: gating it behind is_main_process
 desynchronizes RNG state across ranks and hangs NCCL at the next collective
@@ -18,7 +18,7 @@ import pytest
 
 TRAIN_SCRIPT = os.path.join(
     os.path.dirname(__file__), '..', 'scripts', 'experiments',
-    'ssl_58_autoencoder_grid', '_shared_train.py'
+    'ssl_64_autoencoder_indexed', '_shared_train.py'
 )
 
 PROBE_NAME = 'linear_probe_eval'

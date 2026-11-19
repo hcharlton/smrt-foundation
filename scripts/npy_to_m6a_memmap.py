@@ -42,7 +42,7 @@ import numpy as np
 import polars as pl
 import yaml
 
-from scripts.zarr_to_methyl_memmap_v2 import ShardWriter
+from scripts.zarr_to_methyl_memmap_v3 import ShardWriter
 
 DEFAULT_SPLIT_SPEC = "train:0.70,val1:0.10,val2:0.10,val3:0.10"
 DEFAULT_PROVENANCE = ("ipdSummary GMM MM/ML tags >= min_ml; "
@@ -58,7 +58,7 @@ def parse_split_spec(spec):
     The FIRST entry is the remainder split: the others take
     int(n_fibers * fraction) fibers off the front of the permutation in
     order, and whatever is left goes to the first entry (mirrors the
-    permutation_v1 convention in zarr_to_methyl_memmap_v2).
+    permutation_v1 convention in zarr_to_methyl_memmap_v3).
     """
     if isinstance(spec, dict):
         fractions = dict(spec)

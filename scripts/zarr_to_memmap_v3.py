@@ -1,6 +1,6 @@
 """Zarr to sharded SSL memmap (full-read segments, raw values), v3: both strand views built from their own kinetics.
 
-Sibling of scripts/zarr_to_memmap_instanceNorm.py's raw path (2026-09-19, docs/indexing_bug_v3.md defect C):
+Successor of the first SSL writer's raw path (2026-09-19, docs/indexing_bug_v3.md defect C; the first writer is in archive/scripts):
 same command line as the memmap_raw gwf target, same shard layout (shard_size, context, [seq, fi, fp, mask]),
 dtype float16, pad convention (mask 1.0 = padding) and row order (per read, per segment: forward row, then
 reverse row). The zarr must hold every read in native orientation (scripts.bam_to_zarr_v3, defect B).

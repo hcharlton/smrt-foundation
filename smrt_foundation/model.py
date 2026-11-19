@@ -4,15 +4,12 @@ Input layout per position: [nucleotide token, IPD, pulse width, padding flag], f
 Stack: SmrtEmbedding -> CNN stem (4x downsampling, the padding mask carried along) -> sinusoidal
 positions -> pre-LN bidirectional transformer blocks. Three families share it:
 
-    SmrtAutoencoder, SmrtAutoencoderSmallRF     masked kinetics reconstruction (pretraining; ssl_58 is SmallRF)
+    SmrtAutoencoder, SmrtAutoencoderSmallRF     masked kinetics reconstruction (pretraining; ssl_64 is SmallRF)
     DirectClassifier, DirectClassifierSmallRF   one logit from the centre latent (fine-tuning and from scratch;
-                                                scripts/finetune.py builds the SmallRF class, or
-                                                DirectClassifierMidLayer when an arch sets readout_layer)
-    DirectClassifierMidLayer, DirectClassifierWithDecoder, DirectClassifierBigHead
-                                                read-out variants of supervised_53 (scripts/ds_grid_v3.py)
+                                                smrt_foundation/training.py builds the SmallRF class)
 
-State-dict keys are the attribute names below; an ssl_58 encoder checkpoint loads into any class whose
-encoder is a SmrtEncoderSmallRF. Retired families: archive/smrt_foundation/model_retired.py.
+State-dict keys are the attribute names below; an ssl_64 encoder checkpoint loads into any class whose
+encoder is a SmrtEncoderSmallRF. Retired families and read-out variants: archive/smrt_foundation/model_retired.py.
 """
 import math
 
@@ -224,7 +221,7 @@ class SmrtEncoder(nn.Module):
         """Embedding and stem only. Returns the stem latents z [B, T/4, d] (no positions yet), the
         downsampled padding mask z_pad [B, T/4] and LayerNorm(z). The third output was the prediction
         target of the retired contrastive family; nothing live reads it, and the LayerNorm stays
-        because its weights are keys in every ssl_58 checkpoint (the ssl_58 trainer sets
+        because its weights are keys in every pretraining checkpoint (the trainer sets
         find_unused_parameters=True for it)."""
         x_nuc, x_kin, x_pad = x[..., 0], x[..., 1:3], x[..., 3]
         x = self.embed(x_nuc, x_kin, x_pad)
@@ -370,7 +367,7 @@ class SmrtEncoderSmallRF(SmrtEncoder):
 
 
 class SmrtAutoencoderSmallRF(SmrtAutoencoder):
-    """SmrtAutoencoder over SmrtEncoderSmallRF: the ssl_58 pretraining model. Masking, decoder and
+    """SmrtAutoencoder over SmrtEncoderSmallRF: the ssl_64 pretraining model. Masking, decoder and
     forward are inherited."""
 
     def __init__(self, d_model=128, n_layers=4, n_head=4, max_len=32, p_mask=0.15, mask_size=10):
@@ -383,81 +380,13 @@ class SmrtAutoencoderSmallRF(SmrtAutoencoder):
 
 class DirectClassifierSmallRF(nn.Module):
     """The manuscript's classifier: SmrtEncoderSmallRF under the shared head. Every encoder key except
-    encoder.cnn.* matches DirectClassifier at equal d_model, n_layers and n_head, and an ssl_58
-    encoder checkpoint loads directly (scripts/finetune.py load_encoder)."""
+    encoder.cnn.* matches DirectClassifier at equal d_model, n_layers and n_head, and an ssl_64
+    encoder checkpoint loads directly (smrt_foundation/training.py load_encoder)."""
 
     def __init__(self, d_model, n_layers, n_head, max_len):
         super().__init__()
         self.encoder = SmrtEncoderSmallRF(d_model, n_layers, n_head, max_len)
         self.head = classifier_head(d_model)
-
-    def forward(self, x):
-        return self.head(centre_latent(self.encoder(x)))
-
-
-# Read-out variants of the supervised_53 fine-tune revamp (scripts/ds_grid_v3.py treatments midlayer,
-# decoder_init and recipe_match). Same encoders as above; they differ in where the encoder is read,
-# what sits between encoder and head, and head width.
-
-
-def _encoder_cls(cnn_variant):
-    return SmrtEncoderSmallRF if cnn_variant == 'small_rf' else SmrtEncoder
-
-
-class DirectClassifierMidLayer(nn.Module):
-    """Reads the centre latent after transformer block `layer_idx` instead of the last one, through a
-    fresh LayerNorm (the stack has no post-block norm, so this keeps the head input on the scale the
-    shared head expects). scripts/finetune.py builds this when an arch sets readout_layer; the
-    manuscript arms do not."""
-
-    def __init__(self, d_model, n_layers, n_head, max_len, layer_idx, cnn_variant='default'):
-        super().__init__()
-        self.encoder = _encoder_cls(cnn_variant)(d_model, n_layers, n_head, max_len)
-        self.layer_idx = int(layer_idx)
-        self.head_ln = nn.LayerNorm(d_model)
-        self.head = classifier_head(d_model)
-
-    def forward(self, x):
-        c = self.encoder.forward_to_layer(x, self.layer_idx)
-        return self.head(self.head_ln(centre_latent(c)))
-
-
-class DirectClassifierWithDecoder(nn.Module):
-    """Keeps the SSL decoder's upsample stack between encoder and head, so the head reads the centre
-    position at input resolution. The stack mirrors SmrtDecoder.upsample exactly; the checkpoint's
-    decoder.upsample.* weights load after the harness renames the prefix to decoder_upsample.*."""
-
-    def __init__(self, d_model, n_layers, n_head, max_len, cnn_variant='small_rf'):
-        super().__init__()
-        self.encoder = _encoder_cls(cnn_variant)(d_model, n_layers, n_head, max_len)
-        self.decoder_upsample = nn.Sequential(
-            nn.ConvTranspose1d(d_model, d_model, kernel_size=4, stride=2, padding=1),
-            nn.GELU(),
-            nn.ConvTranspose1d(d_model, d_model, kernel_size=4, stride=2, padding=1),
-            nn.GELU(),
-        )
-        self.head = classifier_head(d_model)
-
-    def forward(self, x):
-        c = self.decoder_upsample(self.encoder(x).permute(0, 2, 1))    # [B, d, T]
-        return self.head(centre_latent(c.permute(0, 2, 1)))
-
-
-class DirectClassifierBigHead(nn.Module):
-    """Three-layer head, Linear(d, d) -> GELU -> Linear(d, d/2) -> GELU -> Linear(d/2, 1), paired with the
-    supervised_20 recipe (max_lr 3e-3, pct_start 0.1, weight_decay 0.02, 20 epochs, batch 512): the
-    control that asks whether head width, not the read-out layer, closes the probe-to-fine-tune gap."""
-
-    def __init__(self, d_model, n_layers, n_head, max_len, cnn_variant='default'):
-        super().__init__()
-        self.encoder = _encoder_cls(cnn_variant)(d_model, n_layers, n_head, max_len)
-        self.head = nn.Sequential(
-            nn.Linear(d_model, d_model),
-            nn.GELU(),
-            nn.Linear(d_model, d_model // 2),
-            nn.GELU(),
-            nn.Linear(d_model // 2, 1),
-        )
 
     def forward(self, x):
         return self.head(centre_latent(self.encoder(x)))

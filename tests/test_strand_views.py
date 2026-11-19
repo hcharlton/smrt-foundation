@@ -3,22 +3,22 @@
 IPD depends on the local sequence, so in an aligned row the IPD at position t is explained by the bases
 at t-4 .. t+1 and not by those at t+2 .. t+4. That holds in the forward view and, because the chemistry
 is the same on both strands, in the reverse view read 5' to 3'. The writers under test build the views;
-the tests assert the physics, not the writers' slicing (docs/indexing_bug_v3.md, section 10). Each
+the tests assert the physics, not the writers' slicing (tracking/indexing_bug_v3.md, section 10). Each
 fixture is parametrized over the writer module and built through its command line, which is the
 contract the gwf templates use, so a new writer is tested by adding its module name to a list below.
 
-Defect A (CpG writer, second flip of ri / rp): the odd rows' kinetics are mirrored inside the window.
-Defect B (bam_to_zarr on an aligned BAM): reverse-mapped reads store SEQ reverse-complemented next to
-native-orientation tags. Defect C (SSL writer, same-index flip): the odd rows pair a stretch of sequence
-with the kinetics of another stretch. On the writers of 2026-09-19 the CpG test fails on the odd rows
-(A), the zarr test fails on every reverse-mapped record (B) and the SSL test fails three of the four
-(view, mapping strand) cells (B and C); the layout test passes. The v3 writers pass. The old writers stay
-listed as strict expected failures (the test runs and must fail) until they move to archive/; the pairing
-test shows the v2 and v3 CpG stores differ only in the odd rows' kinetics, reversed.
+The three arrangements the tests exclude, each found in an earlier writer (tracking/indexing_bug_v3.md).
+Defect A, a CpG writer that flips ri / rp a second time: the odd rows' kinetics are mirrored inside the
+window. Defect B, a zarr writer that keeps the SEQ of an aligned record as the BAM stores it: reverse-mapped
+reads hold their sequence reverse-complemented next to native-orientation tags. Defect C, an SSL writer
+that flips sequence and reverse tags by the same index: the odd rows pair a stretch of sequence with the
+kinetics of another stretch. Under A the CpG test fails on the odd rows, under B the zarr test fails on
+every reverse-mapped record, under B and C the SSL test fails three of the four (view, mapping strand)
+cells; the layout test cannot see any of the three. The writers listed below pass all of them.
 
 Fixtures: data/00_raw/labeled/unmethylated_subset.bam (995 unaligned reads, no modification signal,
 88,050 CpG windows per view) and the first 1,000 records of data/00_raw/unlabeled/da1_subset_10k.bam
-(coordinate-sorted, about half reverse-mapped, one supplementary record). About 3 min.
+(coordinate-sorted, about half reverse-mapped, one supplementary record). About 1 min.
 
     python -m pytest tests/test_strand_views.py -v
 """
@@ -40,14 +40,11 @@ UNMETH_BAM = "data/00_raw/labeled/unmethylated_subset.bam"
 ALIGNED_BAM, N_ALIGNED = "data/00_raw/unlabeled/da1_subset_10k.bam", 1000
 
 # Writers under test. A module listed here must accept the flags its gwf template passes (templates.py:
-# zarr_conversion, memmap_conversion, memmap_cpg_conversion) and write the same layout as the others.
-ZARR_WRITERS = ["scripts.bam_to_zarr", "scripts.bam_to_zarr_v3"]
-SSL_WRITERS = ["scripts.zarr_to_memmap_instanceNorm", "scripts.zarr_to_memmap_v3"]
-CPG_WRITERS = ["scripts.zarr_to_methyl_memmap_v2", "scripts.zarr_to_methyl_memmap_v3"]
+# zarr_conversion_v3, memmap_conversion_v3, memmap_cpg_conversion_v3) and write the same layout as the others.
+ZARR_WRITERS = ["scripts.bam_to_zarr_v3"]  # the writer for aligned BAMs
+SSL_WRITERS = ["scripts.zarr_to_memmap_v3"]
+CPG_WRITERS = ["scripts.zarr_to_methyl_memmap_v3"]
 CPG_ZARR_WRITER = "scripts.bam_to_zarr_v3"  # the CpG BAMs are unaligned, so every zarr writer gives the same store
-DEFECTIVE = {  # the writers of 2026-09-19 and the defect their output carries (docs/indexing_bug_v3.md)
-    "scripts.bam_to_zarr": "defect B", "scripts.zarr_to_memmap_instanceNorm": "defect C",
-    "scripts.zarr_to_methyl_memmap_v2": "defect A"}
 
 CONTEXT, SHARD_SIZE, WINDOW = 4096, 16384, 32
 CG = (15, 16)  # the CpG inside the 32-base window: fixed bases, no variance to explain
@@ -61,14 +58,6 @@ COMP = np.array([3, 2, 1, 0, 4])
 def run(module, *args):
     """Run a writer through its command line from the repo root, as the gwf templates do."""
     subprocess.run([sys.executable, "-m", module, *map(str, args)], cwd=ROOT, check=True, capture_output=True, text=True)
-
-
-def expect_defect(request, *fixtures):
-    """Mark the running test as a strict expected failure when a fixture was built by a known-defective writer;
-    the test still runs, so its assertion message shows the defect on the old output."""
-    reasons = [f"{m}: {DEFECTIVE[m]}" for f in fixtures for m in [request.node.callspec.params[f]] if m in DEFECTIVE]
-    if reasons:
-        request.applymarker(pytest.mark.xfail(strict=True, reason="; ".join(reasons)))
 
 
 @pytest.fixture(scope="session")
@@ -169,23 +158,15 @@ def unmeth_zarr(tmp_path_factory):
     return out
 
 
-@pytest.fixture(scope="session")
-def cpg_rows_all(unmeth_zarr, tmp_path_factory):
-    """Per CpG writer: every window of every split, float32 (N, 32, 4); rows alternate forward view, reverse view."""
-    rows = {}
-    for writer in CPG_WRITERS:
-        out = tmp_path_factory.mktemp("cpg") / "cpg.memmap"
-        run(writer, "--input_path", unmeth_zarr, "--output_path", out, "--config_path", CONFIG,
-            "--shard_size", 4 * 2**20, "--max_shards", 0, "--context", WINDOW,
-            "--val1_pct", 0.1, "--val2_pct", 0.1, "--val3_pct", 0.1, "--seed", 42)
-        shards = [p for split in ("train", "val1", "val2", "val3") for p in sorted((out / split).glob("shard_*.npy"))]
-        rows[writer] = np.concatenate([np.load(p).astype(np.float32) for p in shards])
-    return rows
-
-
 @pytest.fixture(scope="session", params=CPG_WRITERS)
-def cpg_rows(request, cpg_rows_all):
-    return cpg_rows_all[request.param]
+def cpg_rows(request, unmeth_zarr, tmp_path_factory):
+    """Every window of every split, float32 (N, 32, 4); rows alternate forward view, reverse view."""
+    out = tmp_path_factory.mktemp("cpg") / "cpg.memmap"
+    run(request.param, "--input_path", unmeth_zarr, "--output_path", out, "--config_path", CONFIG,
+        "--shard_size", 4 * 2**20, "--max_shards", 0, "--context", WINDOW,
+        "--val1_pct", 0.1, "--val2_pct", 0.1, "--val3_pct", 0.1, "--seed", 42)
+    shards = [p for split in ("train", "val1", "val2", "val3") for p in sorted((out / split).glob("shard_*.npy"))]
+    return np.concatenate([np.load(p).astype(np.float32) for p in shards])
 
 
 @pytest.fixture(scope="session", params=ZARR_WRITERS)
@@ -206,9 +187,8 @@ def aligned_memmap(request, aligned_zarr, tmp_path_factory):
 
 # --- tests --------------------------------------------------------------------------------------------
 
-def test_cpg_reverse_view_is_locally_aligned(request, cpg_rows):
+def test_cpg_reverse_view_is_locally_aligned(cpg_rows):
     """Defect A. In both views the IPD at k is explained by the bases near k, not near the mirror position 31 - k."""
-    expect_defect(request, "cpg_rows")
     tok, ipd = cpg_rows[:, :, 0].astype(int), np.log1p(cpg_rows[:, :, 1])
     views = {"forward view (even rows)": slice(0, None, 2), "reverse view (odd rows)": slice(1, None, 2)}
     ratio = {view: local_over_mirror(eta2_matrix(tok[sl], ipd[sl])) for view, sl in views.items()}
@@ -217,9 +197,8 @@ def test_cpg_reverse_view_is_locally_aligned(request, cpg_rows):
         f"its kinetics mirrored inside the window (defect A)")
 
 
-def test_zarr_sequence_is_native(request, aligned_zarr, encode):
+def test_zarr_sequence_is_native(aligned_zarr, encode):
     """Defect B. The zarr holds every read as sequenced (get_forward_sequence), primary records only."""
-    expect_defect(request, "aligned_zarr")
     reads, cols = zarr_reads(aligned_zarr)
     kept, primary_only = matched_records(reads, encode)
     wrong = [rev for (rev, native), read in zip(kept, reads) if not np.array_equal(read[:, cols["seq"]], native)]
@@ -228,9 +207,8 @@ def test_zarr_sequence_is_native(request, aligned_zarr, encode):
         f"sequences differ from get_forward_sequence(), {sum(wrong)} of them reverse-mapped (defect B)")
 
 
-def test_ssl_views_by_mapping_strand(request, aligned_zarr, aligned_memmap, encode):
+def test_ssl_views_by_mapping_strand(aligned_zarr, aligned_memmap, encode):
     """Defects B and C. Both views of both mapping strands show the upstream dependency profile."""
-    expect_defect(request, "aligned_zarr", "aligned_memmap")
     reads, cols = zarr_reads(aligned_zarr)
     kept, _ = matched_records(reads, encode)
     rows = np.concatenate([np.load(p, mmap_mode="r") for p in sorted(aligned_memmap.glob("shard_*.npy"))])
@@ -262,26 +240,11 @@ def test_ssl_layout(aligned_memmap):
         assert np.array_equal(odd[:n, 0].astype(int), COMP[even[:n, 0].astype(int)][::-1])
 
 
-
-def test_cpg_v3_rows_pair_with_v2(cpg_rows_all):
-    """The v3 CpG store has the same rows in the same order as the v2 store; only the odd rows' kinetics differ, and
-    they are the v2 values reversed inside the window (so every replicate chunk keeps its membership)."""
-    v2, v3 = "scripts.zarr_to_methyl_memmap_v2", "scripts.zarr_to_methyl_memmap_v3"
-    if v2 not in cpg_rows_all or v3 not in cpg_rows_all:
-        pytest.skip("needs both CpG writers")
-    old, new = cpg_rows_all[v2], cpg_rows_all[v3]
-    assert old.shape == new.shape
-    assert np.array_equal(old[0::2], new[0::2]), "forward views must be identical"
-    assert np.array_equal(old[1::2, :, [0, 3]], new[1::2, :, [0, 3]]), "reverse-view sequence and mask must be identical"
-    assert np.array_equal(old[1::2, ::-1, 1:3], new[1::2, :, 1:3]), "reverse-view kinetics must be the v2 values reversed"
-
-
-def test_ssl_rows_equal_the_construction(request, aligned_zarr, aligned_memmap):
+def test_ssl_rows_equal_the_construction(aligned_zarr, aligned_memmap):
     """Element-exact guard for the SSL writer, added once the construction had passed the physical tests: every even row
     is [seq, fi, fp][start:end] and every odd row is [rc(seq[start:end])[::-1], ri[L-end:L-start], rp[L-end:L-start]],
     pad channel 1 beyond the segment, for first, middle and partial last segments. Catches off-by-one and column swaps,
     which the pooled statistics cannot see."""
-    expect_defect(request, "aligned_memmap")
     reads, cols = zarr_reads(aligned_zarr)
     rows = np.concatenate([np.load(p, mmap_mode="r") for p in sorted(aligned_memmap.glob("shard_*.npy"))])
     row, bad = 0, 0

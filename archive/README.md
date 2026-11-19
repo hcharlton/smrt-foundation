@@ -202,3 +202,83 @@ run only from a checkout of their retiring commit. Family numbers are those of t
 | Path | Archived from | Why / replaced by |
 |------|---------------|-------------------|
 | tests/test_autoencoder_mae.py | tests/ | unit tests of SmrtAutoencoderMAE; moved with the class and now imports it from archive/smrt_foundation/model_retired.py (11 passed on the day of the move); the live counterpart stays tests/test_autoencoder.py |
+
+## 2026-11 compute-layer redesign (moved 2026-11-19)
+
+The fine-tuning and evaluation layer was rebuilt around one registry (smrt_foundation/config.py), one
+target per run and the 2n protocol, and every fine-tune result is regenerated on the ssl_64 encoders.
+What trained, scored, collected or drew the results of the first report left the live tree in one
+commit, together with everything that read the stores or encoders of the damaged generation. A committed
+test (tests/test_no_legacy_references.py) keeps their names out of the live tree. Run outputs that are
+not tracked (checkpoints, csv, parquet, renders) moved with their directories. Old to new paths:
+`scripts/experiments/<name>` to `archive/experiments/<name>`, everything else to `archive/<same path>`.
+
+### Experiments (archive/experiments/)
+
+| Path | Archived from | Why / replaced by |
+|------|---------------|-------------------|
+| ssl_58_autoencoder_grid/{size_d128_L4_long, size_d256_L8_long, size_d512_L8_long, size_d768_L8_long, size_d768_L8_long_gdk, size_d1024_L8, size_d1024_L8_long}, README.md, _shared_train.py | scripts/experiments/ssl_58_autoencoder_grid/ | the encoders of the first report, pretrained on the first build of the corpus (reverse view sliced at unmirrored coordinates); replaced by ssl_64_autoencoder_indexed, the same recipe on yoran_raw_v3.memmap. Beside the short runs of the grid archived 2026-10-13 |
+| ssl_64_pilots/{pilot_d768_ddp4, pilot_d768_stage3000_1gpu, pilot_d128_ddp4} | scripts/experiments/ssl_64_autoencoder_indexed/ | throughput pilots of 2026-09-21 on the first build of the store; their numbers set the production configs |
+| finetune_example, finetune_frozen_full, finetune_stable_joint, finetune_lown_frozen, finetune_lown_sane_lr, m6a_grid_2_2 | scripts/experiments/ | arms on the first CpG windows or with early stopping; superseded twice |
+| finetune_recipe_grid | scripts/experiments/ | the recipe grid at 5k labels (1,605 targets, 337 GB of checkpoints); the stable recipe it selected is a stated constant, config.STABLE |
+| finetune_frozen_full_cpgv3, finetune_stable_joint_cpgv3, m6a_frozen_full, m6a_stable_joint | scripts/experiments/ | the four arms of the first report (earlier encoders, selection on 1M val2 rows); replaced by cpg_frozen, cpg_finetune, m6a_frozen, m6a_finetune of the registry |
+| finetune_scratch_search_cpgv3, finetune_scratch_tuned_cpgv3 | scripts/experiments/ | the from-scratch recipe search and its confirmation under the first protocol; replaced by cpg_scratch_search and cpg_scratch_tuned |
+| supervised_53_finetune_revamp, supervised_54_d768_lr_recipe | scripts/experiments/ | unregistered leftovers of the read-out variants and the d768 rate search |
+
+### Scripts and package
+
+| Path | Archived from | Why / replaced by |
+|------|---------------|-------------------|
+| scripts/ft_eval.py, scripts/predict.py | scripts/ | the reprobe, the val3 evaluator and the prediction dumps; a run now scores itself (smrt_foundation/scoring.py) and scripts/score.py scores a saved checkpoint again |
+| scripts/grid_collect.py, scripts/ft_collect.py, scripts/pred_collect.py | scripts/ | per-experiment collection and joins; replaced by scripts/collect.py, four scans of the run tables |
+| scripts/utils/load_classifier.py | scripts/utils/ | folded into scoring.load_checkpoint (one checkpoint format) |
+| scripts/utils/select_best_ssl_checkpoint.py | scripts/utils/ | the milestone rule; replaced by smrt_foundation/selection.py and scripts/encoder_oracle.py |
+| scripts/utils/recipe_grid.py | scripts/utils/ | recipe naming and the axis product; now config.SearchGrid and config.recipe_of |
+| scripts/ds_grid.py, scripts/ds_grid_v3.py | scripts/ | the Gefion launchers of the supervised grids |
+| scripts/zarr_to_methyl_memmap_v2.py, scripts/zarr_to_memmap_instanceNorm.py | scripts/ | the writers of the damaged stores (defects A and C of tracking/indexing_bug_v3.md); replaced by zarr_to_methyl_memmap_v3.py and zarr_to_memmap_v3.py |
+| scripts/zarr_to_memmap_fwdrev.py, scripts/zarr_to_methyl_memmap_fwdrev.py | scripts/ | two-strand writers whose stores were never built |
+| smrt_foundation/probe.py | smrt_foundation/ | SingleIdxProbe, no importer |
+| smrt_foundation/model_retired.py (last section) | smrt_foundation/model.py | DirectClassifierMidLayer, DirectClassifierWithDecoder, DirectClassifierBigHead and _encoder_cls: read-out variants with no builder once the launchers left |
+| smrt_foundation/dataset_retired.py | smrt_foundation/dataset.py | BalancedChunkedSampler (its test was its only importer) and LegacyMethylDataset (no importer) |
+
+### Tests (archive/tests/)
+
+| Path | Archived from | Why / replaced by |
+|------|---------------|-------------------|
+| test_finetune_revamp.py, test_recipe_grid.py, test_predict_eval.py, test_pred_collect.py | tests/ | pinned to the replaced trainer, evaluator and collectors; replaced by test_config, test_chunks, test_training, test_selection, test_scoring, test_tables, test_run and test_scripts_smoke. The encoder read-out tests of test_finetune_revamp.py continue in tests/test_model.py |
+| test_report_registry.py | tests/ | the registry test of the first report tree; written again with the new report scripts |
+| test_ds_grid_overrides.py, test_ds_grid_v3_lr_treatments.py, test_ds_grid_v3_planning.py | tests/ | the archived launchers |
+| test_zarr_to_methyl_memmap_v2.py, test_zarr_to_memmap_fwdrev.py, test_zarr_to_methyl_memmap_fwdrev.py | tests/ | the archived writers; the v3 writers are covered by test_cpg_pipeline_fidelity.py and test_strand_views.py |
+| test_legacy_leakage.py (and its .sentinel) | tests/ | read-level leakage check of the parquet train and test split of the first trainers |
+| test_kinetics_distributions.py | tests/ | a by-hand comparison of forward and reverse kinetics distributions at CpG sites, from the first pipeline |
+| test_balanced_chunked_sampler.py | tests/ | moved with its class |
+
+### analysis/ (archive/analysis/)
+
+| Path | What it was | Why / replaced by |
+|------|-------------|-------------------|
+| m6a_pilot_vs_floor | m6A classifiers against the centre-IPD floor and the reference CNN | read the first m6A arms and their dumps; the reference-CNN block continues as analysis/m6a_reference_cnn |
+| 5mc_strand_view_alignment, strand_view_alignment | strand-view checks on the CpG windows and the pretraining segments, first build beside the rebuild | read the damaged stores and the first arms' dumps; the checks on the stores in use continue as analysis/5mc_strand_views |
+| m6a_strand_view_alignment | strand-view checks on the m6A store, with the first arms' dumps by strand | the checks on the store continue as analysis/m6a_strand_views |
+| 5mc_ipd_floor | the no-model IPD floor on the first CpG windows | replaced by analysis/5mc_ipd_floor_v3 |
+| 5mc_budgeted_selection_pilot | four checkpoint rules at d768 and 1k labels | pilot of budgeted selection on the first arms; the 2n protocol is its outcome |
+| 5mc_probe_label_budget | whether a probe on few labels reselects the recorded milestone | on the earlier encoders; every run now carries its own budgeted probe (ft_probe.parquet) |
+| m6a_prob_saturation | ties in the stored probability column of the m6A dumps | the defect is closed: ranking metrics come from float64 logits |
+| 5mc_recipe_grid_selection | selection of the stable recipe on the recipe grid | moved with the grid |
+| 5mc_val2_val3_tracking | val3 against each run's own best val2 | early-stopping diagnosis on the first arms |
+| 5mc_pca_raw_vs_readout, 5mc_latent_pca_v3, 5mc_readout_ladder, 5mc_readout_layer_sweep, 5mc_cpgv3_by_view, 5mc_forward_view_probe | PCA, linear read-out and by-view diagnostics of the earlier d768 encoder | read the earlier encoders; cited by tracking/how_it_was_done.md only |
+| 5mc_raw_logistic, 5mc_window_pca | logistic regression and PCA on the raw window | on the first CpG windows; the logistic baseline is written again on the runs' partitions with the report |
+| 5mc_frozen_lift_1k | renders of the frozen lift at 1k labels | outputs only; its script became a report item on 2026-10-14 |
+| ft_walltime | wall time of the fine-tune jobs from slurm accounting | the first arms; a run now records its wall time (ft_runs.parquet) |
+| m6a_confirmed_bracket | label-noise bracket of the m6A pilot | read the first m6A grid |
+| ssl_input_view | one pretraining shard through the input pipeline of the earlier encoder | read the first build of the corpus |
+
+### report/, report_polished/ and top level
+
+| Path | Archived from | Why / replaced by |
+|------|---------------|-------------------|
+| report/{5mc_ladder, 5mc_lift, m6a_label_efficiency, datasets, endpoints, evaluation_contract, pretraining_runs, recipes, results_numbers, supplement}, report/MANIFEST.json | report/ | the figures, tables and manifest of the first report (Part A, 2026-10): earlier encoders, selection outside the label budget. The report scripts are written fresh for the 2n protocol; supplement/ssl_families (the family comparison, possible only on the first build) is not written again |
+| report_polished/ | report_polished/ | the flat-style mirror of twelve supplement scripts, superseded with them |
+| scratch/ (ft_smoke and m6a_ft_smoke configs, smoke outputs, backups, job logs) | scratch/ | smoke configs and leftovers of the replaced trainer; the smoke of the new layer is tests/test_scripts_smoke.py |
+| profile_output.lprof | repo root | a line-profiler output |
+| training_logs/ssl/58_autoencoder_grid_d768_L8_long_gdk, training_logs/ssl/64_pilot_* | training_logs/ssl/ | event files of the archived pretraining runs |

@@ -172,6 +172,7 @@ def recipe_of(grid, cell):
 
 # ---- experiments
 
+# by rung: up to 1M labels on gpu-short (2 h cap; the d768 fine-tune at 1M takes about 52 min on an L40S), 3M and 5M on gpu-h200
 _SHORT = {'partition': 'gpu-short', 'walltime': '02:00:00', 'cores': 8, 'memory': '64gb', 'gpus': 1}
 _LARGE = {'partition': 'gpu-h200', 'walltime': '04:00:00', 'cores': 8, 'memory': '64gb', 'gpus': 1}
 
@@ -190,7 +191,7 @@ class Experiment:
     scored_rules: tuple = ('selected',)       # states scored on the val3 endpoint inside the run
     search: SearchGrid | None = None          # set: every run is one cell of the grid on its replicates
     recipe_from: str | None = None            # set: the recipe is the winner in this parquet, read at run time
-    resources: dict = field(default_factory=lambda: {rung: _SHORT if labels <= 50_000 else _LARGE
+    resources: dict = field(default_factory=lambda: {rung: _SHORT if labels <= 1_000_000 else _LARGE
                                                       for rung, labels in _RUNGS.items()})
 
 

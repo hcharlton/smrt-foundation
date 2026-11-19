@@ -1,5 +1,6 @@
 # archive/smrt_foundation/model_retired.py
-"""Model classes retired from smrt_foundation/model.py on 2026-11-02.
+"""Model classes retired from smrt_foundation/model.py on 2026-11-02, and three read-out variants
+retired on 2026-11-19 (the last section of this file).
 
 Nothing live constructs these. Each belongs to a pretraining or classification lineage whose
 experiments were archived on 2026-08-14 (tracking/ssl_lineage.md; archive/README.md):
@@ -14,6 +15,9 @@ experiments were archived on 2026-08-14 (tracking/ssl_lineage.md; archive/README
   MLPProjectionHeadLN, SimCLRSmrtLN                   ssl_55, ssl_56
   DirectClassifierNoTransformer                       supervised_32_no_transformer (CNN-only ablation)
   SmrtAutoencoderMAE                                  ssl_59_mae; its test is archive/tests/test_autoencoder_mae.py
+  DirectClassifierMidLayer, DirectClassifierWithDecoder, DirectClassifierBigHead (and _encoder_cls)
+                                                      read-out variants of supervised_53 (archive/scripts/ds_grid_v3.py);
+                                                      no builder since the 2026-11 compute-layer redesign
 
 The classes are copied verbatim, section comments included, except that the two TransformerBlock
 constructions lost their unused max_len argument when the live block dropped it (2026-11-02). The building blocks they compose
@@ -29,7 +33,7 @@ from typing import Optional
 
 from smrt_foundation.model import (
     CNN, PositionalEncoding, ResBlock, SmrtDecoder, SmrtEmbedding, SmrtEncoder,
-    SmrtEncoderSmallRF, TransformerBlock,
+    SmrtEncoderSmallRF, TransformerBlock, centre_latent, classifier_head,
 )
 
 class CNNTissue(nn.Module):
@@ -924,3 +928,73 @@ class TissueClassifier(nn.Module):
     c = c.permute(0, 2, 1)
     c = self.cnn_head(c)
     return self.head(c)
+
+
+# ---- retired 2026-11-19, copied verbatim from the end of smrt_foundation/model.py
+
+# Read-out variants of the supervised_53 fine-tune revamp (scripts/ds_grid_v3.py treatments midlayer,
+# decoder_init and recipe_match). Same encoders as above; they differ in where the encoder is read,
+# what sits between encoder and head, and head width.
+
+
+def _encoder_cls(cnn_variant):
+    return SmrtEncoderSmallRF if cnn_variant == 'small_rf' else SmrtEncoder
+
+
+class DirectClassifierMidLayer(nn.Module):
+    """Reads the centre latent after transformer block `layer_idx` instead of the last one, through a
+    fresh LayerNorm (the stack has no post-block norm, so this keeps the head input on the scale the
+    shared head expects). scripts/finetune.py builds this when an arch sets readout_layer; the
+    manuscript arms do not."""
+
+    def __init__(self, d_model, n_layers, n_head, max_len, layer_idx, cnn_variant='default'):
+        super().__init__()
+        self.encoder = _encoder_cls(cnn_variant)(d_model, n_layers, n_head, max_len)
+        self.layer_idx = int(layer_idx)
+        self.head_ln = nn.LayerNorm(d_model)
+        self.head = classifier_head(d_model)
+
+    def forward(self, x):
+        c = self.encoder.forward_to_layer(x, self.layer_idx)
+        return self.head(self.head_ln(centre_latent(c)))
+
+
+class DirectClassifierWithDecoder(nn.Module):
+    """Keeps the SSL decoder's upsample stack between encoder and head, so the head reads the centre
+    position at input resolution. The stack mirrors SmrtDecoder.upsample exactly; the checkpoint's
+    decoder.upsample.* weights load after the harness renames the prefix to decoder_upsample.*."""
+
+    def __init__(self, d_model, n_layers, n_head, max_len, cnn_variant='small_rf'):
+        super().__init__()
+        self.encoder = _encoder_cls(cnn_variant)(d_model, n_layers, n_head, max_len)
+        self.decoder_upsample = nn.Sequential(
+            nn.ConvTranspose1d(d_model, d_model, kernel_size=4, stride=2, padding=1),
+            nn.GELU(),
+            nn.ConvTranspose1d(d_model, d_model, kernel_size=4, stride=2, padding=1),
+            nn.GELU(),
+        )
+        self.head = classifier_head(d_model)
+
+    def forward(self, x):
+        c = self.decoder_upsample(self.encoder(x).permute(0, 2, 1))    # [B, d, T]
+        return self.head(centre_latent(c.permute(0, 2, 1)))
+
+
+class DirectClassifierBigHead(nn.Module):
+    """Three-layer head, Linear(d, d) -> GELU -> Linear(d, d/2) -> GELU -> Linear(d/2, 1), paired with the
+    supervised_20 recipe (max_lr 3e-3, pct_start 0.1, weight_decay 0.02, 20 epochs, batch 512): the
+    control that asks whether head width, not the read-out layer, closes the probe-to-fine-tune gap."""
+
+    def __init__(self, d_model, n_layers, n_head, max_len, cnn_variant='default'):
+        super().__init__()
+        self.encoder = _encoder_cls(cnn_variant)(d_model, n_layers, n_head, max_len)
+        self.head = nn.Sequential(
+            nn.Linear(d_model, d_model),
+            nn.GELU(),
+            nn.Linear(d_model, d_model // 2),
+            nn.GELU(),
+            nn.Linear(d_model // 2, 1),
+        )
+
+    def forward(self, x):
+        return self.head(centre_latent(self.encoder(x)))

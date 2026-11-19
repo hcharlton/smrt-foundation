@@ -67,8 +67,8 @@ End of run
   earlier and `resume_from` continues it. `checkpoints/final_model.pt` is written
   and the last three probe values are printed against the legacy pass line (top-1
   at least 0.67, non-decreasing). Checkpoint selection for downstream use is not
-  done here: it is the argmax of the val1 reprobe over the milestones
-  (`scripts/ft_eval.py reprobe`, wired by workflow.py).
+  done here: each fine-tuning run picks its milestone itself
+  (smrt_foundation/training.py).
 
 Config keys read here: experiment_type, experiment_name, ssl_dataset,
 probe_pos_train, probe_neg_train, probe_pos_val, probe_neg_val, ssl_pair_val_train,
@@ -120,7 +120,7 @@ class NormedDataset(Dataset):
     plus an optional random crop down to `crop_len` along the time axis.
 
     The yoran SSL memmap stores reads at native length (~4096). When
-    training at a shorter `context` (e.g. ctx=512 for ssl_58), the model's
+    training at a shorter `context` (e.g. ctx=512 for this grid), the model's
     PositionalEncoding buffer is sized to that context, and feeding a
     raw-length sample through the encoder hits a shape-mismatch in
     `PositionalEncoding.forward` (the CNN downsamples 4096 to 1024
@@ -205,7 +205,7 @@ def linear_probe_eval(encoder, probe_config, config, accelerator, norm_fn):
     """Freeze encoder, train a linear head on labeled CpG data, report accuracy.
 
     Center-latent pooling matches DirectClassifier convention and is shared
-    across the entire SSL family (ssl_21 → ssl_57 → ssl_58).
+    across the entire SSL family (ssl_21 onwards).
 
     The encoder is frozen for the whole probe, so center latents are
     extracted in a single pass per split and the head is trained on the
@@ -495,7 +495,7 @@ def main():
             ])
 
     # --- Dataset & normalization ---
-    dataset_name = config.get('ssl_dataset', 'yoran_raw.memmap')
+    dataset_name = config['ssl_dataset']
     # SMRT_SSL_MEMMAP_DIR overrides the default path when run.sh has staged
     # the SSL shards to local NVMe ($TMPDIR) on GenomeDK.
     memmap_path = os.environ.get('SMRT_SSL_MEMMAP_DIR') or f"data/01_processed/ssl_sets/{dataset_name}"

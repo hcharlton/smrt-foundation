@@ -5,11 +5,11 @@ All primitives operate on the canonical SMRT tensor layout:
     x: [T, C]   where C = [seq_token, fi, fp, pad_mask]
                 pad_mask = 1.0 at padded positions, 0.0 at real bases
 
-Both the v2 CpG pipeline (`scripts/zarr_to_methyl_memmap_v2.py`) and the
-OB007 SSL pipeline (`scripts/zarr_to_memmap_instanceNorm.py`) write two rows
+Both the CpG writer (`scripts/zarr_to_methyl_memmap_v3.py`) and the
+SSL writer (`scripts/zarr_to_memmap_v3.py`) write two rows
 per read/window: one "fwd view" with kinetics = fi/fp, one "rev view" with
-kinetics = ri/rp (already reverse-indexed and flipped to read in the same
-5'→3' direction as the RC'd seq). Each individual row therefore carries
+kinetics = ri/rp (indexed to read in the same 5'→3' direction as the
+RC'd seq). Each individual row therefore carries
 kinetics from a single strand; a tensor never contains fwd and rev
 kinetics simultaneously. That fact shapes the `reverse_complement`
 augmentation below — see its docstring for the resulting caveat.

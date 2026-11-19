@@ -1,6 +1,6 @@
 """scripts/dataset_inventory.py: BAM header (first read group and the whole
-header), memmap schema and shard-header, zarr, zarr-to-memmap tiling and
-partition facts in long format from synthetic artifacts; the JSON value round
+header), memmap schema and shard-header, zarr, zarr-to-memmap tiling, staged
+subset and partition facts in long format from synthetic artifacts; the JSON value round
 trip; the uniform fast path and its assertion; the empty case."""
 from __future__ import annotations
 
@@ -141,6 +141,27 @@ class TestDatasetInventory:
         assert t1['tiling.segments'] == 7 and t1['tiling.reads_by_shard'] == [0, 3]
         with pytest.raises(SystemExit, match='needs both'):
             collect(zarrs=[('pretraining', z)], tilings=['pretraining'])
+
+    def test_staged_subset(self, tmp_path):
+        # the tiling of test_tiling: reads span rows 0-3, 4-5, 6-7 and 8-13, so shards 0, 1, 1 and 2-3 of four
+        # (4, 4, 4 and 2 rows). Staging shards 0 and 3 holds 4 + 2 rows, touches the first and the fourth read
+        # and holds only the first completely.
+        z = _zarr(tmp_path / 'ssl.zarr', [0, 5000, 9096, 9097, 18097], 18097)
+        mm = _memmap(tmp_path / 'ssl.memmap', (), {'output_shape': ['Batch', 4096, 4], 'reverse_complement': True}, {(): [4, 4, 4, 2]})
+        a, b, c = (tmp_path / f'staged_{k}.txt' for k in 'abc')
+        a.write_text('shard_00000.npy\nshard_00003.npy\n')
+        b.write_text('shard_00000.npy\nshard_00003.npy\n')
+        c.write_text('shard_00000.npy\nshard_00001.npy\n')
+        kwargs = dict(zarrs=[('pretraining', z)], memmaps=[('pretraining', mm)], uniform={'pretraining'}, tilings=['pretraining'])
+        t = _facts(collect(staged=[('pretraining', a), ('pretraining', b)], **kwargs), 'pretraining')
+        assert t['tiling.staged_shards'] == 2 and t['tiling.staged_segments'] == 6
+        assert t['tiling.staged_reads_touched'] == 2 and t['tiling.staged_reads_complete'] == 1
+        t = _facts(collect(staged=[('pretraining', c)], **kwargs), 'pretraining')
+        assert t['tiling.staged_segments'] == 8 and t['tiling.staged_reads_touched'] == 3 and t['tiling.staged_reads_complete'] == 3
+        with pytest.raises(AssertionError, match='lists differ'):
+            collect(staged=[('pretraining', a), ('pretraining', c)], **kwargs)
+        with pytest.raises(SystemExit, match='needs --tiling'):
+            collect(staged=[('pretraining', a)], zarrs=[('pretraining', z)], memmaps=[('pretraining', mm)])
 
     def test_nothing_given_exits(self, tmp_path):
         with pytest.raises(SystemExit):

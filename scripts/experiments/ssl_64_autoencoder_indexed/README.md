@@ -1,14 +1,15 @@
 # ssl_64_autoencoder_indexed
 
-The ssl_58 autoencoder grid pretrained again on the fixed pretraining store (docs/indexing_bug_v3.md,
-defects B and C; fix plan Phase 3). `_shared_train.py` is a copy of
-`scripts/experiments/ssl_58_autoencoder_grid/_shared_train.py` at commit c5471fe (copied 2026-09-21), so
-the harness version is frozen for this grid; every `*/train.py` imports it from this directory. The code is
-unchanged; the module docstring was rewritten 2026-09-23 to describe the loop as it is (the ssl_58 original
-keeps its historical docstring).
+The autoencoder grid of the first encoders pretrained again on the fixed pretraining store
+(docs/indexing_bug_v3.md, defects B and C; fix plan Phase 3). `_shared_train.py` is a copy of the earlier
+grid's `_shared_train.py` at commit c5471fe (copied 2026-09-21), so the harness version is frozen for this
+grid; every `*/train.py` imports it from this directory. The loop is unchanged; the module docstring was
+rewritten 2026-09-23 to describe the loop as it is, and `ssl_dataset` became a required config key
+2026-11-19 (every config here sets it).
 
-Pilots first (Phase 3a, before any 96 h allocation), all reading the OLD store `yoran_raw.memmap`
-because throughput does not depend on the store's correctness:
+Pilots first (Phase 3a, before any 96 h allocation), all reading the first build of the store
+because throughput does not depend on the store's correctness (their directories are in
+archive/experiments/ssl_64_pilots):
 
 - `pilot_d768_ddp4`: 4 ranks on one H200 node, 200 staged shards with 48 streams, 2.5 h. NCCL init,
   staging throughput, it/s (pass: about 3x the single-GPU 4.78), jobinfo at the end.
@@ -17,8 +18,8 @@ because throughput does not depend on the store's correctness:
 - `pilot_d128_ddp4`: 4 ranks, batch 1024 per rank, 2 h. Whether the smallest width is dataloader-bound.
 
 Production (Phase 3, configs written 2026-09-22 from the pilots' numbers): `size_d128_L4`, `size_d256_L8`,
-`size_d512_L8`, `size_d768_L8`, each the ssl_58 `_long` recipe with `ssl_dataset: yoran_raw_v3.memmap`, one
-H200 node (`num_processes 4`, per-rank batch = ssl_58's global / 4), `total_steps` = ssl_58's last milestone
+`size_d512_L8`, `size_d768_L8`, each the earlier grid's long recipe with `ssl_dataset: yoran_raw_v3.memmap`, one
+H200 node (`num_processes 4`, per-rank batch = the earlier global / 4), `total_steps` = the earlier run's last milestone
 (2.40M / 4.39M / 5.23M / 5.70M) so the run ends at its counterpart's step, walltime caps 60 / 120 / 144 /
 168 h, and the same seeded random 8,197-shard subset staged per allocation (`stage` block; the list lands in
 `<size dir>/staged_shards.txt`, written by the template, which aborts a resume on a different list). Probe on

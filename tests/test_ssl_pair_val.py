@@ -555,19 +555,18 @@ class TestPairedGapMemmapDataset:
 class TestRealDataIntegration:
     """End-to-end build + load on real PacBio data derived from the
     `ct22_5reads.bam` fixture. Auto-skips when the upstream memmap
-    artifact isn't present (matches the pattern in
-    `test_zarr_to_methyl_memmap_v2.py`).
+    artifact isn't present.
 
     To produce the input artifact locally from the BAM (one-time):
-        python -m scripts.bam_to_zarr \
+        python -m scripts.bam_to_zarr_v3 \
             --input_path data/00_raw/unlabeled/ct22_5reads.bam \
             --output_path data/01_processed/ssl_sets/ct22_5reads.zarr \
             --config configs/data.yaml --n_reads 0
-        python -m scripts.zarr_to_memmap_instanceNorm \
+        python -m scripts.zarr_to_memmap_v3 \
             --input_path data/01_processed/ssl_sets/ct22_5reads.zarr \
             --output_path data/01_processed/ssl_sets/ct22_5reads_raw.memmap \
             --config_path configs/data.yaml \
-            --shard_size 8 --context 4096
+            --shard_size 8 --context 4096 --reverse_complement
     """
 
     REAL_MEMMAP = os.path.join(

@@ -1,14 +1,14 @@
 experiment_type: 'ssl'
 experiment_name: '64_autoencoder_indexed_d128_L4'
 run_message: >
-  ssl_64 d128_L4: the ssl_58 size_d128_L4_long recipe pretrained again on the corrected pretraining
+  ssl_64 d128_L4: the recipe of the earlier autoencoder grid at this width, pretrained again on the corrected pretraining
   store (docs/indexing_bug_v3.md defects B and C; fix plan Phase 3, revised 2026-09-22). Same
-  architecture, masking, optimizer and warmup+cosine curve as ssl_58 (schedule_steps 1M: 30k warmup,
-  cosine to 1.5e-5, then constant); total_steps is ssl_58's last milestone (2,400,000) so the run
-  ends at the same step as its ssl_58 counterpart instead of at a walltime. One H200 node, 4 ranks,
-  batch 1024 per rank (global 4096 = ssl_58's). Corpus: a seeded random 8,197-shard subset of
+  architecture, masking, optimizer and warmup+cosine curve as the earlier grid (schedule_steps 1M: 30k warmup,
+  cosine to 1.5e-5, then constant); total_steps is the earlier run's last milestone (2,400,000) so the run
+  ends at the same step as its earlier counterpart instead of at a walltime. One H200 node, 4 ranks,
+  batch 1024 per rank (global 4096, as in the earlier grid). Corpus: a seeded random 8,197-shard subset of
   yoran_raw_v3.memmap (the complete store, 11,768 shards, does not fit the node NVMe), the shard
-  count of the old truncated store; the ssl_58 runs themselves globbed 6,605 shards (their stdout).
+  count of the old truncated store; the earlier runs themselves globbed 6,605 shards (their stdout).
   Probe on cpg_*_v3 train / val1 every 10k steps; pair-val off. Expected 40.4 h of training at
   the pilot's measured 16.5 it/s plus 240 probe evals at 8.3 s (0.55 h) and 15 min of staging; the
   walltime is a cap, not a budget, and holds down to about 11.3 it/s.
@@ -53,10 +53,10 @@ smrt2vec:
   context: 512
   p_mask: 0.15
   mask_size: 10
-  total_steps: 2400000     # ssl_58 size_d128_L4_long's last milestone; a multiple of the probe cadence
+  total_steps: 2400000     # the earlier run's last milestone; a multiple of the probe cadence
   schedule_steps: 1000000
   ds_limit: 0
-  batch_size: 1024   # per rank; x num_processes = the ssl_58 global batch 4096
+  batch_size: 1024   # per rank; x num_processes = the earlier grid's global batch 4096
   optimizer: 'AdamW'
   max_lr: 3.0e-4
   weight_decay: 0.02

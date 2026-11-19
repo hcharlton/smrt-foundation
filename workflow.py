@@ -24,6 +24,7 @@ import glob
 import os
 import re
 
+import numpy as np
 import yaml
 from gwf import AnonymousTarget, Workflow
 
@@ -53,10 +54,10 @@ CONFIG = {
     # the two CpG libraries (zarr by the original writer, which is correct for unaligned
     # BAMs; windows by the v3 writer, docs/indexing_bug_v3.md defect A) and the native-
     # oriented rebuild of the pretraining corpus (defects B and C). The superseded stores
-    # (da1, ob007, the old yoran zarr and memmaps, cpg_*_v2, the fwdrev and filter_qual
-    # variants, the subset fixtures) are frozen artifacts on disk with no producer here
-    # (retired 2026-10-16, archive/README.md); the completed targets that read them keep
-    # them as plain file inputs.
+    # (the other aligned libraries, the first builds of the corpus and of the CpG windows,
+    # the two-strand and quality-filtered variants, the subset fixtures) are frozen
+    # artifacts on disk with no producer and no reader here (retired 2026-10-16 and
+    # 2026-11-19, archive/README.md).
     'datasets': {
         'cpg_pos': {
             'bam': 'data/00_raw/labeled/methylated_hifi_reads.bam',
@@ -349,6 +350,9 @@ COLLECTED_PARQUETS.extend([('partitions', PARTITIONS), ('partitions', ENDPOINTS)
 
 SSL_REPORT_RUNS = [(arch.name, arch.encoder_dir) for arch in config.ARCHS.values()]   # (arch, run dir)
 SSL_LOGS = 'training_logs/ssl'
+# The stdout of each pretraining job, read by ssl_collect for the job facts. gwf keeps the last attempt of
+# a target here; the log of an earlier attempt is saved in the run dir as attempt<N>.stdout (d256_L8 has one).
+SSL_ATTEMPT_LOGS = [(arch, f'.gwf/logs/ssl_64_{os.path.basename(run_dir)}.stdout') for arch, run_dir in SSL_REPORT_RUNS]
 SSL_CURVE_RUNS = [('ssl_64', arch, run_dir) for arch, run_dir in SSL_REPORT_RUNS]     # (family, arch, run dir)
 SSL_CURVE_LOGS = {'ssl_64': SSL_LOGS}                                                # TensorBoard root per family
 DATASET_INVENTORY = {  # NAME = <dataset>[.<class>], as scripts/dataset_inventory.py items are keyed
@@ -364,28 +368,32 @@ DATASET_INVENTORY = {  # NAME = <dataset>[.<class>], as scripts/dataset_inventor
               ('5mC.pos', 'data/01_processed/ssl_sets/cpg_pos.zarr'),
               ('5mC.neg', 'data/01_processed/ssl_sets/cpg_neg.zarr')],
     'tilings': ['pretraining'],
+    # the shard list each pretraining run staged to node-local disk (the four lists are the same list)
+    'staged': [('pretraining', f'{run_dir}/staged_shards.txt') for _, run_dir in SSL_REPORT_RUNS],
     'partitions': [('m6A', 'data/01_processed/val_sets/m6a_2_2.memmap/partition.csv')],
 }
 
 
 def _ssl_report_inputs():
-    """The files ssl_collect reads, per run: config, every step checkpoint (their mtimes are the timing
-    data) and the event files."""
+    """The files ssl_collect reads: per run its config, every step checkpoint (their mtimes are the timing
+    data), the event files and the attempt logs saved in the run dir; then the job logs under .gwf/logs and
+    the in-training probe parquet of ssl_curves_collect."""
     files = []
     for _, d in SSL_REPORT_RUNS:
         d = templates.abs_path(d)
         with open(os.path.join(d, 'config.yaml')) as fh:
             exp_name = yaml.safe_load(fh)['experiment_name']
         files.append(os.path.join(d, 'config.yaml'))
+        files += sorted(glob.glob(os.path.join(d, 'attempt*.stdout')))
         files += sorted(glob.glob(os.path.join(d, 'checkpoints', 'step_*.pt')))
         files += sorted(glob.glob(os.path.join(templates.abs_path(SSL_LOGS), exp_name, 'events.out.tfevents.*')))
-    return files
+    return files + [templates.abs_path(p) for _, p in SSL_ATTEMPT_LOGS] + [templates.abs_path(config.PROBE_CURVES)]
 
 
 def _inventory_inputs(inv):
     """The BAMs, every schema.json, the zarr metadata files, the partition csv and
     the directories holding shards (shard_00000.npy at depth 0, 1 or 2)."""
-    files = [templates.abs_path(p) for _, p in inv['bams']] + [templates.abs_path(p) for _, p in inv['partitions']]
+    files = [templates.abs_path(p) for key in ('bams', 'partitions', 'staged') for _, p in inv[key]]
     for _, root in inv['memmaps']:
         root = templates.abs_path(root)
         files += sorted(glob.glob(os.path.join(root, '**', 'schema.json'), recursive=True))
@@ -401,6 +409,8 @@ gwf.target_from_template(
     name='ssl_collect',
     template=templates.ssl_collect(
         runs=[(a, templates.abs_path(d)) for a, d in SSL_REPORT_RUNS],
+        attempt_logs=[(a, templates.abs_path(p)) for a, p in SSL_ATTEMPT_LOGS],
+        probe_curves=templates.abs_path(config.PROBE_CURVES),
         logs_root=templates.abs_path(SSL_LOGS),
         inputs=_ssl_report_inputs(),
         outputs=[templates.abs_path(f'data/02_analysis/{n}.parquet') for n in ('ssl_runs', 'ssl_probe_curves', 'ssl_attempts')],
@@ -448,6 +458,7 @@ gwf.target_from_template(
         zarrs=[(n, templates.abs_path(p)) for n, p in DATASET_INVENTORY['zarrs']],
         partitions=[(n, templates.abs_path(p)) for n, p in DATASET_INVENTORY['partitions']],
         tilings=DATASET_INVENTORY['tilings'],
+        staged=[(n, templates.abs_path(p)) for n, p in DATASET_INVENTORY['staged']],
         inputs=_inventory_inputs(DATASET_INVENTORY),
         out_parquet=templates.abs_path('data/02_analysis/datasets.parquet'),
         group='analysis',
@@ -502,6 +513,37 @@ gwf.target_from_template(
         options={'cores': 4, 'memory': '32gb', 'walltime': '01:00:00'},
     ),
 )
+
+# The reference CNN on m6A val3 and the two strand-view checks on the stores in use: reduced from the
+# by-hand analyses of the first report to what the 2n report reads. Each script writes beside itself.
+_M6A_SOURCE = CONFIG['m6a_datasets']['m6a_2_2']['source']
+_M6A_NEG_TRAIN = sorted(glob.glob(templates.abs_path(f'{_M6A_STORE}/neg/train/shard_*.npy')))
+for _name, _inputs, _outputs, _options in (
+        ('m6a_reference_cnn',
+         [f'{_M6A_STORE}/reference_scores.parquet', f'{_M6A_STORE}/partition.csv'],
+         ['stats.json'],
+         {'cores': 2, 'memory': '16gb', 'walltime': '00:30:00'}),
+        ('5mc_strand_views',
+         ['data/01_processed/val_sets/cpg_neg_v3.memmap/train/shard_00000.npy',
+          'data/01_processed/ssl_sets/yoran_raw_v3.memmap/shard_00000.npy'],
+         ['stats.json', 'per_segment.parquet'],
+         {'cores': 2, 'memory': '16gb', 'walltime': '00:30:00'}),
+        ('m6a_strand_views',
+         # the 25 evenly spaced negative train shards the script picks, by the script's own rule
+         [f'{_M6A_STORE}/reference_scores.parquet', f'{_M6A_SOURCE}/strands.npy', f'{_M6A_SOURCE}/fibers.npy']
+         + [_M6A_NEG_TRAIN[int(i)] for i in np.linspace(0, len(_M6A_NEG_TRAIN) - 1, 25).round()],
+         ['stats.json', 'per_fiber.parquet'],
+         {'cores': 4, 'memory': '32gb', 'walltime': '01:00:00'})):
+    gwf.target_from_template(
+        name=f'anchor_{_name}',
+        template=templates.report_script(
+            script=templates.abs_path(f'analysis/{_name}/check.py'),
+            inputs=[templates.abs_path(p) for p in _inputs],
+            outputs=[templates.abs_path(f'analysis/{_name}/{f}') for f in _outputs],
+            group='analysis',
+            options=_options,
+        ),
+    )
 
 # `collect_all`: every collected parquet is an input, so it brings the whole analysis interface up to
 # date (chaining whatever runs are still owed), then writes INDEX.md beside the parquets.

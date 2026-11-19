@@ -3,18 +3,18 @@ per collected parquet with the gwf target that produces it, what it holds, its
 row count, its columns and when it was last written.
 
     python -m scripts.collect_index \
-        --parquet ft_collect=data/02_analysis/ft_metrics.parquet \
-        --parquet collect_finetune_example=data/02_analysis/finetune_example_runs.parquet \
-        --parquet collect_finetune_example=data/02_analysis/finetune_example_curves.parquet \
+        --parquet ft_collect=data/02_analysis/ft_results.parquet \
+        --parquet ft_collect=data/02_analysis/ft_runs.parquet \
+        --parquet partitions=data/02_analysis/partitions.parquet \
         --out data/02_analysis/INDEX.md
 
 The `collect_all` gwf target runs this after every collector, so
 `gwf run collect_all` brings every parquet under data/02_analysis/ up to date
-(chaining whatever runs an in-flight arm still owes) and the index beside them
+(chaining whatever runs are still owed) and the index beside them
 says what each one is without opening workflow.py or a job spec. The
 manuscript's own terminal target, `report`, stays bound to the parquets the
 figures actually read. Purpose text lives in PURPOSES, keyed by the parquet's
-name pattern; a name no pattern matches is listed as unregistered so the gap
+name; a name no pattern matches is listed as unregistered so the gap
 is visible rather than silent.
 """
 
@@ -28,31 +28,42 @@ from pathlib import Path
 import polars as pl
 
 ROOT = Path(__file__).resolve().parents[1]
-PURPOSES = [  # (regex on the file name, purpose; {exp} = the first group)
-    (r'^ft_metrics\.parquet$',
-     'held-out val3 metrics of every fine-tune run (fteval rows): one row per experiment x init x arch x size x rep; the 5mC endpoint (AUROC) and its aurocsel siblings'),
-    (r'^pred_metrics\.parquet$',
-     'endpoint metrics of every prediction dump (AUPR / AUROC at the dump prevalence, `natural` flag): one row per dump; the m6A endpoint'),
+PURPOSES = [  # (regex on the file name, purpose)
+    (r'^ft_results\.parquet$',
+     'the endpoint of every fine-tuning run: one row per run and scored state (selected, last) on the fixed val3 subset, with the run identity and its partition'),
+    (r'^ft_runs\.parquet$',
+     'one row per fine-tuning run: identity, partition, the milestone it loaded, recipe, steps, selected step, selection-half AUROC, wall time, git hash'),
+    (r'^ft_records\.parquet$',
+     'every evaluation of every fine-tuning run on its selection half: one row per evaluation and nested budget (loss, AUROC, AUPRC, accuracy)'),
+    (r'^ft_probe\.parquet$',
+     'the budgeted milestone probe of every run with the ssl init: one row per candidate milestone (selection-half AUROC, chosen flag)'),
+    (r'^partitions\.parquet$',
+     'the label blocks of every run: one row per partition, half (train, select) and class, with root, offset, stride and length in the train pool'),
+    (r'^endpoints\.parquet$',
+     'the val3 subset every run is scored on: one row per benchmark and class, with root, offset, stride and length'),
+    (r'^scratch_winners\.parquet$',
+     'the from-scratch recipe search: one row per width, rung and recipe with the selected AUROC of each search replicate, their mean and the winner flag'),
     (r'^ssl_runs\.parquet$',
-     'one row per ssl_58 pretraining run dir: config, slurm-log facts, milestone and probe summary, `selected` segment, encoder parameters and git hash of the auto_best checkpoint'),
+     'one row per pretraining run dir: config, job-log facts, milestone and in-training probe summary, encoder parameters and git hash of the best-probe milestone'),
     (r'^ssl_probe_curves\.parquet$',
-     'one row per pretraining milestone: val1 probe top-1 / AUROC and the checkpoint mtime'),
+     'one row per pretraining milestone: in-training probe top-1 / AUROC and the checkpoint mtime'),
     (r'^ssl_attempts\.parquet$',
-     'one row per pretraining slurm job: node, start (event file), end and reason (CANCELLED line)'),
+     'one row per pretraining slurm job: node, start (event file), end and reason'),
+    (r'^ssl_loss_curves\.parquet$',
+     'the pretraining loss of every run, one row per 1,000-step bucket'),
+    (r'^ssl_loss_milestones\.parquet$',
+     'the pretraining loss of every run, one row per complete 10,000-step milestone window'),
+    (r'^ssl64_probe_curves\.parquet$',
+     'the in-training probe of the pretraining runs from their event files: one row per probe evaluation (top-1, AUROC); the oracle milestone is its first maximum'),
     (r'^datasets\.parquet$',
-     'dataset facts in long format (dataset, item, JSON value, dtype, source): BAM headers, memmap schema files, shard row counts, zarr shapes, m6A fiber partition'),
-    (r'^(.+)_runs\.parquet$',
-     'one row per run of {exp}: val2 trajectory metrics (amp, flips, max_drop, drawdown), best and accuracy-selected val2 numbers, budget flags, provenance'),
-    (r'^(.+)_curves\.parquet$',
-     'every val2 eval point of every run of {exp} (step, losses, AUROC, AUPRC, accuracy) with init / arch / size / rep'),
+     'dataset facts in long format (dataset, item, JSON value, dtype, source): BAM headers, memmap schema files, shard row counts, zarr shapes, the staged pretraining subset, m6A fiber partition'),
 ]
 
 
 def purpose(name):
     for pattern, text in PURPOSES:
-        m = re.match(pattern, name)
-        if m:
-            return text.format(exp=m.group(1)) if m.groups() else text
+        if re.match(pattern, name):
+            return text
     return 'unregistered: add a PURPOSES entry in scripts/collect_index.py'
 
 

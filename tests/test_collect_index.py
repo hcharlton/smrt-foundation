@@ -15,24 +15,24 @@ from scripts.collect_index import build_index, describe, purpose  # noqa: E402
 
 class TestCollectIndex:
     def test_purpose_patterns(self):
-        assert purpose('ft_metrics.parquet').startswith('held-out val3 metrics')
-        assert 'of finetune_example:' in purpose('finetune_example_runs.parquet')
-        assert 'of m6a_stable_joint (' in purpose('m6a_stable_joint_curves.parquet')
+        assert purpose('ft_results.parquet').startswith('the endpoint of every fine-tuning run')
+        assert purpose('ft_runs.parquet').startswith('one row per fine-tuning run')
+        assert purpose('ssl_loss_curves.parquet').startswith('the pretraining loss')
         assert purpose('ssl_probe_curves.parquet').startswith('one row per pretraining milestone')
         assert purpose('something_else.parquet').startswith('unregistered')
 
     def test_describe_and_index(self, tmp_path):
-        a = tmp_path / 'finetune_x_runs.parquet'
-        pl.DataFrame({'init_name': ['random', 'ssl'], 'arch': ['d128_L4'] * 2, 'amp': [0.1, 0.2]}).write_parquet(a)
-        b = tmp_path / 'ft_metrics.parquet'
-        pl.DataFrame({'experiment': ['e'] * 3, 'test_auroc': [0.5, 0.6, 0.7]}).write_parquet(b)
-        d = describe('collect_finetune_x', str(a))
-        assert d['rows'] == 2 and d['columns'] == ['init_name', 'arch', 'amp'] and d['target'] == 'collect_finetune_x'
-        md = build_index([('collect_finetune_x', str(a)), ('ft_collect', str(b))])
-        assert '| finetune_x_runs.parquet | collect_finetune_x | 2 |' in md
-        assert '| ft_metrics.parquet | ft_collect | 3 |' in md
-        assert '- ft_metrics.parquet: experiment, test_auroc' in md
-        assert 'one row per run of finetune_x' in md
+        a = tmp_path / 'ft_runs.parquet'
+        pl.DataFrame({'init': ['random', 'ssl'], 'arch': ['d128_L4'] * 2, 'selected_step': [10, 20]}).write_parquet(a)
+        b = tmp_path / 'ft_results.parquet'
+        pl.DataFrame({'experiment': ['e'] * 3, 'auroc': [0.5, 0.6, 0.7]}).write_parquet(b)
+        d = describe('ft_collect', str(a))
+        assert d['rows'] == 2 and d['columns'] == ['init', 'arch', 'selected_step'] and d['target'] == 'ft_collect'
+        md = build_index([('ft_collect', str(a)), ('ft_collect', str(b))])
+        assert '| ft_runs.parquet | ft_collect | 2 |' in md
+        assert '| ft_results.parquet | ft_collect | 3 |' in md
+        assert '- ft_results.parquet: experiment, auroc' in md
+        assert 'one row per fine-tuning run' in md
 
     def test_missing_parquet_exits(self, tmp_path, monkeypatch):
         from scripts import collect_index
