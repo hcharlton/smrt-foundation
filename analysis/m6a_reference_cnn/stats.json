@@ -1,0 +1,13 @@
+{
+  "split": "val3",
+  "source": "data/01_processed/val_sets/m6a_2_2.memmap/reference_scores.parquet",
+  "partition": "data/01_processed/val_sets/m6a_2_2.memmap/partition.csv",
+  "model": "m6A_2_2_semi_supervised_cnn.best.torch.pickle.pt",
+  "fibers": 23615,
+  "reference_cnn": {
+    "n": 9110848,
+    "pos_rate": 0.1291334242432757,
+    "auroc": 0.9945750256590312,
+    "aupr": 0.9653781460778618
+  }
+}

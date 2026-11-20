@@ -40,20 +40,6 @@
                     "suspect_neg_rate": 0.005206990934209592
                 }
             ]
-        },
-        "m6a_2_2_cell2 (external test)": {
-            "t95": 0.62742656,
-            "suspect_rates": [
-                {
-                    "split": "test",
-                    "n": 5027799,
-                    "n_pos": 647286,
-                    "suspect_pos": 145778,
-                    "suspect_neg": 22248,
-                    "suspect_pos_rate": 0.22521420206832837,
-                    "suspect_neg_rate": 0.005078857202341369
-                }
-            ]
         }
     }
 }
