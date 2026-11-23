@@ -7,7 +7,7 @@ registers one target per run of it.
 
     conda activate smrt-foundation      # the environment with gwf
     gwf status -f summary               # state counts
-    gwf status -g cpg_finetune          # one experiment; groups: data, ssl, <experiment>, gates, finetune, analysis
+    gwf status -g cpg_finetune          # one experiment; groups: data, ssl, <experiment>, gates, finetune, analysis, report
     gwf run <target> [<target> ...]     # submit targets by name; gwf chains what they still need
     gwf -v debug run -d <target>        # dry run
 
@@ -16,9 +16,11 @@ registers one target per run of it.
     done_<experiment>_<arch>            a gate: completes when every run of one experiment and width has
     ft_collect                          the four tables of every run, each as one file for the report
     collect_all                         every collected parquet and its index
+    report                              every figure and table under report/, then report/MANIFEST.json
 
 To add a dataset, add an entry to CONFIG['datasets']. To add a fine-tuning experiment, add an entry to
-EXPERIMENTS in smrt_foundation/config.py.
+EXPERIMENTS in smrt_foundation/config.py. To add a figure or a table, add an entry to REPORT_ITEMS in
+scripts/utils/report_items.py.
 """
 import glob
 import os
@@ -29,6 +31,7 @@ import yaml
 from gwf import AnonymousTarget, Workflow
 
 import templates
+from scripts.utils.report_items import MANIFEST, REPORT_ITEMS, all_outputs
 from smrt_foundation import chunks, config
 
 
@@ -553,5 +556,47 @@ gwf.target_from_template(
         parquets=COLLECTED_PARQUETS,
         out_md=templates.abs_path('data/02_analysis/INDEX.md'),
         group='analysis',
+    ),
+)
+
+
+############################# REPORT ###########################################
+# The manuscript's figures and tables: one target per entry of REPORT_ITEMS (scripts/utils/report_items.py),
+# each a bare script that reads collected parquets, anchor stats or shards and writes beside itself, and the
+# `report` target, which waits on every output and writes MANIFEST.json. A script is its own first input,
+# so editing it marks only its item stale.
+
+# S15's collector: a run's protocol with a logistic regression in place of the network, on the 409 label
+# partitions of the main design, into raw_logistic.parquet BESIDE the figure. Inputs: the label and endpoint
+# tables and the memmap roots, as a run declares them.
+gwf.target_from_template(
+    name='s15_raw_logistic_collect',
+    template=templates.report_script(
+        script=templates.abs_path('report/supplement/raw_logistic/collect.py'),
+        inputs=[PARTITIONS, ENDPOINTS] + [_root for _roots in STORES.values() for _root in _roots],
+        outputs=[templates.abs_path('report/supplement/raw_logistic/raw_logistic.parquet')],
+        group='report',
+        options={'cores': 8, 'memory': '48gb', 'walltime': '12:00:00'},
+    ),
+)
+
+for _name, _item in REPORT_ITEMS.items():
+    gwf.target_from_template(
+        name=_name,
+        template=templates.report_script(
+            script=templates.abs_path(_item['script']),
+            inputs=[templates.abs_path(p) for p in _item['inputs']],
+            outputs=[templates.abs_path(p) for p in _item['outputs']],
+            group='report',
+            options=_item.get('options'),  # only the figures that compute from shards ask for more than REPORT_OPTIONS
+        ),
+    )
+
+gwf.target_from_template(
+    name='report',
+    template=templates.report_manifest(
+        item_outputs=[templates.abs_path(p) for p in all_outputs()],
+        out_json=templates.abs_path(MANIFEST),
+        group='report',
     ),
 )

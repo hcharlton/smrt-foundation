@@ -11,18 +11,19 @@ import types
 
 import pytest
 
+from scripts.utils.report_items import REPORT_ITEMS
 from smrt_foundation import config
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SINGLES = {'partitions': 'partitions', 'encoder_oracle': 'encoder_oracle', 'scratch_winners': 'scratch_winners', 'ft_collect': 'collect'}
-# every target that is not a run or a gate. The report targets join when the report scripts are
-# written; this set and the total grow with them.
+REPORT = {'s15_raw_logistic_collect', 'report', *REPORT_ITEMS}      # the S15 collector, the manifest and one target per report item
+# every target that is not a run or a gate
 OTHERS = {'cpg_pos_to_zarr', 'cpg_neg_to_zarr', 'cpg_pos_to_memmap_v3', 'cpg_neg_to_memmap_v3', 'yoran_v3_to_zarr',
           'yoran_v3_to_memmap_raw_v3', 'yoran_v3_to_ssl_pair_val_v3', 'm6a_2_2', 'm6a_2_2_audit', 'm6a_2_2_refscores',
           'ssl_64_size_d128_L4', 'ssl_64_size_d256_L8', 'ssl_64_size_d512_L8', 'ssl_64_size_d768_L8',
           'ssl_collect', 'ssl_curves_collect', 'dataset_inventory', 'collect_all',
           'anchor_5mc_ipd_floor_v3', 'anchor_m6a_ipd_floor', 'anchor_m6a_label_noise',
-          'anchor_m6a_reference_cnn', 'anchor_5mc_strand_views', 'anchor_m6a_strand_views', *SINGLES}
+          'anchor_m6a_reference_cnn', 'anchor_5mc_strand_views', 'anchor_m6a_strand_views', *SINGLES, *REPORT}
 
 
 def flat(paths):
@@ -77,7 +78,8 @@ def runs(dag):
 def test_census(dag, runs):
     gates = {name for name in dag if name.startswith('done_')}
     assert set(dag) == set(runs) | gates | OTHERS
-    assert (len(runs), len(gates), len(OTHERS), len(dag)) == (18_408, 40, 28, 18_476)
+    assert (len(runs), len(gates), len(OTHERS), len(dag)) == (18_408, 40, 54, 18_502)
+    assert len(REPORT) == 26 and {dag[name].group for name in REPORT} == {'report'}
     assert gates == {f'done_{e}_{w}' for e in config.EXPERIMENTS for w in config.ARCHS}
     by_experiment = collections.Counter(dag[name].group for name in runs)
     assert by_experiment == {'cpg_finetune': 3_280, 'cpg_frozen': 3_280, 'm6a_finetune': 3_264, 'm6a_frozen': 3_264,
