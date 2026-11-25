@@ -84,7 +84,10 @@ REPORT_ITEMS = {
     },
     's7_readout_pca': {
         'script': f'{S}/readout_pca/plot.py',
-        'inputs': [f'{V}/cpg_pos_v3.memmap/train/shard_00000.npy', f'{V}/cpg_neg_v3.memmap/train/shard_00000.npy', CKPT_D768, ORACLE],
+        # the first train shards that hold 200,000 rows per class: one on 5mC, 13 on m6A (16,384 rows each), by the script's own rule
+        'inputs': ([f'{V}/cpg_pos_v3.memmap/train/shard_00000.npy', f'{V}/cpg_neg_v3.memmap/train/shard_00000.npy']
+                   + [f'{V}/m6a_2_2.memmap/{label}/train/shard_{i:05d}.npy' for label in ('pos', 'neg') for i in range(13)]
+                   + [CKPT_D768, ORACLE]),
         'outputs': _figure(f'{S}/readout_pca', 's7_readout_pca'),
         'options': {'cores': 8, 'memory': '16gb', 'walltime': '01:00:00'},
     },
