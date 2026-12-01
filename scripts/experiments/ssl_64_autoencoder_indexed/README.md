@@ -1,7 +1,7 @@
 # ssl_64_autoencoder_indexed
 
 The autoencoder grid of the first encoders pretrained again on the fixed pretraining store
-(docs/indexing_bug_v3.md, defects B and C; fix plan Phase 3). `_shared_train.py` is a copy of the earlier
+(scripts/readme.md, defects B and C). `_shared_train.py` is a copy of the earlier
 grid's `_shared_train.py` at commit c5471fe (copied 2026-09-21), so the harness version is frozen for this
 grid; every `*/train.py` imports it from this directory. The loop is unchanged; the module docstring was
 rewritten 2026-09-23 to describe the loop as it is, and `ssl_dataset` became a required config key

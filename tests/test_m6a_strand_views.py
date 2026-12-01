@@ -115,7 +115,7 @@ def test_m6a_offset_profile_is_upstream(views):
 
 def test_fibertools_reverse_window_is_the_reverse_view():
     """The slicing of train-m6A-calling (m6adata.py lines 444 and 629 to 634) equals the reverse view of
-    docs/indexing_bug_v3.md section 2 on a read whose tags are in PacBio order (ri[j] belongs to position L - 1 - j)."""
+    scripts/readme.md (strand order) on a read whose tags are in PacBio order (ri[j] belongs to position L - 1 - j)."""
     rng = np.random.default_rng(0)
     L, p, extend = 200, 120, 7
     seq = rng.integers(0, 4, L)

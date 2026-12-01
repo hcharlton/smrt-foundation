@@ -1,5 +1,6 @@
 # Research record and bulk data: never tracked. tracking/ is the narrative record
 # (status, logs, methodology), data/ the stores, training_logs/ the TensorBoard events.
+agentic/
 data/
 training_logs/
 tracking/
@@ -36,6 +37,8 @@ CLAUDE.md
 *.tsv
 # The Fig 1A schematic source stays untracked (decision 2026-10-13).
 report/smrt_autoencoder.drawio
+# The manuscript working file stays untracked.
+report/smrt-foundation.md
 
 # Tooling.
 .gwf/
@@ -46,5 +49,4 @@ __pycache__/
 .ipynb_checkpoints/
 .env
 *.DS_Store
-report/*.pdf
 report/*.pdf

@@ -37,6 +37,13 @@ from smrt_foundation import chunks, config
 
 ############################# CONFIG ###########################################
 
+# Site-specific values, GenomeDK by default: the Slurm account every job is billed to, and the checkout of
+# train-m6A-calling (Zenodo 7809229) that ships the fibertools reference CNN. On another cluster, set the
+# two environment variables instead of editing this file.
+SLURM_ACCOUNT = os.environ.get('SMRT_SLURM_ACCOUNT', 'mutationalscanning')
+M6A_REFERENCE = os.environ.get(
+    'SMRT_M6A_REFERENCE', '/faststorage/project/mutationalscanning/Workspaces/chcharlton/train-m6A-calling')
+
 # Add more dataset entries here and they'll get processed automatically.
 CONFIG = {
     'data_config': 'configs/data.yaml',
@@ -55,7 +62,7 @@ CONFIG = {
     },
     # Stores the DAG still builds. Everything the manuscript trains and evaluates on:
     # the two CpG libraries (zarr by the original writer, which is correct for unaligned
-    # BAMs; windows by the v3 writer, docs/indexing_bug_v3.md defect A) and the native-
+    # BAMs; windows by the v3 writer, scripts/readme.md defect A) and the native-
     # oriented rebuild of the pretraining corpus (defects B and C). The superseded stores
     # (the other aligned libraries, the first builds of the corpus and of the CpG windows,
     # the two-strand and quality-filtered variants, the subset fixtures) are frozen
@@ -92,8 +99,7 @@ CONFIG = {
     # Fiberseq m6A datasets (train-m6A-calling / Zenodo 7809229), converted
     # from the unpacked npy dirs by `scripts/npy_to_m6a_memmap.py` under a
     # fiber-level split, then verified row-for-row by the reverse-translation
-    # audit. Sources NOT converted, and why (all verified 2026-08-26, see
-    # docs/fiberseq_m6a_dataset.md):
+    # audit. Sources NOT converted, and why (all verified 2026-08-26):
     #   - Revio *_val / *_semi_val: 100% of their fibers appear in Revio
     #     train (row-level partition of the same molecules) -- leaky.
     #   - PS00109_2_semi_train: pure 15% row-subsample of PS00109_2 with
@@ -116,12 +122,8 @@ CONFIG = {
             'label_provenance': ('ipdSummary GMM MM/ML tags, min_ml 200 presumed '
                                  '(m6adata defaults); not semi-supervised-refined '
                                  '(verified 2026-08-26)'),
-            'reference_model': ('/faststorage/project/mutationalscanning/Workspaces/'
-                                'chcharlton/train-m6A-calling/paper_v1/models/'
-                                'm6A_2_2_semi_supervised_cnn.best.torch.pickle.pt'),
-            'reference_precision_table': ('/faststorage/project/mutationalscanning/'
-                                          'Workspaces/chcharlton/train-m6A-calling/'
-                                          'paper_v1/results/semi_2_2_score_precision.tsv'),
+            'reference_model': f'{M6A_REFERENCE}/paper_v1/models/m6A_2_2_semi_supervised_cnn.best.torch.pickle.pt',
+            'reference_precision_table': f'{M6A_REFERENCE}/paper_v1/results/semi_2_2_score_precision.tsv',
         },
     },
 }
@@ -130,7 +132,7 @@ CONFIG = {
 # encoder_dir of every width in smrt_foundation/config.py.
 SSL_EXPERIMENTS = [f'{arch.encoder_dir}/config.yaml' for arch in config.ARCHS.values()]
 
-gwf = Workflow(defaults={'account': 'mutationalscanning'})
+gwf = Workflow(defaults={'account': SLURM_ACCOUNT})
 
 
 ############################# MEMMAP VARIANTS ##################################
@@ -139,12 +141,12 @@ gwf = Workflow(defaults={'account': 'mutationalscanning'})
 # key names both the CONFIG entry and the target suffix (`<name>_to_<key>`).
 # Adding a variant is one row here plus the key in a dataset entry.
 SSL_VARIANTS = {
-    # both strand views from their own kinetics, on a native-oriented zarr (docs/indexing_bug_v3.md, defect C)
+    # both strand views from their own kinetics, on a native-oriented zarr (scripts/readme.md, defect C)
     'memmap_raw_v3': (templates.memmap_conversion_v3, {'shards': 0}),
 }
 
 CPG_VARIANTS = {
-    # reverse view unflipped, same rows / order / split as the retired v2 windows (docs/indexing_bug_v3.md, defect A)
+    # reverse view unflipped, same rows / order / split as the retired v2 windows (scripts/readme.md, defect A)
     'memmap_v3': (templates.memmap_cpg_conversion_v3, {}),
 }
 

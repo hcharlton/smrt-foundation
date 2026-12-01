@@ -21,7 +21,7 @@ carries the reverse-strand kinetics as stored: PacBio writes ri / rp from
 the last base to the first (element j belongs to forward position L-1-j),
 so the slice ri[L-win_end:L-win_start] is already in the order of the
 reverse-complemented window and is not flipped
-(tracking/indexing_bug_v3.md, defect A).
+(scripts/readme.md, defect A).
 
 All pipeline parameters (context, features, etc.) are read from
 configs/data.yaml so the tests stay correct when configuration changes.

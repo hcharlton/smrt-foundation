@@ -4,8 +4,7 @@ Static analysis tests for the live SSL harness
 
 The linear probe must run on ALL ranks: gating it behind is_main_process
 desynchronizes RNG state across ranks and hangs NCCL at the next collective
-(see docs/negative_results.md and the ssl_21-era incident these checks were
-written for). A wait_for_everyone() barrier must follow the probe before
+(the incident of the ssl_21 run, for which these checks were written). A wait_for_everyone() barrier must follow the probe before
 training resumes. Ported 2026-08-25 from tests/test_ssl_21_train.py, which
 asserted the same invariants on the (now archived, frozen) ssl_21 script.
 """

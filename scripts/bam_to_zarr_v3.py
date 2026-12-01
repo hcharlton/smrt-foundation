@@ -1,6 +1,6 @@
 """BAM (PacBio HiFi with kinetics tags) to a zarr uint8 CSR store, every read in native (as-sequenced) orientation.
 
-Sibling of scripts/bam_to_zarr.py (2026-09-19, docs/indexing_bug_v3.md defect B): same command line, arrays,
+Sibling of scripts/bam_to_zarr.py (2026-09-19, scripts/readme.md defect B): same command line, arrays,
 chunking and attrs, plus root.attrs['orientation'] = 'native'. Two differences:
   - an aligned BAM stores SEQ reverse-complemented (and QUAL reversed) for reads mapped to the reverse strand,
     while the PacBio per-base tags stay in native orientation (aligners do not orient them). The old script took

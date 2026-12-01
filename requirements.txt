@@ -1,25 +1,36 @@
-torch
-torchvision
-torchmetrics
-accelerate>=0.26.0
-ninja
-numpy
-pyarrow
-altair
-vegafusion[embed]>=1.5.0
-vl-convert-python>=1.6.0
-matplotlib
-ipython
-ipykernel
-setuptools
-scikit-learn
-scipy
-tensorboard
-tqdm
-packaging
-polars
-pyyaml
-wheel
-zarr
-pytest
-pysam
+# The environment the results were produced in (Python 3.11), at its installed versions.
+# torch was installed as the CUDA 12.8 build (2.10.0+cu128).
+
+# model, training, tables
+torch==2.10.0
+numpy==2.4.3
+polars==1.40.1
+pyarrow==24.0.0
+scikit-learn==1.8.0
+scipy==1.17.1
+accelerate==1.12.0
+torchmetrics==1.9.0
+tensorboard==2.20.0
+pyyaml==6.0.3
+tqdm==4.67.3
+
+# BAM and zarr (the data pipeline)
+pysam==0.24.0
+zarr==3.1.6
+numcodecs==0.16.5
+
+# figures
+altair==6.1.0
+vegafusion[embed]==2.0.3
+vl-convert-python==1.9.0.post1
+matplotlib==3.10.9
+
+# tests and interactive work
+pytest==9.0.3
+ipython==9.13.0
+ipykernel==7.2.0
+
+# packaging
+setuptools==80.10.2
+wheel==0.47.0
+packaging==26.2

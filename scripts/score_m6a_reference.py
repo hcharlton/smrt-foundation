@@ -37,8 +37,10 @@ import torch
 from scripts.npy_to_m6a_memmap import derive_fiber_split, leaf_source_indices
 from scripts.audit_m6a_memmap import load_schema
 
-TRAIN_M6A_REPO = ("/faststorage/project/mutationalscanning/Workspaces/"
-                  "chcharlton/train-m6A-calling")
+# The checkout of train-m6A-calling that ships the reference CNN: site-specific, the same variable and
+# default as M6A_REFERENCE in workflow.py, whose target passes both paths below explicitly.
+TRAIN_M6A_REPO = os.environ.get(
+    "SMRT_M6A_REFERENCE", "/faststorage/project/mutationalscanning/Workspaces/chcharlton/train-m6A-calling")
 DEFAULT_MODEL = os.path.join(
     TRAIN_M6A_REPO, "paper_v1", "models",
     "m6A_2_2_semi_supervised_cnn.best.torch.pickle.pt")

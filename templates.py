@@ -64,7 +64,8 @@ def abs_path(path, root=ROOT):
 
 
 def walltime(value):
-    """Normalize a walltime read from YAML. See docs/walltime_yaml_bug.md for the story.
+    """Normalize a walltime read from YAML. PyYAML reads an unquoted 15:00:00 as the base-60 integer
+    54000, which Slurm takes as minutes (37.5 days); an integer is turned back into HH:MM:SS here.
     """
     if isinstance(value, int):
         hours, rem = divmod(value, 3600)
@@ -130,7 +131,7 @@ def zarr_conversion(bam_path, output_path, n_reads, optional_tags, config,
 def zarr_conversion_v3(bam_path, output_path, n_reads, optional_tags, config,
                        profile=False, *, group):
     """BAM -> zarr uint8 CSR store with every read in native orientation
-    (`scripts.bam_to_zarr_v3`, docs/indexing_bug_v3.md defect B). Same command
+    (`scripts.bam_to_zarr_v3`, scripts/readme.md defect B). Same command
     line and options as `zarr_conversion`; `profile` is accepted because
     `register_dataset` passes it, and ignored (the v3 writer has no profiler).
     """
@@ -158,7 +159,7 @@ def memmap_conversion_v3(zarr_path, output_path, config_path,
                          rev_features=('seq', 'ri', 'rp'),
                          *, group):
     """zarr -> 4-channel raw SSL memmap shards with both strand views built from
-    their own kinetics (`scripts.zarr_to_memmap_v3`, docs/indexing_bug_v3.md
+    their own kinetics (`scripts.zarr_to_memmap_v3`, scripts/readme.md
     defect C). The memmap_raw command line minus the unused normalize /
     filter_qual flags; the zarr must be native-oriented (`zarr_conversion_v3`).
     """
@@ -194,7 +195,7 @@ def memmap_cpg_conversion_v3(zarr_path, output_path, config_path,
                              seed=42, profile=False, *, group):
     """zarr -> CpG-centred labelled windows, four-way split, with the reverse
     view's kinetics unflipped (`scripts.zarr_to_methyl_memmap_v3`,
-    docs/indexing_bug_v3.md defect A). Same command line as
+    scripts/readme.md defect A). Same command line as
     `memmap_cpg_conversion`, so the v3 store has the same rows in the same
     order and split as the v2 store. `profile` is ignored.
     """
@@ -478,7 +479,7 @@ python -m scripts.finetune --experiment {experiment.name} --arch {run.arch.name}
 
 
 ############################# REPORT ###########################################
-# The manuscript layer (docs/adding_experiments.md, Report). Two collectors turn
+# The manuscript layer. Two collectors turn
 # the raw artifacts the tables describe into flat parquets; the renderers
 # (group `report`, one per figure or table, registry in
 # scripts/utils/report_items.py) turn parquets, anchor stats and configs into

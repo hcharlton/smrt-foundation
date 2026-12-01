@@ -1,6 +1,6 @@
 """Zarr to sharded SSL memmap (full-read segments, raw values), v3: both strand views built from their own kinetics.
 
-Successor of the first SSL writer's raw path (2026-09-19, docs/indexing_bug_v3.md defect C; the first writer is in archive/scripts):
+Successor of the first SSL writer's raw path (2026-09-19, scripts/readme.md defect C; the first writer is in archive/scripts):
 same command line as the memmap_raw gwf target, same shard layout (shard_size, context, [seq, fi, fp, mask]),
 dtype float16, pad convention (mask 1.0 = padding) and row order (per read, per segment: forward row, then
 reverse row). The zarr must hold every read in native orientation (scripts.bam_to_zarr_v3, defect B).
@@ -73,7 +73,7 @@ def zarr_to_sharded_memmap_v3(
     root = zarr.open(zarr_path, mode='r')
     if root.attrs.get('orientation') != 'native':
         print(f"warning: {zarr_path} has no orientation='native' attr; only unaligned BAMs give a native zarr "
-              f"through the old bam_to_zarr (docs/indexing_bug_v3.md defect B)")
+              f"through the old bam_to_zarr (scripts/readme.md defect B)")
 
     rc_lookup = build_rc_lookup(config)
     output_feats = fwd_features + ['mask']

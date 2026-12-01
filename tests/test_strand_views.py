@@ -3,11 +3,11 @@
 IPD depends on the local sequence, so in an aligned row the IPD at position t is explained by the bases
 at t-4 .. t+1 and not by those at t+2 .. t+4. That holds in the forward view and, because the chemistry
 is the same on both strands, in the reverse view read 5' to 3'. The writers under test build the views;
-the tests assert the physics, not the writers' slicing (tracking/indexing_bug_v3.md, section 10). Each
+the tests assert the physics, not the writers' slicing (scripts/readme.md, strand order). Each
 fixture is parametrized over the writer module and built through its command line, which is the
 contract the gwf templates use, so a new writer is tested by adding its module name to a list below.
 
-The three arrangements the tests exclude, each found in an earlier writer (tracking/indexing_bug_v3.md).
+The three arrangements the tests exclude, each found in an earlier writer (scripts/readme.md).
 Defect A, a CpG writer that flips ri / rp a second time: the odd rows' kinetics are mirrored inside the
 window. Defect B, a zarr writer that keeps the SEQ of an aligned record as the BAM stores it: reverse-mapped
 reads hold their sequence reverse-complemented next to native-orientation tags. Defect C, an SSL writer

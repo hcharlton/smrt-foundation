@@ -82,8 +82,7 @@ def build_index(parquets):
     rows = [describe(t, p) for t, p in parquets]
     lines = ['# Analysis interface (data/02_analysis)', '',
              f'Written by `gwf run collect_all` (scripts/collect_index.py) {dt.datetime.now().isoformat(timespec="minutes")}. '
-             'One parquet per collector, read at these fixed paths; figures and tables never read a run directory '
-             '(docs/adding_experiments.md, Analysis targets and Report).', '',
+             'One parquet per collector, read at these fixed paths; figures and tables never read a run directory.', '',
              '| parquet | target | rows | written | purpose |', '|---|---|---|---|---|']
     lines += [f"| {r['parquet']} | {r['target']} | {r['rows']:,} | {r['written']} | {r['purpose']} |" for r in rows]
     lines += ['', '## Columns', ''] + [f"- {r['parquet']}: {', '.join(r['columns'])}" for r in rows]

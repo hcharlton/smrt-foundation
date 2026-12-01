@@ -5,7 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "smrt_foundation"
 version = "0.1.0"
+description = "A pretrained kinetics encoder for PacBio SMRT base-modification calling"
+requires-python = ">=3.11"
 
+# The dependencies are listed once, in requirements.txt. Only the package is installed:
+# the entry points under scripts/ run from the repository root (python -m scripts.<name>).
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["smrt_foundation*", "scripts*"]
+include = ["smrt_foundation*"]

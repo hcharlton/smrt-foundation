@@ -2,12 +2,6 @@
 import numpy as np
 import torch
 from torch.utils.data import Dataset, DataLoader
-import os
-import sys
-
-module_path = os.path.abspath("/dcai/projects/cu_0030/smrt-foundation")
-if module_path not in sys.path:
-    sys.path.append(module_path)
 
 from smrt_foundation.dataset import ChunkedRandomSampler
 
