@@ -84,8 +84,7 @@ DEFAULT_CH_PAD = 3  # legacy 4-channel layout: [seq, fi, fp, mask]
 def unpadded_length(read: np.ndarray, ch_pad: int = DEFAULT_CH_PAD) -> int:
     """Length of the prefix of `read` (shape (T, C)) that is not padded.
 
-    Pad channel convention: 0.0 = real base, 1.0 = pad. Mirrors
-    `smrt_foundation.augment._unpadded_length` but operates on numpy
+    Pad channel convention: 0.0 = real base, 1.0 = pad. Operates on numpy
     arrays directly so the build script doesn't need torch.
 
     `ch_pad` is the channel index of the padding mask. Defaults to 3

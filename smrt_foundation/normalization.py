@@ -1,7 +1,7 @@
 # smrt_foundation/normalization.py
 import numpy as np
 import torch
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import DataLoader
 
 from smrt_foundation.dataset import ChunkedRandomSampler
 
@@ -24,55 +24,14 @@ def build_rc_lookup(config):
                 lookup[idx] = token_map[comp_base]
                 
     return lookup
-    
-### MAD normalization
-def normalize_read_mad(read_data, is_continuous_mask, eps=1e-6):
-    """
-    MAD normalization of a single read on the continous features
-    
-    read_data: array of data for one read
-    is_continuous_mask: boolean mask to index only the continuous features 
-                        (masks out the categorical features)
-    eps: Description
-    """
-    np.log1p(read_data, out=read_data, where=is_continuous_mask)
-    x = read_data[:, is_continuous_mask]
-    x_median = np.median(x, axis=0)
-    mad = np.median(np.abs(x - x_median), axis=0)
-    mad = np.where(mad < eps, 1.0, mad)
-    x_norm = (x - x_median) / (mad * 1.4826)
-    read_data[:, is_continuous_mask] = x_norm
-
-    return read_data
-
-########### Normalization Classes #############
-
-class ZNorm:
-    def __init__(self, ds, eps=1e-8, log_transform=True):
-        self.log_transform = log_transform
-        self.sampler = ChunkedRandomSampler(ds, 2048, shuffle_within=True)
-        x, _ = next(iter(DataLoader(ds, batch_size=1048576, sampler = self.sampler)))
-        if self.log_transform:
-            x = x.clone()
-            x[..., [1, 2]] = torch.log1p(x[..., [1, 2]])
-        self.means = torch.mean(x, dim=(0,1))
-        self.stds = torch.std(x, dim=(0,1))
-        self.eps = eps
-
-    def __call__(self, x):
-        if self.log_transform:
-            x[..., [1, 2]] = torch.log1p(x[..., [1, 2]])
-        x[..., [1, 2]] -= self.means[[1, 2]]
-        x[..., [1, 2]] /= (self.stds[[1, 2]] + self.eps)
-        return x
 
 
 class KineticsNorm:
     """Unified log1p + z-score normalization for kinetics channels.
 
-    Replaces both ZNorm (for LabeledMemmapDataset) and SSLNorm (for
-    ShardedMemmapDataset). Handles both dataset types automatically and
-    excludes padded positions when computing statistics.
+    Serves both dataset types (LabeledMemmapDataset, which yields (x, y), and
+    ShardedMemmapDataset, which yields x) and excludes padded positions when
+    computing statistics.
 
     Channel layout assumed: index 0 is the sequence token, indices
     1..n_continuous are kinetics, the last index is the padding mask
@@ -133,7 +92,7 @@ class KineticsNorm:
             stds: 1-D tensor of shape (C,), same layout as means.
             log_transform: Must match the value used at training time. True
                            for any checkpoint produced by the standard
-                           training flow (ZNorm or KineticsNorm with default
+                           training flow (KineticsNorm with default
                            log_transform=True).
             eps: Division-by-zero guard. Default matches __init__.
             n_continuous: Number of kinetics channels at indices 1..n_continuous.

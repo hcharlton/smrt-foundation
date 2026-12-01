@@ -1,5 +1,4 @@
 import torch
-import polars as pl
 import glob
 import os
 import numpy as np
@@ -142,12 +141,6 @@ class LabeledMemmapDataset(Dataset):
             x = self.norm_fn(x)
         return x, y
 
-def compute_log_normalization_stats(df, features, epsilon=1):
-    def clean(col):
-        return df[col].explode().fill_null(0).cast(pl.Float32).clip(lower_bound=0).log1p()
-    means = {col: clean(col).mean() for col in features}
-    stds = {col: clean(col).std() for col in features}
-    return means, stds
 
 class PairedGapMemmapDataset(Dataset):
     """Frozen SSL pair validation set with known gap distances.
@@ -256,80 +249,3 @@ class PairedGapMemmapDataset(Dataset):
         to know each sample's gap without calling `__getitem__`.
         """
         return self.gaps_all[self.indices]
-
-
-class PairedViewDataset(Dataset):
-    """Wrap any Dataset that yields a single tensor and return (view1, view2).
-
-    For SimCLR-style contrastive pretraining. On each __getitem__ call, the
-    inner dataset is read once (one disk/memmap hit), then `policy(x)` is
-    invoked, returning a pair of independently-augmented views of the same
-    sample. Each pair shares the same underlying read — that shared origin
-    is what makes them a positive in the contrastive task.
-
-    The inner dataset is expected to return either a bare tensor `[T, C]`
-    or a tuple whose first element is such a tensor; if a labelled dataset
-    is passed by mistake the label is dropped (contrastive SSL discards
-    labels during pretraining).
-
-    The `policy` object must be callable with a single tensor argument and
-    must return a `(view1, view2)` tuple. See
-    `smrt_foundation.augment.AugmentationPolicy` for the canonical
-    implementation.
-
-    Usage:
-        inner = ShardedMemmapDataset(ssl_memmap_path, limit=200_000)
-        policy = AugmentationPolicy(target_len=32, ...)
-        ds = PairedViewDataset(inner, policy=policy, norm_fn=ssl_norm)
-        dl = DataLoader(ds, batch_size=512, num_workers=8, pin_memory=True)
-
-    If `norm_fn` is provided it is applied to the raw sample *before* the
-    augmentation policy. That matches the convention in ssl_26 / ssl_29
-    (KineticsNorm applied dataset-side) and means augmentations operate in
-    z-scored space, where a kinetic value of 0 = per-channel mean.
-    """
-
-    def __init__(self, inner: Dataset, policy, norm_fn=None):
-        self.inner = inner
-        self.policy = policy
-        self.norm_fn = norm_fn
-
-    def __len__(self):
-        return len(self.inner)
-
-    def __getitem__(self, idx):
-        x = self.inner[idx]
-        if isinstance(x, (tuple, list)):
-            x = x[0]
-        if self.norm_fn is not None:
-            x = self.norm_fn(x)
-        v1, v2 = self.policy(x)
-        return v1, v2
-
-
-class NormedDataset(Dataset):
-    """Thin wrapper that applies a normalization callable to each sample,
-    plus an optional random crop down to `crop_len` along the time axis.
-
-    Expects `inner[idx]` to return a Tensor (not a `(x, y)` tuple). When
-    `crop_len` is set and the sample is longer along axis 0, a random
-    contiguous window of length `crop_len` is taken — this is how
-    short-context SSL runs train on native-length (~4096 bp) reads
-    without the model's PositionalEncoding buffer hitting a shape
-    mismatch. ssl_29 set the precedent ("random cropping from 4096->128").
-    """
-
-    def __init__(self, inner, norm_fn, crop_len=None):
-        self.inner = inner
-        self.norm_fn = norm_fn
-        self.crop_len = crop_len
-
-    def __len__(self):
-        return len(self.inner)
-
-    def __getitem__(self, idx):
-        sample = self.norm_fn(self.inner[idx])
-        if self.crop_len is not None and sample.shape[0] > self.crop_len:
-            start = int(torch.randint(0, sample.shape[0] - self.crop_len + 1, (1,)).item())
-            sample = sample[start:start + self.crop_len]
-        return sample
