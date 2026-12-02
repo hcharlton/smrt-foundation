@@ -1,4 +1,4 @@
-"""Fine-tuning one run: the classifier, the norm, the milestone probe, the step loop, and run_one.
+"""Fine-tuning one run: the norm, the milestone probe, the step loop, and run_one.
 
 run_one is the whole of a run and the only function that knows its order: seed, head init, the
 partition assert, the two halves, the norm, the encoder, the loop, the endpoint score, the files.
@@ -18,28 +18,13 @@ import polars as pl
 import torch
 
 from smrt_foundation import chunks, config, scoring, selection, tables
-from smrt_foundation.model import DirectClassifierSmallRF, centre_latent
+from smrt_foundation.model import build_classifier, centre_latent, load_encoder
 from smrt_foundation.normalization import KineticsNorm
 from smrt_foundation.optim import get_cosine_schedule_with_warmup
-
-DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+from smrt_foundation.scoring import DEVICE
 
 Checkpoint = NamedTuple('Checkpoint', step=int, score=float, state=dict)
 FitResult = NamedTuple('FitResult', records=list, checkpoints=dict)
-
-
-def build_classifier(arch):
-    return DirectClassifierSmallRF(arch.d_model, arch.n_layers, arch.n_head, arch.context)
-
-
-def load_encoder(model, milestone_path):
-    """Load the encoder of a pretraining milestone. The positional buffer is dropped where its shape
-    differs (pretraining ran at a longer context than the 32-base window)."""
-    state = torch.load(milestone_path, map_location='cpu', weights_only=False)['encoder_state_dict']
-    state = {k: v for k, v in state.items() if not (k == 'pe.pe' and v.shape != model.encoder.pe.pe.shape)}
-    missing, unexpected = model.encoder.load_state_dict(state, strict=False)
-    if unexpected or set(missing) - {'pe.pe'}:
-        raise ValueError(f'{milestone_path}: missing {missing}, unexpected {unexpected}')
 
 
 def fit_norm(x_train):

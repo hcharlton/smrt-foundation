@@ -72,6 +72,7 @@ CONFIG = {
         'cpg_pos': {
             'bam': 'data/00_raw/labeled/methylated_hifi_reads.bam',
             'zarr': 'data/01_processed/ssl_sets/cpg_pos.zarr',
+            'zarr_template': templates.zarr_conversion,   # the original writer: correct for an unaligned BAM
             'memmap_v3': 'data/01_processed/val_sets/cpg_pos_v3.memmap',
             'optional_tags': [],
             'n_reads': 0,
@@ -79,6 +80,7 @@ CONFIG = {
         'cpg_neg': {
             'bam': 'data/00_raw/labeled/unmethylated_hifi_reads.bam',
             'zarr': 'data/01_processed/ssl_sets/cpg_neg.zarr',
+            'zarr_template': templates.zarr_conversion,   # the original writer: correct for an unaligned BAM
             'memmap_v3': 'data/01_processed/val_sets/cpg_neg_v3.memmap',
             'optional_tags': [],
             'n_reads': 0,
@@ -155,10 +157,11 @@ CPG_VARIANTS = {
 
 def register_dataset(name, data):
     """BAM -> zarr -> the memmap variants this dataset declares, plus the SSL
-    pair-val set that consumes the raw memmap. The entry's `zarr_template` key
-    selects the BAM -> zarr writer (`templates.zarr_conversion_v3` for the
-    native-oriented rebuild; the default writer for the unaligned CpG BAMs)."""
-    zarr_template = data.get('zarr_template', templates.zarr_conversion)
+    pair-val set that consumes the raw memmap. Every entry names its BAM -> zarr
+    writer under `zarr_template`, and there is no default: `templates.zarr_conversion_v3`
+    for an aligned BAM, the original `templates.zarr_conversion` only for an unaligned
+    one (scripts/readme.md, defect B). An entry without the key fails at `gwf status`."""
+    zarr_template = data['zarr_template']
     zarr_target = gwf.target_from_template(
         name=f'{name}_to_zarr',
         template=zarr_template(

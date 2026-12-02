@@ -6,7 +6,7 @@ positions -> pre-LN bidirectional transformer blocks. Three families share it:
 
     SmrtAutoencoder, SmrtAutoencoderSmallRF     masked kinetics reconstruction (pretraining; ssl_64 is SmallRF)
     DirectClassifier, DirectClassifierSmallRF   one logit from the centre latent (fine-tuning and from scratch;
-                                                smrt_foundation/training.py builds the SmallRF class)
+                                                build_classifier below builds the SmallRF class)
 
 State-dict keys are the attribute names below; an ssl_64 encoder checkpoint loads into any class whose
 encoder is a SmrtEncoderSmallRF. Retired families and read-out variants: archive/smrt_foundation/model_retired.py.
@@ -51,9 +51,13 @@ class SmrtEmbedding(nn.Module):
     """Hybrid embedding: a token table for the nucleotide (A, C, G, T, N = 0 to 4, stored as floats
     and cast back to int) and a linear map for the kinetics, concatenated and LayerNormed.
 
-    `is_padding` is accepted and not used. A padded position is stored as token 0 with zero
-    kinetics, so it embeds like an A with mean kinetics and is hidden only as an attention key
-    (the defect "padding invisible as an input" in the audit record).
+    `is_padding` is accepted and not used. A padded position is stored as token 0 with raw kinetics 0,
+    and KineticsNorm normalises every position, so it embeds like an A whose kinetics are
+    (log1p(0) - mean) / SD = -mean / SD: with the statistics of an m6A run (means 2.829 and 2.979,
+    SDs 0.773 and 0.486) that is -3.66 SD of IPD and -6.13 SD of pulse width, far outside the data and
+    not the channel mean. It is hidden only as an attention key, and the stem convolves over it (the
+    defect "padding invisible as an input"). A span masked in pretraining is zeroed after
+    normalisation, which is the channel mean.
     """
 
     def __init__(self, d_model, n_nucleotides=5, n_continuous=2):
@@ -381,7 +385,7 @@ class SmrtAutoencoderSmallRF(SmrtAutoencoder):
 class DirectClassifierSmallRF(nn.Module):
     """The manuscript's classifier: SmrtEncoderSmallRF under the shared head. Every encoder key except
     encoder.cnn.* matches DirectClassifier at equal d_model, n_layers and n_head, and an ssl_64
-    encoder checkpoint loads directly (smrt_foundation/training.py load_encoder)."""
+    encoder checkpoint loads directly (load_encoder below)."""
 
     def __init__(self, d_model, n_layers, n_head, max_len):
         super().__init__()
@@ -390,3 +394,18 @@ class DirectClassifierSmallRF(nn.Module):
 
     def forward(self, x):
         return self.head(centre_latent(self.encoder(x)))
+
+
+def build_classifier(arch):
+    """The classifier of one width of the registry (an Arch of smrt_foundation/config.py)."""
+    return DirectClassifierSmallRF(arch.d_model, arch.n_layers, arch.n_head, arch.context)
+
+
+def load_encoder(model, milestone_path):
+    """Load the encoder of a pretraining milestone. The positional buffer is dropped where its shape
+    differs (pretraining ran at a longer context than the 32-base window)."""
+    state = torch.load(milestone_path, map_location='cpu', weights_only=False)['encoder_state_dict']
+    state = {k: v for k, v in state.items() if not (k == 'pe.pe' and v.shape != model.encoder.pe.pe.shape)}
+    missing, unexpected = model.encoder.load_state_dict(state, strict=False)
+    if unexpected or set(missing) - {'pe.pe'}:
+        raise ValueError(f'{milestone_path}: missing {missing}, unexpected {unexpected}')

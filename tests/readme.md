@@ -49,7 +49,7 @@ Every module runs on a CPU. The modules of the fine-tuning layer and of the coll
 | Module | What it checks | Reads |
 |---|---|---|
 | `test_cpg_pipeline_fidelity.py` | BAM to Zarr to CpG windows (`bam_to_zarr`, `zarr_to_methyl_memmap_v3`): every kinetics value around every CpG of the BAM is in the shards, in both strand views; the split routing; the shard structure and schema | the labelled BAMs |
-| `test_strand_views.py` | The physics of the two strand views written by the v3 writers: the IPD at a position is explained by the bases upstream of it and not by those downstream, in the forward and in the reverse view | `da1_subset_10k.bam` and the labelled BAMs |
+| `test_strand_views.py` | The physics of the two strand views written by the v3 writers: the IPD at a position is explained by the bases upstream of it and not by those downstream, in the forward and in the reverse view; the segment writer refuses a zarr that does not declare native orientation | `da1_subset_10k.bam` and the labelled BAMs |
 | `test_m6a_strand_views.py` | The same property on the m6A store, by the strand of the source window | `m6a_2_2.memmap` and its source arrays |
 | `test_npy_to_m6a_memmap.py` | The fibertools arrays to labelled shards (`npy_to_m6a_memmap`), the fibre-level split, the dataset and loader on top, and the reverse-translation audit | generated arrays; one smoke on the source directory |
 | `test_ssl_pair_val.py` | The pair validation set (`build_ssl_pair_val`): directory structure, the exact gap between the two views, the per-gap budget, the dataset that loads it | generated shards |

@@ -8,7 +8,10 @@ import torch
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 from smrt_foundation.config import Arch
+from smrt_foundation.model import build_classifier, load_encoder
 from smrt_foundation.normalization import KineticsNorm
+
+DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')    # where a run trains and a checkpoint is scored
 
 
 def rank_metrics(labels, logits):
@@ -52,7 +55,6 @@ def score_model(model, norm, x_raw, labels, split_name):
 def load_checkpoint(path):
     """(model, norm, meta) from a ckpt_<rule>.pt. `state` is the whole classifier, or, where `milestone`
     names a pretraining checkpoint, the head trained on that frozen encoder."""
-    from smrt_foundation.training import DEVICE, build_classifier, load_encoder    # training imports this module
     meta = torch.load(path, map_location='cpu', weights_only=False)
     state = meta.pop('state')
     model = build_classifier(Arch(**meta['arch']))

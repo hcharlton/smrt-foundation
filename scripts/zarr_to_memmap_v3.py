@@ -69,11 +69,13 @@ def zarr_to_sharded_memmap_v3(
     rev_features=['seq', 'ri', 'rp'],
     context=4096, shard_size=16384, max_shards=0,
 ):
-    os.makedirs(output_dir, exist_ok=True)
     root = zarr.open(zarr_path, mode='r')
     if root.attrs.get('orientation') != 'native':
-        print(f"warning: {zarr_path} has no orientation='native' attr; only unaligned BAMs give a native zarr "
-              f"through the old bam_to_zarr (scripts/readme.md defect B)")
+        # refused before the output directory exists, so gwf never takes an empty directory for a finished store
+        raise ValueError(f"{zarr_path} does not declare orientation='native': build it with scripts.bam_to_zarr_v3 "
+                         f"(the original writer keeps the reverse-mapped reads of an aligned BAM as stored, "
+                         f"scripts/readme.md defect B)")
+    os.makedirs(output_dir, exist_ok=True)
 
     rc_lookup = build_rc_lookup(config)
     output_feats = fwd_features + ['mask']

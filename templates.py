@@ -433,6 +433,9 @@ def ssl_pretrain(exp_dir, config, *, group):
 
     train_py = os.path.join(exp_dir, 'train.py')
     config_yaml = os.path.join(exp_dir, 'config.yaml')
+    # The flag below does not set the precision of a run: the trainer builds Accelerator(mixed_precision='bf16'),
+    # and the constructor argument takes precedence over the launcher's, so the ssl_64 runs trained in bf16.
+    # The text stays as the completed targets were submitted.
     launch = (f"accelerate launch --num_processes={num_procs} --mixed_precision=no "
               f"{train_py} {config_yaml}")
 

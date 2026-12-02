@@ -261,3 +261,14 @@ def test_ssl_rows_equal_the_construction(aligned_zarr, aligned_memmap):
             bad += not (np.array_equal(even[:n, :3], expected_even) and np.array_equal(odd[:n, :3], expected_odd)
                         and (even[:n, 3] == 0).all() and (odd[:n, 3] == 0).all() and (even[n:, 3] == 1).all() and (odd[n:, 3] == 1).all())
     assert row == len(rows) and bad == 0, f"{bad} segments differ from the construction (defect C, or an off-by-one)"
+
+
+def test_ssl_writer_refuses_a_zarr_without_native_orientation(tmp_path):
+    """A zarr that does not declare orientation = native is not segmented (an aligned BAM through the original zarr
+    writer is defect B), and no output directory is left behind for gwf to take as a finished store."""
+    plain, out = tmp_path / "plain.zarr", tmp_path / "plain.memmap"
+    zarr.open_group(str(plain), mode="w").attrs["features"] = ["seq", "qual", "fi", "fp", "ri", "rp"]
+    for writer in SSL_WRITERS:
+        with pytest.raises(subprocess.CalledProcessError) as error:
+            run(writer, "--input_path", plain, "--output_path", out, "--config_path", CONFIG, "--reverse_complement")
+        assert "orientation" in error.value.stderr and not out.exists()
