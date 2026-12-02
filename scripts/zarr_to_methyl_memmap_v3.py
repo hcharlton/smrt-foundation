@@ -1,7 +1,8 @@
 """
 CpG methylation memmap creation, v3: the reverse view carries the reverse-strand kinetics unflipped.
 
-Successor of the second CpG writer, now in archive/scripts (2026-09-19, scripts/readme.md defect A): same
+Successor of the second CpG writer, now in archive/scripts at the git tag archive-part-a (2026-09-19,
+scripts/readme.md defect A): same
 command line, window discovery, four-way read-level split (permutation_v1, seed), shard layout, dtype
 and row order, so a v3 store has the same rows in the same order as the v2 store and only columns 1
 and 2 of the odd rows differ. Reads from Zarr, extracts CpG windows and writes sharded .npy files for

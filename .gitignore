@@ -6,6 +6,8 @@ training_logs/
 tracking/
 checkpoints/
 checkpoints_*/
+# Retired code and the Part A artifacts: on disk only since the tag archive-part-a, which holds the tracked copy.
+/archive/
 
 # Claude Code: instruction file and project-local state stay out of git (decision 2026-10-13).
 CLAUDE.md

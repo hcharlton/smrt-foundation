@@ -9,7 +9,8 @@ positions -> pre-LN bidirectional transformer blocks. Three families share it:
                                                 build_classifier below builds the SmallRF class)
 
 State-dict keys are the attribute names below; an ssl_64 encoder checkpoint loads into any class whose
-encoder is a SmrtEncoderSmallRF. Retired families and read-out variants: archive/smrt_foundation/model_retired.py.
+encoder is a SmrtEncoderSmallRF. Retired families and read-out variants: archive/smrt_foundation/model_retired.py
+(git tag archive-part-a).
 """
 import math
 

@@ -9,7 +9,7 @@ rewritten 2026-09-23 to describe the loop as it is, and `ssl_dataset` became a r
 
 Pilots first (Phase 3a, before any 96 h allocation), all reading the first build of the store
 because throughput does not depend on the store's correctness (their directories are in
-archive/experiments/ssl_64_pilots):
+archive/experiments/ssl_64_pilots, git tag archive-part-a):
 
 - `pilot_d768_ddp4`: 4 ranks on one H200 node, 200 staged shards with 48 streams, 2.5 h. NCCL init,
   staging throughput, it/s (pass: about 3x the single-GPU 4.78), jobinfo at the end.

@@ -67,7 +67,7 @@ CONFIG = {
     # (the other aligned libraries, the first builds of the corpus and of the CpG windows,
     # the two-strand and quality-filtered variants, the subset fixtures) are frozen
     # artifacts on disk with no producer and no reader here (retired 2026-10-16 and
-    # 2026-11-19, archive/README.md).
+    # 2026-11-19; archive/README.md at the git tag archive-part-a).
     'datasets': {
         'cpg_pos': {
             'bam': 'data/00_raw/labeled/methylated_hifi_reads.bam',

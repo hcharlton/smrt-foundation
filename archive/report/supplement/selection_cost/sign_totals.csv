@@ -1,5 +1,0 @@
-benchmark,a,b,n,n_pos_val3_selected,n_pos_val2_selected,n_pos_val2_final
-5mC,SSL fine-tuned,from scratch,60,58,58,57
-5mC,frozen SSL,from scratch,60,48,48,54
-m6A,SSL fine-tuned,from scratch,60,60,57,51
-m6A,frozen SSL,from scratch,60,34,36,43
