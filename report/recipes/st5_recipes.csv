@@ -1,0 +1,31 @@
+table,row,stable,frozen
+recipe field,name,stable,frozen *
+recipe field,freeze_encoder,False,True *
+recipe field,head_lr,0.003,0.003
+recipe field,encoder_lr,3e-05,3e-05
+recipe field,weight_decay,0.02,0.02
+recipe field,warmup,0.3,0.1 *
+recipe field,batch_size,512,512
+recipe field,max_epochs,60,20 *
+recipe field,min_steps,100,100
+recipe field,max_steps,312500,400000 *
+recipe field,n_evals,40,40
+recipe field,first_eval_step,100,100
+recipe field,label_smoothing,0.0,0.0
+steps per rung,1k,100,100
+steps per rung,2k,120,100
+steps per rung,3k,180,100
+steps per rung,5k,300,100
+steps per rung,10k,600,200
+steps per rung,30k,1800,600
+steps per rung,50k,2940,980
+steps per rung,100k,5880,1960
+steps per rung,300k,17580,5860
+steps per rung,500k,29340,9780
+steps per rung,1M,58620,19540
+steps per rung,3M,175800,58600
+steps per rung,5M,292980,97660
+trained parameters per width,d128_L4,1228417,8321
+trained parameters per width,d256_L8,8052993,33025
+trained parameters per width,d512_L8,32162305,131585
+trained parameters per width,d768_L8,72327937,295681

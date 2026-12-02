@@ -1,0 +1,74 @@
+{
+  "d128_L4": {
+    "run_dir": "scripts/experiments/ssl_64_autoencoder_indexed/size_d128_L4",
+    "event_dir": "training_logs/ssl/64_autoencoder_indexed_d128_L4",
+    "oracle_checkpoint": "scripts/experiments/ssl_64_autoencoder_indexed/size_d128_L4/checkpoints/step_2260000.pt",
+    "attempts": [
+      {
+        "job": 33883,
+        "node": "gn-1004",
+        "job_start": "2026-10-03T07:51:25",
+        "end": "2026-10-05T01:24:16",
+        "end_reason": "completed (total_steps reached)",
+        "slurm_log": ".gwf/logs/ssl_64_size_d128_L4.stdout"
+      }
+    ],
+    "note": "wall clock = every attempt from its start to its end; the hours to a milestone stop at the time its file was written; epochs use the harness's steps per epoch (rows / global batch)"
+  },
+  "d256_L8": {
+    "run_dir": "scripts/experiments/ssl_64_autoencoder_indexed/size_d256_L8",
+    "event_dir": "training_logs/ssl/64_autoencoder_indexed_d256_L8",
+    "oracle_checkpoint": "scripts/experiments/ssl_64_autoencoder_indexed/size_d256_L8/checkpoints/step_4360000.pt",
+    "attempts": [
+      {
+        "job": 33884,
+        "node": "gn-1004",
+        "job_start": "2026-10-05T07:08:50",
+        "end": "2026-10-06T21:39:04",
+        "end_reason": "ended without a CANCELLED line at logged step 1688000",
+        "slurm_log": "scripts/experiments/ssl_64_autoencoder_indexed/size_d256_L8/attempt1.stdout"
+      },
+      {
+        "job": 1919272,
+        "node": "gn-1003",
+        "job_start": "2026-10-08T00:51:15",
+        "end": "2026-10-10T13:58:14",
+        "end_reason": "completed (total_steps reached)",
+        "slurm_log": ".gwf/logs/ssl_64_size_d256_L8.stdout"
+      }
+    ],
+    "note": "wall clock = every attempt from its start to its end; the hours to a milestone stop at the time its file was written; epochs use the harness's steps per epoch (rows / global batch)"
+  },
+  "d512_L8": {
+    "run_dir": "scripts/experiments/ssl_64_autoencoder_indexed/size_d512_L8",
+    "event_dir": "training_logs/ssl/64_autoencoder_indexed_d512_L8",
+    "oracle_checkpoint": "scripts/experiments/ssl_64_autoencoder_indexed/size_d512_L8/checkpoints/step_5020000.pt",
+    "attempts": [
+      {
+        "job": 33874,
+        "node": "gn-1003",
+        "job_start": "2026-10-01T16:23:37",
+        "end": "2026-10-06T11:49:14",
+        "end_reason": "completed (total_steps reached)",
+        "slurm_log": ".gwf/logs/ssl_64_size_d512_L8.stdout"
+      }
+    ],
+    "note": "wall clock = every attempt from its start to its end; the hours to a milestone stop at the time its file was written; epochs use the harness's steps per epoch (rows / global batch)"
+  },
+  "d768_L8": {
+    "run_dir": "scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8",
+    "event_dir": "training_logs/ssl/64_autoencoder_indexed_d768_L8",
+    "oracle_checkpoint": "scripts/experiments/ssl_64_autoencoder_indexed/size_d768_L8/checkpoints/step_3850000.pt",
+    "attempts": [
+      {
+        "job": 33875,
+        "node": "gn-1003",
+        "job_start": "2026-09-23T20:31:38",
+        "end": "2026-09-29T11:31:37",
+        "end_reason": "completed (total_steps reached)",
+        "slurm_log": ".gwf/logs/ssl_64_size_d768_L8.stdout"
+      }
+    ],
+    "note": "wall clock = every attempt from its start to its end; the hours to a milestone stop at the time its file was written; epochs use the harness's steps per epoch (rows / global batch)"
+  }
+}

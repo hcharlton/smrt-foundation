@@ -1,0 +1,37 @@
+benchmark,series,arch,floor,n_above,n
+5mC,SSL fine-tuned,d128_L4,0.6233,25,25
+5mC,SSL fine-tuned,d256_L8,0.6233,25,25
+5mC,SSL fine-tuned,d512_L8,0.6233,25,25
+5mC,SSL fine-tuned,d768_L8,0.6233,25,25
+5mC,from scratch,d128_L4,0.6233,25,25
+5mC,from scratch,d256_L8,0.6233,25,25
+5mC,from scratch,d512_L8,0.6233,25,25
+5mC,from scratch,d768_L8,0.6233,25,25
+5mC,frozen SSL,d128_L4,0.6233,25,25
+5mC,frozen SSL,d256_L8,0.6233,25,25
+5mC,frozen SSL,d512_L8,0.6233,25,25
+5mC,frozen SSL,d768_L8,0.6233,25,25
+5mC,frozen random,d128_L4,0.6233,24,25
+5mC,frozen random,d256_L8,0.6233,25,25
+5mC,frozen random,d512_L8,0.6233,25,25
+5mC,frozen random,d768_L8,0.6233,25,25
+5mC,tuned from scratch,d128_L4,0.6233,25,25
+5mC,tuned from scratch,d256_L8,0.6233,25,25
+5mC,tuned from scratch,d512_L8,0.6233,25,25
+5mC,tuned from scratch,d768_L8,0.6233,25,25
+m6A,SSL fine-tuned,d128_L4,0.8643,25,25
+m6A,SSL fine-tuned,d256_L8,0.8643,25,25
+m6A,SSL fine-tuned,d512_L8,0.8643,25,25
+m6A,SSL fine-tuned,d768_L8,0.8643,25,25
+m6A,from scratch,d128_L4,0.8643,18,25
+m6A,from scratch,d256_L8,0.8643,24,25
+m6A,from scratch,d512_L8,0.8643,25,25
+m6A,from scratch,d768_L8,0.8643,25,25
+m6A,frozen SSL,d128_L4,0.8643,1,25
+m6A,frozen SSL,d256_L8,0.8643,24,25
+m6A,frozen SSL,d512_L8,0.8643,25,25
+m6A,frozen SSL,d768_L8,0.8643,25,25
+m6A,frozen random,d128_L4,0.8643,0,25
+m6A,frozen random,d256_L8,0.8643,0,25
+m6A,frozen random,d512_L8,0.8643,0,25
+m6A,frozen random,d768_L8,0.8643,4,25

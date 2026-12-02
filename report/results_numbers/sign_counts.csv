@@ -1,0 +1,41 @@
+benchmark,a,b,arch,n_pos_1k_to_10k,n_1k_to_10k,n_pos_30k_to_5M,n_30k_to_5M
+5mC,SSL fine-tuned,from scratch,d128_L4,125,125,80,80
+5mC,SSL fine-tuned,from scratch,d256_L8,125,125,80,80
+5mC,SSL fine-tuned,from scratch,d512_L8,125,125,80,80
+5mC,SSL fine-tuned,from scratch,d768_L8,125,125,80,80
+5mC,SSL fine-tuned,frozen SSL,d128_L4,125,125,80,80
+5mC,SSL fine-tuned,frozen SSL,d256_L8,125,125,80,80
+5mC,SSL fine-tuned,frozen SSL,d512_L8,125,125,80,80
+5mC,SSL fine-tuned,frozen SSL,d768_L8,121,125,80,80
+5mC,SSL fine-tuned,tuned from scratch,d128_L4,100,100,0,0
+5mC,SSL fine-tuned,tuned from scratch,d256_L8,100,100,0,0
+5mC,SSL fine-tuned,tuned from scratch,d512_L8,100,100,0,0
+5mC,SSL fine-tuned,tuned from scratch,d768_L8,100,100,0,0
+5mC,frozen SSL,from scratch,d128_L4,125,125,65,80
+5mC,frozen SSL,from scratch,d256_L8,123,125,65,80
+5mC,frozen SSL,from scratch,d512_L8,125,125,75,80
+5mC,frozen SSL,from scratch,d768_L8,125,125,80,80
+5mC,frozen SSL,frozen random,d128_L4,125,125,80,80
+5mC,frozen SSL,frozen random,d256_L8,125,125,80,80
+5mC,frozen SSL,frozen random,d512_L8,125,125,80,80
+5mC,frozen SSL,frozen random,d768_L8,125,125,80,80
+5mC,frozen SSL,tuned from scratch,d128_L4,100,100,0,0
+5mC,frozen SSL,tuned from scratch,d256_L8,98,100,0,0
+5mC,frozen SSL,tuned from scratch,d512_L8,100,100,0,0
+5mC,frozen SSL,tuned from scratch,d768_L8,100,100,0,0
+m6A,SSL fine-tuned,from scratch,d128_L4,125,125,79,79
+m6A,SSL fine-tuned,from scratch,d256_L8,125,125,79,79
+m6A,SSL fine-tuned,from scratch,d512_L8,125,125,79,79
+m6A,SSL fine-tuned,from scratch,d768_L8,125,125,77,79
+m6A,SSL fine-tuned,frozen SSL,d128_L4,125,125,79,79
+m6A,SSL fine-tuned,frozen SSL,d256_L8,125,125,79,79
+m6A,SSL fine-tuned,frozen SSL,d512_L8,125,125,79,79
+m6A,SSL fine-tuned,frozen SSL,d768_L8,125,125,79,79
+m6A,frozen SSL,from scratch,d128_L4,1,125,0,79
+m6A,frozen SSL,from scratch,d256_L8,54,125,1,79
+m6A,frozen SSL,from scratch,d512_L8,122,125,56,79
+m6A,frozen SSL,from scratch,d768_L8,117,125,47,79
+m6A,frozen SSL,frozen random,d128_L4,125,125,79,79
+m6A,frozen SSL,frozen random,d256_L8,125,125,79,79
+m6A,frozen SSL,frozen random,d512_L8,125,125,79,79
+m6A,frozen SSL,frozen random,d768_L8,125,125,79,79

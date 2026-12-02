@@ -1,0 +1,11 @@
+benchmark,a,b,n_pos,n,cells_pos,cells
+5mC,SSL fine-tuned,from scratch,820,820,52,52
+5mC,SSL fine-tuned,frozen SSL,816,820,52,52
+5mC,SSL fine-tuned,tuned from scratch,400,400,16,16
+5mC,frozen SSL,from scratch,783,820,45,52
+5mC,frozen SSL,frozen random,820,820,52,52
+5mC,frozen SSL,tuned from scratch,398,400,16,16
+m6A,SSL fine-tuned,from scratch,814,816,52,52
+m6A,SSL fine-tuned,frozen SSL,816,816,52,52
+m6A,frozen SSL,from scratch,398,816,18,52
+m6A,frozen SSL,frozen random,816,816,52,52

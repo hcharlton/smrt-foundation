@@ -1,0 +1,21 @@
+benchmark,a,b,rung,lift_d768,lift_d128,rise
+5mC,SSL fine-tuned,from scratch,1k,0.1111,0.1091,0.002
+5mC,SSL fine-tuned,from scratch,2k,0.0989,0.0977,0.0012
+5mC,SSL fine-tuned,from scratch,3k,0.0943,0.0903,0.004
+5mC,SSL fine-tuned,from scratch,5k,0.0919,0.0854,0.0065
+5mC,SSL fine-tuned,from scratch,10k,0.0873,0.0828,0.0045
+5mC,frozen SSL,from scratch,1k,0.1057,0.0844,0.0213
+5mC,frozen SSL,from scratch,2k,0.092,0.0758,0.0162
+5mC,frozen SSL,from scratch,3k,0.086,0.0686,0.0174
+5mC,frozen SSL,from scratch,5k,0.0835,0.0603,0.0233
+5mC,frozen SSL,from scratch,10k,0.0788,0.0552,0.0236
+m6A,SSL fine-tuned,from scratch,1k,0.0343,0.0668,-0.0325
+m6A,SSL fine-tuned,from scratch,2k,0.0285,0.0502,-0.0218
+m6A,SSL fine-tuned,from scratch,3k,0.0243,0.0417,-0.0174
+m6A,SSL fine-tuned,from scratch,5k,0.0218,0.0324,-0.0105
+m6A,SSL fine-tuned,from scratch,10k,0.0155,0.0241,-0.0086
+m6A,frozen SSL,from scratch,1k,0.0134,-0.0332,0.0467
+m6A,frozen SSL,from scratch,2k,0.013,-0.0374,0.0504
+m6A,frozen SSL,from scratch,3k,0.0135,-0.0388,0.0523
+m6A,frozen SSL,from scratch,5k,0.011,-0.0374,0.0484
+m6A,frozen SSL,from scratch,10k,0.0088,-0.0253,0.0341

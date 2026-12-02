@@ -1,0 +1,4 @@
+anchor,value
+"5mC floor, val3 AUROC",0.6233
+"m6A floor, val3 AUPR",0.8643
+"m6A reference CNN, val3 AUPR",0.9654
